@@ -100,6 +100,21 @@
 
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
+  <style>
+    /* Quatre onglets sur une seule rangée, sans modifier le gabarit commun. */
+    #lcdp-majorite-onglets-slot [data-lcdp-wraper-onglets-navigation] {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(max-content, 1fr));
+      grid-auto-flow: column;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+    }
+    #lcdp-majorite-onglets-slot [data-lcdp-onglet] {
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body class="lcdp-page-admin-interieure lcdp-page-inscrit-admin">
   <div class="lcdp-site-page">
@@ -177,6 +192,7 @@
         const contenu = panneaux[0].parentElement;
         nav.replaceChildren();
         contenu.replaceChildren();
+        root.classList.add("lcdp-wraper-onglets--4");
         root.setAttribute("aria-label", "Majorité");
         nav.setAttribute("aria-label", "Statuts de majorité");
         const tables = new Map(), boutonsTabs = [], panneauxTabs = [];
