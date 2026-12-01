@@ -217,10 +217,12 @@
           table.className = "lcdp-inscrit-admin__table";
           zone.replaceChildren(note,table);
           if (key === "declaree") {
+            const descriptionContact = "Demandes de validation ou de modification de majorité, tous statuts de majorité confondus.";
+            note.textContent = descriptionContact;
             const sousNav = document.createElement("div");
             sousNav.className = "lcdp-majorite-sous-navigation";
             sousNav.setAttribute("role","tablist");
-            sousNav.setAttribute("aria-label","Membres à majorité autodéclarée");
+            sousNav.setAttribute("aria-label","Suivi des demandes de majorité et liste des membres autodéclarés");
             const contact = document.createElement("div");
             contact.id = "lcdp-majorite-table-contact";
             contact.className = table.className;
@@ -244,6 +246,7 @@
             });
             function activerSous(index) {
               sousOngletDeclaree = choix[index][0];
+              note.textContent = sousOngletDeclaree === "contact" ? descriptionContact : description;
               choix.forEach(([cle,,panel],i)=>{
                 panel.hidden = i !== index;
                 boutonsSous[i].setAttribute("aria-selected",String(i === index));
