@@ -700,23 +700,9 @@
     if (options.confirmer !== 'Oui') {
       const slotChoix = document.getElementById('lcdp-lightbox-slot');
       if (!slotChoix) return false;
-      const hrefCss = typeof window.LCDP_urlObjet === 'function'
-        ? window.LCDP_urlObjet('/CSSBASE/lcdp-lightbox-convergence.css')
-        : null;
-      if (!hrefCss) return false;
-      if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href === hrefCss)) {
-        await new Promise((resolve, reject) => {
-          const lien = document.createElement('link');
-          lien.rel = 'stylesheet';
-          lien.href = hrefCss;
-          lien.onload = resolve;
-          lien.onerror = () => { lien.remove(); reject(new Error('CSS CHOIX indisponible.')); };
-          document.head.appendChild(lien);
-        });
-      }
       slotChoix.replaceChildren();
       try {
-        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-reference-choix.html'));
+        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-question-choix.html'));
         const dialogue = slotChoix.querySelector('[data-lcdp-dialogue-reference="choix"]');
         const heading = slotChoix.querySelector('[data-lcdp-dialogue-titre]');
         const texte = slotChoix.querySelector('[data-lcdp-dialogue-message]');
@@ -753,20 +739,6 @@
     if (!slot) return false;
     const focusInitial = document.activeElement;
     try {
-      const hrefCss = typeof window.LCDP_urlObjet === "function"
-        ? window.LCDP_urlObjet("/CSSBASE/lcdp-lightbox-convergence.css")
-        : null;
-      if (!hrefCss) return false;
-      if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href === new URL(hrefCss, document.baseURI).href)) {
-        await new Promise((resolve, reject) => {
-          const lien = document.createElement("link");
-          lien.rel = "stylesheet";
-          lien.href = hrefCss;
-          lien.onload = resolve;
-          lien.onerror = () => { lien.remove(); reject(new Error("CSS SUPPRESSION indisponible.")); };
-          document.head.appendChild(lien);
-        });
-      }
       slot.replaceChildren();
       slot.appendChild(await chargerFragmentObjet("/HTMLBASE/02-dialogue-reference-suppression.html"));
       const dialogue = slot.querySelector('[data-lcdp-dialogue-reference="suppression"]');
