@@ -152,10 +152,10 @@
       "use strict";
       const config = window.SITE_CONFIG || {};
       const tabs = [
-        ["declaree", "Majorité autodéclarée", "Membres ayant déclaré eux-mêmes leur majorité."],
-        ["mineurs", "Mineurs", "Membres dont le statut de majorité est mineur ou non renseigné (minorité par défaut)."],
-        ["attestee", "Majorité attestée", "Membres dont la majorité est attestée par un tiers habilité."],
-        ["verifiee", "Majorité vérifiée", "Membres dont la majorité est vérifiée à la suite de la validation de leur DA."]
+        ["declaree", "Auto-déclaré", "Membres ayant déclaré eux-mêmes leur majorité."],
+        ["attestee", "Attesté", "Membres dont la majorité est attestée par un tiers habilité."],
+        ["verifiee", "Vérifié", "Membres dont la majorité est vérifiée à la suite de la validation de leur DA."],
+        ["mineurs", "Mineur", "Membres dont le statut de majorité est mineur ou non renseigné (minorité par défaut)."]
       ];
       const urlAdmin = window.LCDP_urlAdmin;
       const urlObjet = window.LCDP_urlObjet;
@@ -198,7 +198,7 @@
         root.setAttribute("aria-label", "Majorité");
         nav.setAttribute("aria-label", "Statuts de majorité");
         const tables = new Map(), boutonsTabs = [], panneauxTabs = [];
-        let sousOngletDeclaree = "declaree";
+        let sousOngletDeclaree = "contact";
         for (const [key,label,description] of tabs) {
           const b = modeleBouton.cloneNode(true), p = modelePanneau.cloneNode(true);
           b.id = "lcdp-majorite-tab-" + key;
@@ -224,8 +224,9 @@
             const contact = document.createElement("div");
             contact.id = "lcdp-majorite-table-contact";
             contact.className = table.className;
-            contact.hidden = true;
-            const choix = [["declaree","Tous",table],["contact","À contacter",contact]];
+            contact.hidden = false;
+            table.hidden = true;
+            const choix = [["contact","À contacter",contact],["declaree","Tous",table]];
             const boutonsSous = choix.map(([cle,libelle,panel])=>{
               const bouton = document.createElement("button");
               bouton.type = "button";
