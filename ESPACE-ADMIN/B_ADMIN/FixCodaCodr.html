@@ -24,9 +24,8 @@
       window.LCDP_urlObjet = (path) => typeof config.objetUrl === "function" ? config.objetUrl(path) : construire(objetBase, path);
       [
         "/CSSBASE/cssbase.css",
-        "/CSSBASE/lcdp-central-mobile-first.css",
+        "/CSSBASE/lcdp-central-mobile-first.css?v=20261201-dialogues-unifies",
         "/CSSBASE/lcdp-central-module-05.css",
-        "/CSSBASE/lcdp-lightbox-convergence.css"
       ].forEach(path => document.write('<link rel="stylesheet" href="' + window.LCDP_urlObjet(path) + '">'));
       document.write('<link rel="stylesheet" href="' +
         window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/css-admin.css") + '">');
