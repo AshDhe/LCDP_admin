@@ -21,7 +21,7 @@
   async function confirmer(m,suspendre){
     const slot=document.getElementById('lcdp-lightbox-slot');
     if(!slot)throw Error('Conteneur de confirmation indisponible. Aucune modification effectuée.');
-    const hrefCss=objet('/CSSBASE/lcdp-lightbox-convergence.css');
+    const hrefCss=objet('/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies');
     if(!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l=>l.href===hrefCss)){
       await new Promise((resolve,reject)=>{
         const lien=document.createElement('link');lien.rel='stylesheet';lien.href=hrefCss;

@@ -762,7 +762,7 @@
         const conteneur = document.createElement("div");
         document.body.appendChild(conteneur);
         try {
-          const hrefCss = urlObjet("/CSSBASE/lcdp-lightbox-convergence.css");
+          const hrefCss = urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
           if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(lien => lien.href === hrefCss)) {
             await new Promise((resolve, reject) => {
               const feuille = document.createElement("link");
