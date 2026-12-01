@@ -114,6 +114,8 @@
     #lcdp-majorite-onglets-slot [data-lcdp-onglet] {
       white-space: nowrap;
     }
+    .lcdp-majorite-sous-navigation { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 var(--lcdp-space-3); }
+    .lcdp-majorite-sous-navigation button { flex: 0 1 200px; white-space: nowrap; }
   </style>
 </head>
 <body class="lcdp-page-admin-interieure lcdp-page-inscrit-admin">
@@ -196,6 +198,7 @@
         root.setAttribute("aria-label", "Majorité");
         nav.setAttribute("aria-label", "Statuts de majorité");
         const tables = new Map(), boutonsTabs = [], panneauxTabs = [];
+        let sousOngletDeclaree = "declaree";
         for (const [key,label,description] of tabs) {
           const b = modeleBouton.cloneNode(true), p = modelePanneau.cloneNode(true);
           b.id = "lcdp-majorite-tab-" + key;
@@ -213,6 +216,54 @@
           table.id = "lcdp-majorite-table-" + key;
           table.className = "lcdp-inscrit-admin__table";
           zone.replaceChildren(note,table);
+          if (key === "declaree") {
+            const sousNav = document.createElement("div");
+            sousNav.className = "lcdp-majorite-sous-navigation";
+            sousNav.setAttribute("role","tablist");
+            sousNav.setAttribute("aria-label","Membres à majorité autodéclarée");
+            const contact = document.createElement("div");
+            contact.id = "lcdp-majorite-table-contact";
+            contact.className = table.className;
+            contact.hidden = true;
+            const choix = [["declaree","Tous",table],["contact","À contacter",contact]];
+            const boutonsSous = choix.map(([cle,libelle,panel])=>{
+              const bouton = document.createElement("button");
+              bouton.type = "button";
+              bouton.id = "lcdp-majorite-sous-tab-" + cle;
+              bouton.className = "lcdp-wraper-onglets__tab";
+              bouton.textContent = libelle;
+              bouton.setAttribute("role","tab");
+              bouton.setAttribute("aria-controls",panel.id);
+              bouton.setAttribute("aria-selected",String(cle === sousOngletDeclaree));
+              bouton.tabIndex = cle === sousOngletDeclaree ? 0 : -1;
+              panel.setAttribute("role","tabpanel");
+              panel.setAttribute("aria-labelledby",bouton.id);
+              sousNav.appendChild(bouton);
+              return bouton;
+            });
+            function activerSous(index) {
+              sousOngletDeclaree = choix[index][0];
+              choix.forEach(([cle,,panel],i)=>{
+                panel.hidden = i !== index;
+                boutonsSous[i].setAttribute("aria-selected",String(i === index));
+                boutonsSous[i].tabIndex = i === index ? 0 : -1;
+              });
+              charger(sousOngletDeclaree).catch(e => console.error("Majorité :", e));
+            }
+            boutonsSous.forEach((bouton,index)=>{
+              bouton.addEventListener("click",()=>activerSous(index));
+              bouton.addEventListener("keydown",event=>{
+                if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+                event.preventDefault();
+                const suivant=event.key==="Home"?0:event.key==="End"?1:1-index;
+                activerSous(suivant);
+                boutonsSous[suivant].focus();
+              });
+            });
+            zone.insertBefore(sousNav,table);
+            zone.appendChild(contact);
+            tables.set("contact",contact);
+          }
           nav.append(b);
           contenu.append(p);
           boutonsTabs.push(b);
@@ -232,7 +283,7 @@
             table.replaceChildren(await fragment(urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
             const ok = await window.LCDP_TABLE_LECTURE_ADMIN.initialiser({
               slotId: table.id, endpoint, resource: "membres-majorite-" + key,
-              initialSortKey: "nommembre", initialSortDirection: "asc"
+              initialSortKey: key === "contact" ? "date_demande_contact" : "nommembre", initialSortDirection: "asc"
             });
             if (ok) charges.set(key, "ok"); else charges.delete(key);
           } catch (e) {
@@ -247,7 +298,7 @@
             b.tabIndex = i === index ? 0 : -1;
             panneauxTabs[i].hidden = i !== index;
           });
-          charger(tabs[index][0]).catch(e => console.error("Majorité :", e));
+          charger(tabs[index][0] === "declaree" ? sousOngletDeclaree : tabs[index][0]).catch(e => console.error("Majorité :", e));
         }
         boutonsTabs.forEach((b,i) => {
           b.addEventListener("click", () => activer(i));
