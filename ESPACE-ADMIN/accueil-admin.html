@@ -728,9 +728,9 @@
             27: 31, 33: 35, 34: 32
           };
           const positionsLiberees = new Set([12, 30, 31, 35]);
-          // Membres : VT Abo au slot 9, VT Abo € au slot 10,
+          // Membres : Majorité au slot 8, VT Abo au slot 9, VT Abo € au slot 10,
           // Suivi des paiements au slot 11, sans modifier leurs liens ni permissions.
-          const originesMembres = { 9: 8, 10: 9, 11: 4 };
+          const originesMembres = { 8: 11, 9: 8, 10: 9, 11: 4 };
           // Coachs : permutation des deux boutons des slots 17 et 18.
           const originesCoachs = { 17: 18, 18: 17 };
           const positionSource = categorie.id === "parcs"
@@ -739,7 +739,7 @@
               : (categorie.id === "coachs" ? (originesCoachs[position] || position) : position));
           const configuration = (
             (categorie.id === "parcs" && positionsLiberees.has(position)) ||
-            (categorie.id === "membres" && [4, 8].includes(position)) ||
+            (categorie.id === "membres" && position === 4) ||
             (categorie.id === "coachs" && position === 7)
               ? null
               : boutonsConfigures.find((bouton) => (
