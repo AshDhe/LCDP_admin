@@ -762,7 +762,8 @@
         const conteneur = document.createElement("div");
         document.body.appendChild(conteneur);
         try {
-          const hrefCss = urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+          for (const fichierCss of ["lcdp-bouton-lien-picto.css", "lcdp-boite-dialogue.css"]) {
+          const hrefCss = urlObjet("/CSSBASE/" + fichierCss + "?v=20261201-css-proprietaires-v3");
           if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(lien => lien.href === hrefCss)) {
             await new Promise((resolve, reject) => {
               const feuille = document.createElement("link");
@@ -775,6 +776,7 @@
               };
               document.head.appendChild(feuille);
             });
+          }
           }
           conteneur.appendChild(await chargerFragmentObjet("/HTMLBASE/02-dialogue-reference-choix.html"));
           const dialogue = conteneur.querySelector('[data-lcdp-dialogue-reference="choix"]');
