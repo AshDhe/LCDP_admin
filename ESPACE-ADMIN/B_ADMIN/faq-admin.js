@@ -345,7 +345,8 @@
     const modeleFAQ = editeur.querySelector("template").content;
     modeleFAQ.querySelector(".lcdp-editeur-contenu__label").textContent = "Question";
     // Réutiliser la barre et le panneau de lien de l'éditeur commun, sans CSS supplémentaire.
-    modeleFAQ.querySelector("[data-lcdp-editeur-lien]").insertAdjacentHTML("afterend", '<button type="button" data-lcdp-editeur-bouton-faq aria-label="Insérer un bouton à deux lignes">Bouton</button>');
+    if (data?.boutonsDeuxNiveaux === true) {
+      modeleFAQ.querySelector("[data-lcdp-editeur-lien]").insertAdjacentHTML("afterend", '<button type="button" data-lcdp-editeur-bouton-faq aria-label="Insérer un bouton à deux lignes">Bouton</button>');
     modeleFAQ.querySelector("[data-lcdp-editeur-lien-zone]").insertAdjacentHTML("afterend", `
       <div class="lcdp-editeur-contenu__lien" data-lcdp-editeur-bouton-faq-zone hidden>
         <label><span>Première ligne</span><input type="text" maxlength="40" data-bouton-faq-ligne1></label>
@@ -357,6 +358,7 @@
           <button type="button" class="lcdp-button lcdp-button-orange" data-bouton-faq-supprimer hidden>Supprimer le bouton</button>
         </div>
       </div>`);
+    }
     slot.appendChild(fragment);
 
     await chargerScriptAdminUneFois(
