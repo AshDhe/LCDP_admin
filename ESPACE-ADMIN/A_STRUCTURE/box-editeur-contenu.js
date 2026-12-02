@@ -2,6 +2,22 @@
   "use strict";
 
   const ETATS = new WeakMap();
+  const CLASSE_BOUTON_FAQ = "lcdp-button lcdp-button--haut-etroit lcdp-button-orange lcdp-editorial-action-button lcdp-button--deux-niveaux";
+
+  function lireBoutonFAQ(lien) {
+    if (lien?.tagName !== "A" || lien.getAttribute("class") !== CLASSE_BOUTON_FAQ || lien.childNodes.length !== 1) return null;
+    const span = lien.firstElementChild;
+    if (span?.tagName !== "SPAN" || span.childNodes.length !== 3 || span.firstChild.nodeType !== 3 || span.childNodes[1].tagName !== "BR" || span.lastChild.tagName !== "STRONG" || span.lastChild.childNodes.length !== 1 || span.lastChild.firstChild.nodeType !== 3) return null;
+    const ligne1 = span.firstChild.textContent.trim(), ligne2 = span.lastChild.textContent.trim();
+    const url = urlBoutonFAQ(lien.getAttribute("data-site-href") || lien.getAttribute("href"));
+    return ligne1 && ligne2 && url ? { ligne1, ligne2, url } : null;
+  }
+
+  function urlBoutonFAQ(value) {
+    const url = String(value || "").trim();
+    if (!url || /[\x00-\x20\x7f\\]/.test(url) || !/^(https?:\/\/|\/(?!\/)|#)/i.test(url)) return "";
+    try { new URL(url, "https://lacleduparc.fr"); return url; } catch (_) { return ""; }
+  }
   const BALISES_AUTORISEES = new Set([
     "P",
     "BR",
@@ -368,6 +384,8 @@
       lienUrl.value = "";
       etat.onChange();
     });
+
+    brancherBoutonFAQ(bloc, zone, etat);
 
     monter.addEventListener("click", () => {
       const precedent = bloc.previousElementSibling;
@@ -978,6 +996,64 @@
     });
   }
 
+  // Les contrôles ne sont présents que dans le gabarit de l'administration FAQ.
+  function brancherBoutonFAQ(bloc, zone, etat) {
+    const commande = bloc.querySelector("[data-lcdp-editeur-bouton-faq]");
+    if (!commande) return;
+    const panneau = bloc.querySelector("[data-lcdp-editeur-bouton-faq-zone]");
+    const ligne1 = panneau.querySelector("[data-bouton-faq-ligne1]");
+    const ligne2 = panneau.querySelector("[data-bouton-faq-ligne2]");
+    const url = panneau.querySelector("[data-bouton-faq-url]");
+    const supprimer = panneau.querySelector("[data-bouton-faq-supprimer]");
+    let cible = null;
+    function ouvrir(lien = null) {
+      const contenu = lireBoutonFAQ(lien);
+      cible = contenu ? lien : null;
+      ligne1.value = contenu?.ligne1 || "";
+      ligne2.value = contenu?.ligne2 || "";
+      url.value = contenu?.url || "";
+      for (const champ of [ligne1, ligne2, url]) champ.setCustomValidity("");
+      supprimer.hidden = !cible;
+      panneau.hidden = false;
+      ligne1.focus();
+    }
+    function fermer() { panneau.hidden = true; cible = null; }
+    function signaler() { fermer(); masquerErreur(bloc); etat.onChange(); }
+    commande.addEventListener("click", () => ouvrir());
+    zone.addEventListener("click", event => {
+      const lien = event.target.closest?.("a.lcdp-button--deux-niveaux");
+      if (!lien || !zone.contains(lien) || !lireBoutonFAQ(lien)) return;
+      event.preventDefault(); ouvrir(lien);
+    });
+    panneau.querySelector("[data-bouton-faq-annuler]").addEventListener("click", fermer);
+    for (const champ of [ligne1, ligne2, url]) champ.addEventListener("input", () => champ.setCustomValidity(""));
+    panneau.querySelector("[data-bouton-faq-appliquer]").addEventListener("click", () => {
+      for (const champ of [ligne1, ligne2]) {
+        if (!champ.value.trim()) { champ.setCustomValidity("Saisir le texte de cette ligne."); champ.reportValidity(); return; }
+      }
+      const destination = urlBoutonFAQ(url.value);
+      if (!destination) { url.setCustomValidity("Saisir une URL http(s), un chemin interne absolu ou une ancre."); url.reportValidity(); return; }
+      if (cible && !zone.contains(cible)) { fermer(); return; }
+      const lien = document.createElement("a");
+      lien.className = CLASSE_BOUTON_FAQ;
+      lien.setAttribute("href", destination);
+      const span = document.createElement("span");
+      const br = document.createElement("br"); br.setAttribute(ATTR_SAUT_LIGNE, "true");
+      const strong = document.createElement("strong"); strong.textContent = ligne2.value.trim();
+      span.append(document.createTextNode(ligne1.value.trim()), br, strong);
+      lien.appendChild(span);
+      if (cible) cible.replaceWith(lien);
+      else { const p = document.createElement("p"); p.appendChild(lien); zone.appendChild(p); }
+      signaler();
+    });
+    supprimer.addEventListener("click", () => {
+      if (!cible || !zone.contains(cible)) { fermer(); return; }
+      const parent = cible.parentElement; cible.remove();
+      if (parent?.tagName === "P" && elementVide(parent)) parent.remove();
+      signaler();
+    });
+  }
+
   function nettoyerHtmlClient(htmlBrut) {
     const template = document.createElement("template");
     template.innerHTML = String(htmlBrut || "");
@@ -1025,7 +1101,9 @@
     Array.from(
       template.content.querySelectorAll("*")
     ).forEach((element) => {
-      if (!BALISES_AUTORISEES.has(element.tagName)) {
+      // SPAN sans attributs, uniquement dans la structure du bouton reconnue.
+      const spanBouton = element.tagName === "SPAN" && lireBoutonFAQ(element.parentElement);
+      if (!BALISES_AUTORISEES.has(element.tagName) && !spanBouton) {
         element.replaceWith(...element.childNodes);
         return;
       }
@@ -1062,7 +1140,7 @@
           if (
             element.tagName === "A" &&
             nom === "class" &&
-            attribut.value === "lcdp-link-secondary"
+            (attribut.value === "lcdp-link-secondary" || (attribut.value === CLASSE_BOUTON_FAQ && lireBoutonFAQ(element)))
           ) {
             return;
           }
