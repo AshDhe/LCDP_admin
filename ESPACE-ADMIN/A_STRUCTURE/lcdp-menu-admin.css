@@ -1,0 +1,559 @@
+/* LCDP — navigation exclusivement administrative (menu latéral, menu central et grille des rubriques). */
+/* Dépend des variables communes LCDP ; chargé uniquement par css-admin.css. */
+
+/* Variantes historiques PUBLIC : conditions d’activation conservées. */
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 139 */
+:where(html[data-lcdp-css~="c015"]) .lcdp-page-planning-parc-admin #lcdp-menu-gauche-admin-slot {
+  flex: 0 0 178px;
+  min-width: 0;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 146 */
+@media (max-width:900px) {
+:where(html[data-lcdp-css~="c015"]) .lcdp-page-planning-parc-admin #lcdp-menu-gauche-admin-slot {
+    flex-basis: 145px;
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 152 */
+:where(html[data-lcdp-css~="c002"]) .lcdp-menu-centre-admin {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 163 */
+:where(html[data-lcdp-css~="c002"]) .lcdp-menu-centre-admin__contenu {
+  min-width: 0;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 168 */
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin {
+  position: sticky;
+  top: var(--lcdp-space-2);
+  width: 100%;
+  min-width: 0;
+  padding-right: var(--lcdp-space-3);
+  border-right: 1px solid var(--lcdp-color-border);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 178 */
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin__slot,:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton,:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  width: 100%;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 183 */
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  max-width: none;
+  margin: 0;
+  gap: var(--lcdp-space-1);
+  justify-items: stretch;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 192 */
+@media (max-width: 899px) {
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin {
+    position: static;
+    padding-right: 0;
+    padding-bottom: var(--lcdp-space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--lcdp-color-border);
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 202 */
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin {
+  width: 100%;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 207 */
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--lcdp-space-1);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 216 */
+@media (max-width: 1100px) {
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 223 */
+@media (max-width: 899px) {
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 230 */
+@media (max-width: 620px) {
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 236 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin {
+  position: sticky;
+  top: var(--lcdp-space-2);
+  width: 100%;
+  min-width: 0;
+  padding-right: var(--lcdp-space-3);
+  border-right: 1px solid var(--lcdp-color-border);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 246 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin__slot,:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton,:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  width: 100%;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 251 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  max-width: none;
+  margin: 0;
+  gap: var(--lcdp-space-1);
+  justify-items: stretch;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 260 */
+@media (max-width: 899px) {
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin {
+    position: static;
+    padding-right: 0;
+    padding-bottom: var(--lcdp-space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--lcdp-color-border);
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 270 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-centre-admin {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 281 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-centre-admin__contenu {
+  min-width: 0;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 286 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin {
+  width: 100%;
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 291 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--lcdp-space-1);
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 300 */
+@media (max-width: 1100px) {
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 307 */
+@media (max-width: 899px) {
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-menu-burger.css, ligne 314 */
+@media (max-width: 620px) {
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 2838 */
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list > .lcdp-button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.15;
+  text-align: left;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 2851 */
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
+:where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  box-shadow: 0 6px 16px var(--lcdp-color-shadow);
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 2858 */
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 8px;
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 2870 */
+:where(html[data-lcdp-css~="c004"]) .lcdp-mini-galerie-menu-centre-admin__button[aria-disabled="true"] {
+
+  cursor: default;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3038 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list > .lcdp-button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.15;
+  text-align: left;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3051 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
+:where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  box-shadow: 0 6px 16px var(--lcdp-color-shadow);
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3058 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 8px;
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3070 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__button[aria-disabled="true"] {
+
+  cursor: default;
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3075 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid > .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24) {
+  background: var(--lcdp-color-orange);
+  border-color: var(--lcdp-color-orange);
+  color: var(--lcdp-color-text);
+}
+
+/* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3081 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-mini-galerie-menu-centre-admin__grid > .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24):hover {
+  background: var(--lcdp-color-orange-hover);
+  border-color: var(--lcdp-color-orange-hover);
+  color: var(--lcdp-color-text);
+}
+
+/* Source PUBLIC : lcdp-wrapper.css, ligne 1308 */
+:where(html[data-lcdp-css~="c002"]) .lcdp-admin-page-content {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
+/* Source PUBLIC : lcdp-wrapper.css, ligne 1319 */
+:where(html[data-lcdp-css~="c002"]) .lcdp-admin-page-content {
+  min-width: 0;
+}
+
+/* Source PUBLIC : lcdp-wrapper.css, ligne 1332 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-admin-page-content {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
+/* Source PUBLIC : lcdp-wrapper.css, ligne 1343 */
+:where(html[data-lcdp-css~="c001"]) .lcdp-admin-page-content {
+  min-width: 0;
+}
+
+/* Styles locaux ADMIN : priorité historique conservée sur les variantes précédentes. */
+.lcdp-menu-gauche-admin {
+  position: sticky;
+  top: var(--lcdp-space-2);
+  width: 100%;
+  min-width: 0;
+  padding-right: var(--lcdp-space-3);
+  border-right: 1px solid var(--lcdp-color-border);
+}
+
+.lcdp-menu-gauche-admin__slot,
+.lcdp-menu-gauche-admin .lcdp-box-menu-bouton,
+.lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  width: 100%;
+}
+
+.lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list {
+  max-width: none;
+  margin: 0;
+  gap: var(--lcdp-space-1);
+  justify-items: stretch;
+}
+
+.lcdp-menu-gauche-admin .lcdp-box-menu-bouton__list > .lcdp-button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  justify-content: flex-start;
+  font-size: 0.9rem;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
+.lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  box-shadow: 0 6px 16px var(--lcdp-color-shadow);
+}
+
+@media (max-width: 899px) {
+.lcdp-menu-gauche-admin {
+    position: static;
+    padding-right: 0;
+    padding-bottom: var(--lcdp-space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--lcdp-color-border);
+  }
+}
+
+.lcdp-menu-centre-admin,
+.lcdp-admin-page-content {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
+.lcdp-menu-centre-admin__contenu,
+.lcdp-admin-page-content {
+  min-width: 0;
+}
+
+.lcdp-mini-galerie-menu-centre-admin {
+  width: 100%;
+}
+
+.lcdp-mini-galerie-menu-centre-admin__grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--lcdp-space-1);
+}
+
+.lcdp-mini-galerie-menu-centre-admin__button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  margin: 0;
+  padding: 8px;
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+.lcdp-mini-galerie-menu-centre-admin__button[aria-disabled="true"] {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="admin"]
+  > .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24) {
+  background: var(--lcdp-color-orange);
+  border-color: var(--lcdp-color-orange);
+  color: var(--lcdp-color-text);
+}
+
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="admin"]
+  > .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24):hover {
+  background: var(--lcdp-color-orange-hover);
+  border-color: var(--lcdp-color-orange-hover);
+  color: var(--lcdp-color-text);
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="parcs"]
+> .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24) {
+  background: var(--lcdp-color-logo-green);
+  border-color: var(--lcdp-color-logo-green);
+  color: #ffffff;
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="parcs"]
+> .lcdp-mini-galerie-menu-centre-admin__button:nth-child(n+17):nth-child(-n+24):hover:not([aria-disabled="true"]) {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  color: #ffffff;
+}
+
+@media (max-width: 1100px) {
+.lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+.lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+.lcdp-mini-galerie-menu-centre-admin__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-membre-groupe="vert"] {
+  background: var(--lcdp-color-logo-green);
+  border-color: var(--lcdp-color-logo-green);
+  color: #ffffff;
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-membre-groupe="vert"]:hover {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  color: #ffffff;
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-membre-groupe="orange"] {
+  background: var(--lcdp-color-orange);
+  border-color: var(--lcdp-color-orange);
+  color: var(--lcdp-color-text);
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-membre-groupe="orange"]:hover {
+  background: var(--lcdp-color-orange-hover);
+  border-color: var(--lcdp-color-orange-hover);
+  color: var(--lcdp-color-text);
+}
+
+@media (max-width: 899px) {
+.lcdp-page-accueil-admin
+  .lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+.lcdp-page-accueil-admin
+  .lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="membres"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"] {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-coach-groupe="vert"] {
+  background: var(--lcdp-color-logo-green);
+  border-color: var(--lcdp-color-logo-green);
+  color: #ffffff;
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-coach-groupe="vert"]:hover {
+  background: var(--lcdp-color-primary);
+  border-color: var(--lcdp-color-primary);
+  color: #ffffff;
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-coach-groupe="orange"] {
+  background: var(--lcdp-color-orange);
+  border-color: var(--lcdp-color-orange);
+  color: var(--lcdp-color-text);
+}
+
+.lcdp-page-accueil-admin
+.lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"]
+> .lcdp-mini-galerie-menu-centre-admin__button[data-lcdp-coach-groupe="orange"]:hover {
+  background: var(--lcdp-color-orange-hover);
+  border-color: var(--lcdp-color-orange-hover);
+  color: var(--lcdp-color-text);
+}
+
+@media (max-width: 899px) {
+.lcdp-page-accueil-admin
+  .lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+.lcdp-page-accueil-admin
+  .lcdp-mini-galerie-menu-centre-admin__grid[data-lcdp-categorie="coachs"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
