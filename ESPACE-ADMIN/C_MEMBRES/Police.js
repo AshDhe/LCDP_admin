@@ -17,7 +17,7 @@
       el.href = el.dataset.space === "admin" ? window.LCDP_urlAdmin(el.dataset.siteHref) : window.LCDP_urlPublic(el.dataset.siteHref);
     });
     slot.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = window.LCDP_urlObjet(String(el.dataset.siteSrc || "").replace(/^\\/?OBJET\\/?/, "/"));
+      el.src = window.LCDP_urlObjet(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
     });
   }
   async function moduleOnglets() {
