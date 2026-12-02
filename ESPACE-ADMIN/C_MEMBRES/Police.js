@@ -1,7 +1,13 @@
 (() => {
   "use strict";
   const CHEMIN = "/ESPACE-ADMIN/C_MEMBRES/Police.html";
-  const onglets = [{ key: "maj-iban", label: "MAJ IBAN" }];
+  const onglets = [
+    { key: "nav-pc", label: "NAV PC" },
+    { key: "maj-mdp", label: "MAJ MDP" },
+    { key: "coda-bloc", label: "CODA BLOC" },
+    { key: "codr-bloc", label: "CODR BLOC" },
+    { key: "maj-iban", label: "MAJ IBAN" }
+  ];
   const statut = document.getElementById("lcdp-police-statut");
   async function fragment(path) {
     const r = await fetch(window.LCDP_urlAdmin(path), { credentials: "same-origin", cache: "no-cache" });
