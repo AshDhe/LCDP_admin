@@ -342,11 +342,25 @@
     const editeur = fragment.querySelector("[data-lcdp-editeur-contenu]");
     editeur.querySelector("[data-lcdp-editeur-ajouter]").textContent = "Ajouter une FAQ";
     editeur.querySelector(".lcdp-editeur-contenu__aide").textContent = "Une question par bloc ; sa réponse peut contenir plusieurs paragraphes et des listes.";
-    editeur.querySelector("template").content.querySelector(".lcdp-editeur-contenu__label").textContent = "Question";
+    const modeleFAQ = editeur.querySelector("template").content;
+    modeleFAQ.querySelector(".lcdp-editeur-contenu__label").textContent = "Question";
+    // Réutiliser la barre et le panneau de lien de l'éditeur commun, sans CSS supplémentaire.
+    modeleFAQ.querySelector("[data-lcdp-editeur-lien]").insertAdjacentHTML("afterend", '<button type="button" data-lcdp-editeur-bouton-faq aria-label="Insérer un bouton à deux lignes">Bouton</button>');
+    modeleFAQ.querySelector("[data-lcdp-editeur-lien-zone]").insertAdjacentHTML("afterend", `
+      <div class="lcdp-editeur-contenu__lien" data-lcdp-editeur-bouton-faq-zone hidden>
+        <label><span>Première ligne</span><input type="text" maxlength="40" data-bouton-faq-ligne1></label>
+        <label><span>Deuxième ligne</span><input type="text" maxlength="40" data-bouton-faq-ligne2></label>
+        <label><span>Adresse de destination</span><input type="text" inputmode="url" autocomplete="off" placeholder="https://… ou /ESPACE-PUBLIC/…" data-bouton-faq-url></label>
+        <div class="lcdp-editeur-contenu__lien-actions">
+          <button type="button" class="lcdp-button lcdp-button-primary" data-bouton-faq-appliquer>Appliquer</button>
+          <button type="button" class="lcdp-button lcdp-button-secondary" data-bouton-faq-annuler>Annuler</button>
+          <button type="button" class="lcdp-button lcdp-button-orange" data-bouton-faq-supprimer hidden>Supprimer le bouton</button>
+        </div>
+      </div>`);
     slot.appendChild(fragment);
 
     await chargerScriptAdminUneFois(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js?v=20261119-editeur-listes"
+      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js?v=20261202-faq-boutons-v1"
     );
 
     const moduleEditeur = window.LCDP_EDITEUR_CONTENU;
