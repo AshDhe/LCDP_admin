@@ -6,8 +6,8 @@
     { key: "maj-mdp", label: "MAJ MDP" },
     { key: "coda-bloc", label: "CODA BLOC" },
     { key: "codr-bloc", label: "CODR BLOC" },
-    { key: "maj-iban", label: "MAJ IBAN" },
-    { key: "ses-x", label: "SES.X" }
+    { key: "sess-x", label: "SESS.X" },
+    { key: "maj-iban", label: "MAJ IBAN" }
   ];
   const statut = document.getElementById("lcdp-police-statut");
   async function fragment(path) {
