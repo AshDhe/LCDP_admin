@@ -15,7 +15,7 @@
     if(!r.ok||d?.success!==true)throw Error(d?.message||"Service Bienfaiteurs indisponible.");
     return d;
   }
-  function verrou(v){busy=v;add.disabled=v||!ready;form.querySelectorAll("input,button").forEach(e=>e.disabled=v||!ready);body.querySelectorAll("button").forEach(e=>e.disabled=v||!ready);}
+  function verrou(v){busy=v;add.disabled=v||!ready;form.querySelectorAll("input,button").forEach(e=>e.disabled=v||!ready);body.querySelectorAll("button").forEach(e=>e.disabled=v||!ready||e.dataset.bloque==="1");}
   function poubelle(r){
     const b=el("button");b.type="button";b.className="lcdp-button lcdp-button-secondary bienfaiteur-poubelle";b.setAttribute("aria-label","Supprimer "+r.emailmembre);b.title="Supprimer";
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","18");svg.setAttribute("height","18");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");
@@ -23,7 +23,21 @@
   }
   async function charger(){
     const d=await api();if(!Array.isArray(d.rows))throw Error("Réponse Bienfaiteurs invalide.");
-    body.replaceChildren();for(const r of d.rows){const tr=el("tr");for(const v of [r.dptmtmembre,r.emailmembre,r.nommembre,r.prenommembre,date(r.date_souscription),date(r.datepaiement),r.code_souscription])tr.append(el("td",v??""));const td=el("td");td.append(poubelle(r));tr.append(td);body.append(tr);}ready=true;
+    body.replaceChildren();for(const r of d.rows){const tr=el("tr");for(const v of [r.dptmtmembre,r.emailmembre,r.nommembre,r.prenommembre,date(r.date_invite),date(r.date_souscription),date(r.datepaiement),r.code_souscription])tr.append(el("td",v??""));const invite=el("td");invite.append(boutonInvitation(r));tr.append(invite);const td=el("td");td.append(poubelle(r));tr.append(td);body.append(tr);}ready=true;
+  }
+  function boutonInvitation(r){
+    const b=el("button",r.date_invite?"Renvoyer":"Inviter");b.type="button";b.className="lcdp-button lcdp-button-secondary";
+    if(r.date_souscription){b.dataset.bloque="1";b.disabled=true;b.title="Souscription déjà enregistrée";}
+    b.addEventListener("click",()=>inviter(r));return b;
+  }
+  async function inviter(r){
+    if(busy||!ready||r.date_souscription)return;
+    const renvoi=Boolean(r.date_invite);
+    if(!window.confirm((renvoi?"Renvoyer l’invitation à ":"Envoyer l’invitation à ")+r.emailmembre+" ? "+(renvoi?"Le précédent lien est invalidé après confirmation de l’envoi.":"Le lien personnel est valable 7 jours.")))return;
+    verrou(true);status("");let envoye=false;
+    try{const d=await api({action:renvoi?"renvoyer":"inviter",idbienfaiteur:r.idbienfaiteur,date_invite:r.date_invite||null,confirmation:true});if(!d.date_invite)throw Error("Envoi non confirmé.");envoye=true;await charger();status(renvoi?"Invitation renvoyée.":"Invitation envoyée.");}
+    catch(e){status((envoye?"Invitation envoyée. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
+    finally{verrou(false);}
   }
   function fermer(){form.reset();form.hidden=true;add.focus();}
   add.onclick=()=>{if(busy||!ready)return;form.hidden=false;q("bienfaiteur-dpt").focus();};
