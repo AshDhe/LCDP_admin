@@ -35,8 +35,10 @@
     #bienfaiteur-dpt{width:7ch;} #bienfaiteur-email{width:26ch;} #bienfaiteur-code{width:18ch;}
     .bienfaiteur-table{max-width:100%;overflow-x:auto;}
     .bienfaiteur-table table{width:100%;}
-    .bienfaiteur-table td:nth-child(2){min-width:10ch;max-width:24ch;overflow-wrap:anywhere;white-space:normal;}
-    .bienfaiteur-table td:nth-child(8){max-width:18ch;overflow-wrap:anywhere;white-space:normal;}
+    .bienfaiteur-table td:nth-child(3){min-width:10ch;max-width:24ch;overflow-wrap:anywhere;white-space:normal;}
+    .bienfaiteur-table td:nth-child(9){max-width:18ch;overflow-wrap:anywhere;white-space:normal;}
+    .bienfaiteur-actions [aria-pressed="true"]{font-weight:bold;outline:2px solid currentColor;outline-offset:2px;}
+    .bienfaiteur-table td:first-child>div{margin-bottom:.4rem;}
     .bienfaiteur-poubelle{display:inline-flex;align-items:center;justify-content:center;padding:.4rem;}
   </style>
 </head>
@@ -58,10 +60,11 @@
               <button type="submit" class="lcdp-button lcdp-button-primary">Enregistrer</button>
               <button type="button" class="lcdp-button lcdp-button-secondary" id="bienfaiteur-annuler">Annuler</button>
             </form>
+            <div class="bienfaiteur-actions" role="group" aria-label="Filtrer les bienfaiteurs"><button type="button" class="lcdp-button lcdp-button-secondary" data-bienfaiteur-filtre="tous" aria-pressed="true" disabled>Tous</button><button type="button" class="lcdp-button lcdp-button-secondary" data-bienfaiteur-filtre="souscrit" aria-pressed="false" disabled>Souscrit</button><button type="button" class="lcdp-button lcdp-button-secondary" data-bienfaiteur-filtre="da" aria-pressed="false" disabled>DA à faire</button></div>
             <p id="lcdp-membres-page-statut" role="status" aria-live="polite">Chargement…</p>
             <div class="lcdp-table-lecture-admin__scroll bienfaiteur-table">
               <table class="lcdp-table-lecture-admin__table" aria-label="Liste des bienfaiteurs">
-                <thead><tr><th scope="col">Département</th><th scope="col">E-mail</th><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Date invite</th><th scope="col">Date souscription</th><th scope="col">Date paiement</th><th scope="col">Code souscription</th><th scope="col">Invitation</th><th scope="col" aria-label="Suppression"></th></tr></thead>
+                <thead><tr><th scope="col">DA</th><th scope="col">Département</th><th scope="col">E-mail</th><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Date invite</th><th scope="col">Date souscription</th><th scope="col">Date paiement</th><th scope="col">Code souscription</th><th scope="col">Date butoir du code</th><th scope="col">Invitation</th><th scope="col" aria-label="Suppression"></th></tr></thead>
                 <tbody id="bienfaiteur-lignes"></tbody>
               </table>
             </div>
@@ -71,6 +74,6 @@
     </section>
   </main>
 </div>
-<script src="./MembreBienfaiteur.js?v=20261204-invitations-v1"></script>
+<script src="./MembreBienfaiteur.js?v=20261204-invitations-v3"></script>
 </body>
 </html>
