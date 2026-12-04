@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Membre bienfaiteur — La Clé du Parc, administration</title>
-  <meta name="description" content="Rubrique Membre bienfaiteur de l’espace administrateur.">
+  <title>Bienfaiteurs — La Clé du Parc, administration</title>
+  <meta name="description" content="Rubrique Bienfaiteurs de l’espace administrateur.">
   <script src="../../config.js"></script>
   <script>
     (() => {
@@ -22,29 +22,55 @@
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
       });
       document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/css-admin.css")+'">');
+      document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css")+'">');
     })();
   </script>
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
+  <style>
+    .bienfaiteur-actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.75rem 0;}
+    #bienfaiteur-form:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin:1rem 0;}
+    #bienfaiteur-form label{display:grid;gap:.3rem;min-width:0;}
+    #bienfaiteur-form input{box-sizing:border-box;max-width:100%;padding:.55rem;border:1px solid currentColor;border-radius:.25rem;font:inherit;}
+    #bienfaiteur-dpt{width:7ch;} #bienfaiteur-email{width:26ch;} #bienfaiteur-code{width:18ch;}
+    .bienfaiteur-table{max-width:100%;overflow-x:auto;}
+    .bienfaiteur-table table{width:100%;}
+    .bienfaiteur-table td:nth-child(2){min-width:10ch;max-width:24ch;overflow-wrap:anywhere;white-space:normal;}
+    .bienfaiteur-table td:nth-child(7){max-width:18ch;overflow-wrap:anywhere;white-space:normal;}
+    .bienfaiteur-poubelle{display:inline-flex;align-items:center;justify-content:center;padding:.4rem;}
+  </style>
 </head>
 <body class="lcdp-page-admin-interieure">
 <div class="lcdp-site-page">
   <div id="lcdp-bandeau-slot"></div>
   <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
-    <section class="lcdp-page-section" aria-label="Membre bienfaiteur">
+    <section class="lcdp-page-section" aria-label="Bienfaiteurs">
       <div class="lcdp-page-container">
         <div class="lcdp-admin-page-layout">
           <div id="lcdp-menu-gauche-admin-slot"></div>
           <div class="lcdp-admin-page-content">
-            <h1>Membre bienfaiteur</h1>
-            <p id="lcdp-membres-page-statut" role="status">La rubrique Membre bienfaiteur est référencée dans le menu admin. La page publique correspondante indique actuellement « Section en sommeil ». Elle ne comporte pas de gestion administrative active.</p>
-            <p><a href="https://lacleduparc.fr/ESPACE-PUBLIC/membre-bienfaiteur.html" target="_blank" rel="noopener noreferrer">Voir la page publique Membre bienfaiteur</a></p>
+            <h1>Bienfaiteurs</h1>
+            <div class="bienfaiteur-actions"><button type="button" class="lcdp-button lcdp-button-primary" id="bienfaiteur-ajouter" disabled>+ Ajouter</button></div>
+            <form id="bienfaiteur-form" hidden>
+              <label>Département<input id="bienfaiteur-dpt" type="text" maxlength="3" placeholder="41" pattern="(0[1-9]|1[0-9]|2[1-9]|[3-8][0-9]|9[0-5]|2[AaBb]|97[1-6])" required></label>
+              <label>E-mail<input id="bienfaiteur-email" type="email" maxlength="254" autocomplete="off" required></label>
+              <label>Code souscription<input id="bienfaiteur-code" type="text" maxlength="256" autocomplete="off" required></label>
+              <button type="submit" class="lcdp-button lcdp-button-primary">Enregistrer</button>
+              <button type="button" class="lcdp-button lcdp-button-secondary" id="bienfaiteur-annuler">Annuler</button>
+            </form>
+            <p id="lcdp-membres-page-statut" role="status" aria-live="polite">Chargement…</p>
+            <div class="lcdp-table-lecture-admin__scroll bienfaiteur-table">
+              <table class="lcdp-table-lecture-admin__table" aria-label="Liste des bienfaiteurs">
+                <thead><tr><th scope="col">Département</th><th scope="col">E-mail</th><th scope="col">Nom</th><th scope="col">Prénom</th><th scope="col">Date souscription</th><th scope="col">Date paiement</th><th scope="col">Code souscription</th><th scope="col">Actions</th></tr></thead>
+                <tbody id="bienfaiteur-lignes"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
     </section>
   </main>
 </div>
-<script src="./RubriquesMembresAdmin.js"></script>
+<script src="./MembreBienfaiteur.js"></script>
 </body>
 </html>
