@@ -75,7 +75,7 @@
 
       [
         "/CSSBASE/cssbase.css",
-        "/CSSBASE/lcdp-central-mobile-first.css",
+        "/CSSBASE/lcdp-central-mobile-first.css?v=20261204-suivida-workflow-commande-v1",
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -403,18 +403,18 @@
         slot.innerHTML = "";
         slot.appendChild(
           await chargerFragmentObjet(
-            "/HTMLBASE/04-workflow-abonnement.html"
+            "/HTMLBASE/04-workflow-commande.html"
           )
         );
 
         const workflow = slot.querySelector(
-          "[data-lcdp-box-workflow-abonnement]"
+          "[data-lcdp-box-workflow-commande]"
         );
         const card = slot.querySelector(
-          "[data-lcdp-workflow-abonnement-card]"
+          "[data-lcdp-workflow-commande-card]"
         );
         const contenu = slot.querySelector(
-          "[data-lcdp-workflow-abonnement-content]"
+          "[data-lcdp-workflow-commande-content]"
         );
 
         if (!workflow || !card || !contenu) {
@@ -432,7 +432,7 @@
         boutonFermer.setAttribute("aria-label", "Fermer");
         boutonFermer.textContent = "×";
         boutonFermer.addEventListener("click", fermer);
-        card.insertBefore(boutonFermer, card.firstChild);
+        contenu.insertBefore(boutonFermer, contenu.firstChild);
 
         workflow.addEventListener("click", (event) => {
           if (event.target === workflow) {
@@ -778,7 +778,7 @@
             });
           }
           }
-          conteneur.appendChild(await chargerFragmentObjet("/HTMLBASE/02-dialogue-reference-choix.html"));
+          conteneur.appendChild(await chargerFragmentObjet("/HTMLBASE/02-dialogue-question-choix.html"));
           const dialogue = conteneur.querySelector('[data-lcdp-dialogue-reference="choix"]');
           const titre = conteneur.querySelector("[data-lcdp-dialogue-titre]");
           const message = conteneur.querySelector("[data-lcdp-dialogue-message]");
