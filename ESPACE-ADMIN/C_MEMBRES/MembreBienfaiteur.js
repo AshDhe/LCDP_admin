@@ -7,7 +7,10 @@
   const form=q("bienfaiteur-form"), add=q("bienfaiteur-ajouter"), body=q("bienfaiteur-lignes");
   const status=(message,error=false)=>{const e=q("lcdp-membres-page-statut");e.textContent=message;e.setAttribute("role",error?"alert":"status");};
   const date=v=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(new Date(v)):"";
-  let busy=false,ready=false;
+  let busy=false,ready=false,rows=[],filtre="tous";
+  const onglets=[...document.querySelectorAll("[data-bienfaiteur-filtre]")];
+  const dateCivile=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v.split("-").reverse().join("/"):"";
+  const daAFaire=r=>Boolean(r.date_souscription)&&r.da_active!==true;
   async function api(data){
     if(!endpoint)throw Error("Worker admin-data non configuré.");
     const r=await fetch(endpoint+"/membres/bienfaiteurs",{method:data?"POST":"GET",credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(data?{"Content-Type":"application/json"}:{})},...(data?{body:JSON.stringify(data)}:{})});
@@ -15,7 +18,7 @@
     if(!r.ok||d?.success!==true)throw Error(d?.message||"Service Bienfaiteurs indisponible.");
     return d;
   }
-  function verrou(v){busy=v;add.disabled=v||!ready;form.querySelectorAll("input,button").forEach(e=>e.disabled=v||!ready);body.querySelectorAll("button").forEach(e=>e.disabled=v||!ready||e.dataset.bloque==="1");}
+  function verrou(v){busy=v;add.disabled=v||!ready;form.querySelectorAll("input,button").forEach(e=>e.disabled=v||!ready);body.querySelectorAll("button").forEach(e=>e.disabled=v||!ready||e.dataset.bloque==="1");onglets.forEach(e=>e.disabled=v||!ready);}
   function poubelle(r){
     const b=el("button");b.type="button";b.className="lcdp-button lcdp-button-secondary bienfaiteur-poubelle";b.setAttribute("aria-label","Supprimer "+r.emailmembre);b.title="Supprimer";
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","18");svg.setAttribute("height","18");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");
@@ -23,7 +26,40 @@
   }
   async function charger(){
     const d=await api();if(!Array.isArray(d.rows))throw Error("Réponse Bienfaiteurs invalide.");
-    body.replaceChildren();for(const r of d.rows){const tr=el("tr");for(const v of [r.dptmtmembre,r.emailmembre,r.nommembre,r.prenommembre,date(r.date_invite),date(r.date_souscription),date(r.datepaiement),r.code_souscription])tr.append(el("td",v??""));const invite=el("td");invite.append(boutonInvitation(r));tr.append(invite);const td=el("td");td.append(poubelle(r));tr.append(td);body.append(tr);}ready=true;
+    rows=d.rows;ready=true;afficher();
+  }
+  function afficher(){
+    for(const b of onglets){
+      const f=b.dataset.bienfaiteurFiltre;
+      const n=f==="tous"?rows.length:f==="souscrit"?rows.filter(r=>r.date_souscription).length:rows.filter(daAFaire).length;
+      b.textContent=({tous:"Tous",souscrit:"Souscrit",da:"DA à faire"})[f]+" ("+n+")";
+      b.setAttribute("aria-pressed",String(f===filtre));
+    }
+    const visibles=rows.filter(r=>filtre==="tous"||(filtre==="souscrit"&&r.date_souscription)||(filtre==="da"&&daAFaire(r)));
+    body.replaceChildren();
+    for(const r of visibles){
+      const tr=el("tr"), da=el("td");
+      const libelle=r.da_active===true?"DA active":r.statuda==="encours"?"En cours":r.statuda==="non"?"Non retenue":r.statuda==="oui"?"À régulariser":"Sans DA";
+      da.append(el("div",libelle),boutonDA(r));tr.append(da);
+      for(const v of [r.dptmtmembre,r.emailmembre,r.nommembre,r.prenommembre,date(r.date_invite),date(r.date_souscription),date(r.datepaiement),r.code_souscription,dateCivile(r.date_fin_validite_code)])tr.append(el("td",v??""));
+      const invite=el("td");invite.append(boutonInvitation(r));tr.append(invite);
+      const td=el("td");td.append(poubelle(r));tr.append(td);body.append(tr);
+    }
+    verrou(busy);
+  }
+  for(const b of onglets)b.addEventListener("click",()=>{if(busy||!ready)return;filtre=b.dataset.bienfaiteurFiltre;afficher();});
+  function boutonDA(r){
+    const b=el("button","Régulariser");b.type="button";b.className="lcdp-button lcdp-button-secondary";
+    if(!daAFaire(r)){b.dataset.bloque="1";b.disabled=true;b.title=r.da_active===true?"DA déjà active":"Souscription non enregistrée";}
+    b.addEventListener("click",()=>regulariserDA(r));return b;
+  }
+  async function regulariserDA(r){
+    if(busy||!ready||!daAFaire(r))return;
+    if(!window.confirm("Attribuer une DA à "+r.emailmembre+" ? Confirmez uniquement si vous avez vérifié sa majorité."))return;
+    verrou(true);status("");let confirme=false;
+    try{const d=await api({action:"regulariser_da",idbienfaiteur:r.idbienfaiteur,confirmation:true,majorite_verifiee:true});if(!d.idda)throw Error("Régularisation non confirmée.");confirme=true;await charger();status("DA régularisée.");}
+    catch(e){status((confirme?"DA régularisée. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
+    finally{verrou(false);}
   }
   function boutonInvitation(r){
     const b=el("button",r.date_invite?"Renvoyer":"Inviter");b.type="button";b.className="lcdp-button lcdp-button-secondary";
@@ -33,7 +69,7 @@
   async function inviter(r){
     if(busy||!ready||r.date_souscription)return;
     const renvoi=Boolean(r.date_invite);
-    if(!window.confirm((renvoi?"Renvoyer l’invitation à ":"Envoyer l’invitation à ")+r.emailmembre+" ? "+(renvoi?"Le précédent lien est invalidé après confirmation de l’envoi.":"Le lien personnel est valable 7 jours.")))return;
+    if(!window.confirm((renvoi?"Renvoyer l’invitation à ":"Envoyer l’invitation à ")+r.emailmembre+" ? "+(renvoi?"Le précédent lien est invalidé après confirmation de l’envoi.":"Le lien personnel est valable 30 jours.")))return;
     verrou(true);status("");let envoye=false;
     try{const d=await api({action:renvoi?"renvoyer":"inviter",idbienfaiteur:r.idbienfaiteur,date_invite:r.date_invite||null,confirmation:true});if(!d.date_invite)throw Error("Envoi non confirmé.");envoye=true;await charger();status(renvoi?"Invitation renvoyée.":"Invitation envoyée.");}
     catch(e){status((envoye?"Invitation envoyée. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
