@@ -1165,7 +1165,7 @@
           };
           document.addEventListener("keydown", intercepterClavier);
           boutonOk.addEventListener("click", fermer, { once: true });
-          boutonOk.focus();
+          titre.tabIndex=-1;titre.focus({preventScroll:true});
         });
       }
 

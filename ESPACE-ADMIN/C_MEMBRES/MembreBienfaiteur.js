@@ -39,7 +39,7 @@
     body.replaceChildren();
     for(const r of visibles){
       const tr=el("tr"), da=el("td");
-      const libelle=r.da_active===true?"DA active":r.statuda==="encours"?"En cours":r.statuda==="non"?"Non retenue":r.statuda==="oui"?"À régulariser":"Sans DA";
+      const libelle=r.da_active===true?"DA actif":r.statuda==="encours"?"En cours":r.statuda==="non"?"Non retenu":r.statuda==="oui"?"À régulariser":"Sans DA";
       da.append(el("div",libelle),boutonDA(r));tr.append(da);
       for(const v of [r.dptmtmembre,r.emailmembre,r.nommembre,r.prenommembre,date(r.date_invite),date(r.date_souscription),date(r.datepaiement),r.code_souscription,dateCivile(r.date_fin_validite_code)])tr.append(el("td",v??""));
       const invite=el("td");invite.append(boutonInvitation(r));tr.append(invite);
@@ -50,15 +50,15 @@
   for(const b of onglets)b.addEventListener("click",()=>{if(busy||!ready)return;filtre=b.dataset.bienfaiteurFiltre;afficher();});
   function boutonDA(r){
     const b=el("button","Régulariser");b.type="button";b.className="lcdp-button lcdp-button-secondary";
-    if(!daAFaire(r)){b.dataset.bloque="1";b.disabled=true;b.title=r.da_active===true?"DA déjà active":"Souscription non enregistrée";}
+    if(!daAFaire(r)){b.dataset.bloque="1";b.disabled=true;b.title=r.da_active===true?"DA déjà actif":"Souscription non enregistrée";}
     b.addEventListener("click",()=>regulariserDA(r));return b;
   }
   async function regulariserDA(r){
     if(busy||!ready||!daAFaire(r))return;
-    if(!window.confirm("Attribuer une DA à "+r.emailmembre+" ? Confirmez uniquement si vous avez vérifié sa majorité."))return;
+    if(!window.confirm("Attribuer un DA à "+r.emailmembre+" ? Confirmez uniquement si vous avez vérifié sa majorité."))return;
     verrou(true);status("");let confirme=false;
-    try{const d=await api({action:"regulariser_da",idbienfaiteur:r.idbienfaiteur,confirmation:true,majorite_verifiee:true});if(!d.idda)throw Error("Régularisation non confirmée.");confirme=true;await charger();status("DA régularisée.");}
-    catch(e){status((confirme?"DA régularisée. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
+    try{const d=await api({action:"regulariser_da",idbienfaiteur:r.idbienfaiteur,confirmation:true,majorite_verifiee:true});if(!d.idda)throw Error("Régularisation non confirmée.");confirme=true;await charger();status("DA régularisé.");}
+    catch(e){status((confirme?"DA régularisé. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
     finally{verrou(false);}
   }
   function boutonInvitation(r){

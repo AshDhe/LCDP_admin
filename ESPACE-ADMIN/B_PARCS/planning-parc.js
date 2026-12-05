@@ -143,7 +143,7 @@ function demanderSortieSansEnregistrer() {
       const fn=()=>terminer(choix);handlers.push([id,fn]);$(id).addEventListener('click',fn);
     }
     dialogue.addEventListener('cancel',annuler);dialogue.addEventListener('close',fermer);
-    dialogue.showModal();$('planning-sortie-enregistrer').focus();
+    const titreSortie=$('planning-sortie-titre');titreSortie.tabIndex=-1;titreSortie.setAttribute('autofocus','');dialogue.showModal();titreSortie.focus({preventScroll:true});
   });
 }
 function abandonnerModifications(){
@@ -254,7 +254,7 @@ async function demanderChoixPlanningAdmin(titre, message, libelleConfirmer = 'Co
       dialogue.addEventListener('click', event => {
         if (event.target === dialogue) fermer(false);
       });
-      annuler.focus();
+      titreEl.tabIndex=-1;titreEl.focus({preventScroll:true});
     });
   } catch (erreur) {
     console.error('Confirmation planning admin :', erreur);
@@ -312,7 +312,7 @@ async function demanderSuppressionOperation(nomParc, options = {}) {
       dialogue.addEventListener('click', event => {
         if (event.target === dialogue) fermer(false);
       });
-      conserver.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   } catch (erreur) {
     console.error('Confirmation suppression opération planning indisponible :', erreur);
@@ -357,7 +357,7 @@ async function confirmerAncienneJournee(date) {
       annuler.addEventListener('click',()=>terminer(false),{once:true});
       confirmer.addEventListener('click',()=>terminer(true),{once:true});
       dialogue.addEventListener('click',e=>{if(e.target===dialogue)terminer(false);});
-      annuler.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   } catch(erreur) {
     console.error('Confirmation ancienne journée :',erreur);

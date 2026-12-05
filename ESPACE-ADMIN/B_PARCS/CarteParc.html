@@ -1221,7 +1221,7 @@
 
           cardSlot.replaceChildren(boutonFermerCard, card);
           cardSlot.hidden = false;
-          boutonFermerCard.focus();
+          card.tabIndex=-1;card.focus({preventScroll:true});
         }
 
         function dessinerLocalites(localites) {

@@ -6,7 +6,7 @@
   <title>SuiviDA - La Clé du Parc</title>
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Suivi des demandes d’abonnement des membres La Clé du Parc.">
+  <meta name="description" content="Suivi des droits d’accès des membres La Clé du Parc.">
 
   <script src="../../config.js"></script>
 
@@ -107,7 +107,7 @@
     <div id="lcdp-lightbox-slot"></div>
 
     <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
-      <section class="lcdp-page-section" aria-label="Suivi des demandes d’abonnement">
+      <section class="lcdp-page-section" aria-label="Suivi des droits d’accès">
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
 
@@ -305,7 +305,7 @@
           ],
           interactiveLabel: "Ouvrir",
           interactiveLabels: {
-            nom: "Consulter la DA de",
+            nom: "Consulter le DA de",
             decision: "Renseigner la décision",
             daterefu: "Renseigner la date de non-retenue",
             dataccept: "Renseigner la date de retenue"
@@ -378,14 +378,14 @@
             throw new Error(
               data?.message ||
               data?.detail ||
-              "Impossible de lire la DA."
+              "Impossible de lire le DA."
             );
           }
 
           await afficherDaLectureSeule(data.da);
         } catch (error) {
           await afficherAlerte(
-            String(error?.message || error || "Erreur de lecture de la DA.")
+            String(error?.message || error || "Erreur de lecture du DA.")
           );
         }
       }
@@ -454,7 +454,7 @@
           formSlot,
           {
             id: "lcdp-suivida-formulaire",
-            ariaLabel: "Consultation de la demande d’abonnement",
+            ariaLabel: "Consultation du droit d’accès",
             titre: "DA",
             sousTitre: nomComplet,
             validationNative: false,
@@ -526,7 +526,7 @@
           champ === "daterefu" ? "non" : "";
         if (decisionExistante && decisionDemandee &&
             decisionExistante !== decisionDemandee) {
-          await afficherAlerte("Cette DA possède déjà une décision.");
+          await afficherAlerte("Ce DA possède déjà une décision.");
           return;
         }
 
@@ -585,7 +585,7 @@
             throw new Error("Structure du dialogue date incomplète.");
           }
 
-          titre.textContent = "Décision de la DA";
+          titre.textContent = "Décision du DA";
           boutonAnnuler.hidden = false;
 
           const champFragment = await chargerFragmentObjet(
@@ -611,7 +611,7 @@
           choix.id = choixLabel.htmlFor;
           choix.name = "decision";
           choix.required = true;
-          for (const [value, text] of [["", "Choisir"], ["oui", "Oui — retenue"], ["non", "Non — non retenue"]]) {
+          for (const [value, text] of [["", "Choisir"], ["oui", "Oui — retenu"], ["non", "Non — non retenu"]]) {
             const option = new Option(text, value);
             option.disabled = !value || Boolean(decisionExistante && value !== decisionExistante);
             choix.add(option);
@@ -787,7 +787,7 @@
           if (!dialogue || !titre || !message || !annuler || !confirmer)
             throw new Error("Structure CHOIX incomplète.");
           titre.textContent = "Confirmer la date de décision";
-          message.textContent = (decision === "oui" ? "Retenir la DA" : "Ne pas retenir la DA") + " le " + dateFr + " ?";
+          message.textContent = (decision === "oui" ? "Retenir le DA" : "Ne pas retenir le DA") + " le " + dateFr + " ?";
           annuler.textContent = "Annuler";
           confirmer.textContent = "Valider";
           return await new Promise(resolve => {
@@ -811,7 +811,7 @@
             dialogue.addEventListener("click", event => {
               if (event.target === dialogue) fermer(false);
             });
-            annuler.focus();
+            titre.tabIndex=-1;titre.focus({preventScroll:true});
           });
         } catch (erreur) {
           console.error("Confirmation de décision DA :", erreur);

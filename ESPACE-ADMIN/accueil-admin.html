@@ -965,7 +965,7 @@
           afficherOk() {
             fermetureAutorisee = true;
             afficherBoutonOk();
-            boutonOk.focus();
+            texte.tabIndex=-1;texte.focus({preventScroll:true});
           },
           fermer() {
             fermer(true);
