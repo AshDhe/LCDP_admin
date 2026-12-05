@@ -529,7 +529,7 @@
       dialogue.addEventListener("click", event => {
         if (event.target === dialogue) terminer(false);
       });
-      annuler.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   }
 
@@ -575,7 +575,7 @@
           slot.replaceChildren();
           resolve(true);
         }, { once: true });
-        fermer.focus();
+        titre.tabIndex=-1;titre.focus({preventScroll:true});
       });
     } catch (error) {
       console.error("CalculPoints : dialogue ERREUR indisponible :", error);

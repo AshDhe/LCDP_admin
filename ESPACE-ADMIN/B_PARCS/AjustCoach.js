@@ -336,7 +336,7 @@
         if (event.target === dialogue) terminer(false);
       });
       document.addEventListener("keydown", gererTouche);
-      valider.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   }
 

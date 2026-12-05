@@ -59,7 +59,7 @@
         non.addEventListener('click',()=>finir(false),{once:true});
         oui.addEventListener('click',()=>finir(true),{once:true});
         box.addEventListener('click',e=>{if(e.target===box)finir(false);});
-        non.focus();
+        heading.tabIndex=-1;heading.focus({preventScroll:true});
       });
     }catch(error){
       slot.replaceChildren();

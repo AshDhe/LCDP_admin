@@ -152,7 +152,7 @@
     editeur.before(coffre,surface);coffre.append(editeur);
     dimensionner();window.addEventListener("resize",dimensionner);
     document.addEventListener("keydown",clavier);
-    window.scrollTo(0,0);retour.focus({preventScroll:true});
+    window.scrollTo(0,0);mention.tabIndex=-1;mention.focus({preventScroll:true});
   }
   window.LCDP_APERCU_DOCUMENT_LEGAL=Object.freeze({ouvrir});
 })();

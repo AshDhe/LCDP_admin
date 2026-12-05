@@ -30,7 +30,7 @@
   function confirmation(action,texte,execution){
     const b=document.createElement("div");b.className="lcdp-stack";b.setAttribute("role","group");b.setAttribute("aria-label","Confirmation de l’enregistrement");
     b.append(cellule(texte,"p"));const non=bouton("Non"),oui=bouton("Oui");b.append(non,oui);
-    action.replaceChildren(b);non.addEventListener("click",rendre);oui.addEventListener("click",()=>void execution());non.focus();
+    action.replaceChildren(b);non.addEventListener("click",rendre);oui.addEventListener("click",()=>void execution());b.tabIndex=-1;b.focus({preventScroll:true});
   }
   async function enregistrer(payload){
     if(occupe||!capacites)return;

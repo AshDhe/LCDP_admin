@@ -56,7 +56,7 @@
       non.addEventListener('click',()=>terminer(false),{once:true});
       oui.addEventListener('click',()=>terminer(true),{once:true});
       box.addEventListener('click',e=>{if(e.target===box)terminer(false);});
-      non.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   }
 

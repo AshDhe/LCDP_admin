@@ -97,7 +97,7 @@
     return new Promise(resolve=>{let fini=false;
       function terminer(v){if(fini)return;fini=true;document.removeEventListener("keydown",clavier);slot.replaceChildren();avant?.focus({preventScroll:true});resolve(v);}
       function clavier(e){if(e.key==="Escape"){e.preventDefault();terminer(false);}if(e.key==="Tab"&&((e.shiftKey&&document.activeElement===non)||(!e.shiftKey&&document.activeElement===oui))){e.preventDefault();(e.shiftKey?oui:non).focus();}}
-      document.addEventListener("keydown",clavier);non.onclick=()=>terminer(false);oui.onclick=()=>terminer(true);box.addEventListener("click",e=>{if(e.target===box)terminer(false);});non.focus();
+      document.addEventListener("keydown",clavier);non.onclick=()=>terminer(false);oui.onclick=()=>terminer(true);box.addEventListener("click",e=>{if(e.target===box)terminer(false);});titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   }
   async function supprimer(r){if(busy||!pret||passe(r))return;verrou(true);let supprime=false;try{if(!await confirmer(r))return;await api({action:"supprimer",idbenevolat:r.idbenevolat,version:r.updated_at});supprime=true;if(edition?.idbenevolat===r.idbenevolat)resetNouveau();await charger();status("Rendez-vous supprimé.");}catch(e){status((supprime?"Rendez-vous supprimé. Actualisation impossible : ":"")+e.message,true);}finally{verrou(false);}}
