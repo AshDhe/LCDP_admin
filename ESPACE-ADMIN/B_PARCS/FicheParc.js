@@ -111,8 +111,8 @@
         svg.appendChild(corps);
         bouton.replaceChildren(svg);
         bouton.dataset.ficheparcIcone = "oui";
-        bouton.title = "Afficher la fiche du parc " + nom;
-        bouton.setAttribute("aria-label", bouton.title);
+        bouton.setAttribute("data-lcdp-tooltip", "Afficher la fiche du parc " + nom);
+        bouton.setAttribute("aria-label", bouton.getAttribute("data-lcdp-tooltip"));
       });
     };
     new MutationObserver(dessiner).observe(tbody, {childList:true,subtree:true});
