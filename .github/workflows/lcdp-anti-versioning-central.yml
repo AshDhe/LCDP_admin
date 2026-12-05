@@ -1,0 +1,31 @@
+name: LCDP — Détecteur central anti-versioning
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  verifier:
+    name: LCDP-ANTI-VERSIONING
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Lire le code candidat
+        uses: actions/checkout@v4
+        with:
+          path: candidat
+          persist-credentials: false
+      - name: Lire le détecteur central de référence
+        uses: actions/checkout@v4
+        with:
+          repository: AshDhe/LCDP_admin
+          ref: main
+          path: controle
+          persist-credentials: false
+      - name: Configurer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Autotests du détecteur
+        run: node controle/TESTS/anti-versioning.mjs --self-test
+      - name: Vérifier les URL de ressources
+        run: node controle/TESTS/anti-versioning.mjs candidat
