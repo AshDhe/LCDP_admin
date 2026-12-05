@@ -73,6 +73,7 @@ for (const fichier of fichiers) {
   examines++;
   for (const hit of detect(contenu)) {
     const ligne = contenu.slice(0, hit.index).split("\n").length;
+    console.error(fichier + ":" + ligne + " — " + hit.reason);
     console.error("::error file=" + escapeAnnotation(fichier) + ",line=" + ligne + "::LCDP — " + hit.reason + ". Utiliser le chemin stable sans suffixe.");
     erreurs++;
   }
