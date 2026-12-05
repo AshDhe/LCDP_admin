@@ -8,10 +8,10 @@ import { strict as assert } from "node:assert";
 
 function detect(source) {
   const rules = [
-    ["paramètre de version dans une URL", /(?:[?&]|&amp;|&#38;|&#x26;|%3[fF]|%26)(?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t)(?:\s*=|%3[dD])/gi],
-    ["paramètre de version construit par concaténation", /["'`][?&]["'`]\s*\+\s*["'`](?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t)\s*=/gi],
-    ["paramètre de version via URLSearchParams", /\b(?:searchParams|params|query|queryParams)\s*\.\s*(?:set|append)\s*\(\s*["'`](?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t)["'`]/gi],
-    ["paramètre de version via un objet URLSearchParams", /\b(?:new\s+)?URLSearchParams\s*\(\s*\{[^{}]{0,1000}?(?:^|[,{\s])["'`]?(?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t)["'`]?\s*:/gim],
+    ["paramètre de version dans une URL", /(?:[?&]|&amp;|&#38;|&#x26;|%3[fF]|%26)(?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t|_lcdp)(?:\s*=|%3[dD])/gi],
+    ["paramètre de version construit par concaténation", /["'`][?&]["'`]\s*\+\s*["'`](?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t|_lcdp)\s*=/gi],
+    ["paramètre de version via URLSearchParams", /\b(?:searchParams|params|query|queryParams)\s*\.\s*(?:set|append)\s*\(\s*["'`](?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t|_lcdp)["'`]/gi],
+    ["paramètre de version via un objet URLSearchParams", /\b(?:new\s+)?URLSearchParams\s*\(\s*\{[^{}]{0,1000}?(?:^|[,{\s])["'`]?(?:v|ver|version|rev|revision|cache[-_]?bust(?:er)?|cache[-_]?key|asset[-_]?version|_t|_lcdp)["'`]?\s*:/gim],
     ["horodatage ou hash ajouté à une ressource", /\.(?:css|m?js|cjs|html?|json|svg|webp|png|jpe?g|gif|avif|ico|woff2?|ttf|otf|pdf|mp4)(?:\?[^"'`\s<>]{0,400}&|[?])(?:t|ts|timestamp|hash|sha|_|cb)\s*=/gi],
     ["horodatage dynamique ajouté à une URL", /["'`][?&](?:t|ts|timestamp|hash|sha|_|cb)=["'`]\s*\+\s*(?:Date\s*\.\s*now\s*\(|new\s+Date\b|Math\s*\.\s*random\s*\(|(?:encodeURIComponent\s*\(\s*)?(?:sha|hash|timestamp|revision|version)\b)/gi]
   ];
@@ -34,7 +34,8 @@ if (process.argv[2] === "--self-test") {
   "url + \"?\"+ \"v=\" + x",
   "image.webp?timestamp=3",
   "url + \"?t=\" + Date.now()",
-  "data.json%3Fv%3D2"
+  "data.json%3Fv%3D2",
+  "inventaireUrl.searchParams.set('_lcdp',String(Date.now()))"
 ];
   const valides = [
   "href=\"formulaire.css\"",
