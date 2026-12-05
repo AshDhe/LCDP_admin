@@ -82,7 +82,7 @@
       if (!ajouter) return;
       ajouter.hidden = !estRoot;
       ajouter.disabled = !estRoot;
-      ajouter.title = "";
+      ajouter.setAttribute("data-lcdp-tooltip", "");
       ajouter.setAttribute("aria-expanded", String(!lightbox.hidden));
       ajouter.setAttribute("aria-controls", "lcdp-listadmin-lightbox");
     }
@@ -387,11 +387,11 @@
             () => supprimerCompte(c), estSoiMeme || !gestionDisponible || !texte(c.id));
           supprimer.setAttribute("aria-label", "Supprimer le compte de " +
             ([texte(c.prenomadmin), texte(c.nomadmin)].filter(Boolean).join(" ") || texte(c.adminemail)));
-          supprimer.title = estSoiMeme
+          supprimer.setAttribute("data-lcdp-tooltip", estSoiMeme
             ? "Vous ne pouvez pas supprimer votre propre compte."
             : !gestionDisponible
               ? "Service de gestion des comptes indisponible."
-              : "Supprimer cet administrateur";
+              : "Supprimer cet administrateur");
           supprimer.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14H6L5 6m5 4v7m4-7v7"/></svg>';
           td.appendChild(supprimer);
           tr.appendChild(td);

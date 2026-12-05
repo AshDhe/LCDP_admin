@@ -443,7 +443,7 @@
           bouton.type = "button";
           bouton.className = "lcdp-button lcdp-button-secondary";
           bouton.textContent = label;
-          bouton.title = "Le lien ouvre cette FAQ dans sa version publiée.";
+          bouton.setAttribute("data-lcdp-tooltip", "Le lien ouvre cette FAQ dans sa version publiée.");
           bouton.addEventListener("click", async () => {
             const ancre = window.LCDP_FAQ.ancre({ id: bloc.dataset.lcdpEditeurBlocId });
             const path = ESPACES_FAQ[espace].page + "#" + ancre;

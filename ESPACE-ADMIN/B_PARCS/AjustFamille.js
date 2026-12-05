@@ -387,7 +387,7 @@
     document.querySelectorAll("[data-dictee-cible]").forEach((bouton) => {
       if (!SpeechRecognition) {
         bouton.disabled = true;
-        bouton.title = "Dictée non prise en charge par ce navigateur.";
+        bouton.setAttribute("data-lcdp-tooltip", "Dictée non prise en charge par ce navigateur.");
         return;
       }
 

@@ -196,7 +196,7 @@
       head.append(th);filtres.append(filtre);
     }
     const reset=mini("Effacer",()=>{Object.values(filters).forEach(f=>f.value="");page=0;rendre();});
-    reset.setAttribute("aria-label","Effacer les filtres");reset.title="Effacer les filtres";
+    reset.setAttribute("aria-label","Effacer les filtres");reset.setAttribute("data-lcdp-tooltip", "Effacer les filtres");
     filtres.lastElementChild.append(reset);
     thead.append(head,filtres);table.append(thead,body);scroll.append(table);cadre.append(scroll);
     const pagination=el("div");
@@ -257,7 +257,7 @@
         const b=mini(fermeture?"Débloquer CODR":coda?"Débloquer CODA":m.lien_actif?"Mail envoyé":"Mail CODR",()=>agir(m),true);
         const recuperation=m.recovery!=="normal"&&m.recovery!=="terminee";
         b.disabled=chargement||recuperation||(deblocage?!dateBrute(m):!emailConfigure||!m.emailmembre||!m.dateemailvalid||m.lien_actif);
-        if(b.disabled)b.title=recuperation?"Compte en récupération":deblocage?"Date de blocage absente":m.lien_actif?"Lien déjà envoyé":"Service e-mail ou adresse validée indisponible";
+        if(b.disabled)b.setAttribute("data-lcdp-tooltip", recuperation?"Compte en récupération":deblocage?"Date de blocage absente":m.lien_actif?"Lien déjà envoyé":"Service e-mail ou adresse validée indisponible");
         actions.append(b);hist.append(mini("Historique",()=>historique(m)));
         tr.append(el("td",m.nommembre||"—"),el("td",m.prenommembre||"—"),photo,tel,email,el("td",date(dateBrute(m))),actions,hist);
         body.append(tr);selfie(m,photo);

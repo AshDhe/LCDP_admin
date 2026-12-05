@@ -49,7 +49,7 @@
   function columnPosition(key){
     const select=el('select','lcdp-table-lecture-admin__column-position lcdp-prixabo-column-position');
     select.setAttribute('aria-label','Position de la colonne '+names[key]);
-    select.title='Déplacer la colonne '+names[key];
+    select.setAttribute("data-lcdp-tooltip", 'Déplacer la colonne '+names[key]);
     order.forEach((_,i)=>{const option=el('option','',String(i+1));option.value=String(i);select.append(option);});
     select.value=String(order.indexOf(key));
     select.addEventListener('pointerdown',e=>e.stopPropagation());

@@ -553,7 +553,7 @@
         const select = document.createElement("select");
         select.className = "lcdp-table-lecture-admin__column-position";
         select.setAttribute("aria-label", "Position de la colonne " + label);
-        select.title = "Déplacer la colonne " + label;
+        select.setAttribute("data-lcdp-tooltip", "Déplacer la colonne " + label);
         columns.forEach((_, position) => {
           const option = document.createElement("option");
           option.value = String(position);
@@ -618,7 +618,7 @@
         bouton.dataset.lcdpTableSortDirection = action.direction;
         bouton.setAttribute("aria-label", action.libelle);
         bouton.setAttribute("aria-pressed", "false");
-        bouton.title = action.libelle;
+        bouton.setAttribute("data-lcdp-tooltip", action.libelle);
 
         bouton.addEventListener("click", () => {
           etat.sortKey = String(column.key || "");
@@ -800,7 +800,7 @@
     const afficher = () => {
       const n = valeursChoisies.size;
       resume.textContent = n ? n + " valeur" + (n > 1 ? "s" : "") + " sélectionnée" + (n > 1 ? "s" : "") : "Sélectionner";
-      resume.title = n ? [...valeursChoisies].join(", ") : "Choisir plusieurs valeurs";
+      resume.setAttribute("data-lcdp-tooltip", n ? [...valeursChoisies].join(", ") : "Choisir plusieurs valeurs");
       liste.replaceChildren();
       const recherche = chercher.value.trim().toLocaleLowerCase("fr");
       const options = [...new Set([...valeurs, ...valeursChoisies])].sort(trier);
@@ -954,7 +954,7 @@
           const libelleAction =
             libelleBase + " " + texte;
 
-          bouton.title = libelleAction;
+          bouton.setAttribute("data-lcdp-tooltip", libelleAction);
           bouton.setAttribute(
             "aria-label",
             libelleAction
@@ -979,7 +979,7 @@
         } else {
           cellule.textContent = texte;
           if (column.key === "horaire" && texte !== "—") {
-            cellule.title = texte;
+            cellule.setAttribute("data-lcdp-tooltip", texte);
           }
         }
 
