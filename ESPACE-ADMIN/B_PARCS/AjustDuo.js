@@ -291,7 +291,7 @@
   async function demanderConfirmation(message) {
     const slot = document.getElementById("lcdp-lightbox-slot");
     if (!slot) throw new Error("Slot de dialogue absent.");
-    const hrefCss = urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+    const hrefCss = urlObjet("/CSSBASE/lcdp-boite-dialogue.css");
     if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(link => link.href === hrefCss)) {
       await new Promise((resolve, reject) => {
         const feuille = document.createElement("link");
