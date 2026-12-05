@@ -75,7 +75,7 @@
     bouton.setAttribute("aria-label", selection.libelle+" : "+valeur+", afficher le détail");
     bouton.setAttribute("aria-controls","lcdp-ventesabo-detail");
     bouton.setAttribute("aria-pressed","false");
-    bouton.title = "Afficher le détail — " + selection.libelle+(euro?" : "+valeur:"");
+    bouton.setAttribute("data-lcdp-tooltip", "Afficher le détail — " + selection.libelle+(euro?" : "+valeur:""));
     bouton.addEventListener("click", () => ouvrirDetail({...selection, attendu:n}, bouton));
     return bouton;
   }
@@ -388,7 +388,7 @@
       if(euro&&(!Number.isSafeInteger(mt)||m.some(x=>!Number.isSafeInteger(x))||m.reduce((a,b)=>a+b,0)!==mt||!Number.isSafeInteger(nb)||manque.some((x,i)=>!Number.isSafeInteger(x)||x<0||x>quantites[i])||manque.reduce((a,b)=>a+b,0)!==nb))throw Error("Montants de vente incohérents.");
       const pivot=refPivot(l);if(!pivot)throw Error("Référence de vente absente.");
       const tr=document.createElement("tr");if(l.ancienne)tr.classList.add("lcdp-ventesabo__ancienne");
-      const th=document.createElement("th");th.scope="row";th.title=categorie==="frecdp"?"Fréquence mensuelle Duo+":"Référence pivot : "+pivot;
+      const th=document.createElement("th");th.scope="row";th.setAttribute("data-lcdp-tooltip", categorie==="frecdp"?"Fréquence mensuelle Duo+":"Référence pivot : "+pivot);
       th.appendChild(cellule("strong",nomPivot(l)));
       const date=datePivot(l);if(date)th.appendChild(cellule("small",date));
       tr.appendChild(th);
@@ -572,7 +572,7 @@
         }
         if(euro){
           const td=cellule("td",l.montant_ttc==null?"—":entier.format(Number(l.montant_ttc)));
-          if(l.montant_ttc!=null)td.title=devise.format(Number(l.montant_ttc));
+          if(l.montant_ttc!=null)td.setAttribute("data-lcdp-tooltip", devise.format(Number(l.montant_ttc)));
           tr.appendChild(td);
         }
         fragment.appendChild(tr);

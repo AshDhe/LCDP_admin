@@ -178,7 +178,7 @@ function entete(){return '<thead><tr><th scope="col">'+esc(selected.mois)+'</th>
 const horaires=['6 h – 10 h','10 h – 13 h','13 h – 17 h','17 h – 21 h','21 h – 2 h'];
 function chk(ligne,k,index,checked,disabled,raison=''){
   const marque=modificationsCellules.has(cleCellule(ligne.date,k,index));
-  const titre=raison?` title="${esc(raison)}"`:'';
+  const titre=raison?` data-lcdp-tooltip="${esc(raison)}"`:'';
   return '<input type="checkbox" data-date="'+ligne.date+'" data-key="'+k+'" data-index="'+index+'" '+(checked?'checked ':'')+(disabled?'disabled ':'')+(marque?'class="planning-case-modifiee" ':'')+titre+' aria-label="'+esc(k+' '+(index>=0?index+1:'')+' le '+ligne.date+(raison?' — '+raison:''))+'">';
 }
 function ligne(label,fn,classe=''){return '<tr class="'+classe+'"><th scope="row">'+esc(label)+'</th>'+jours.map(j=>'<td class="'+(j.jour.ferme?'closed':'')+'">'+fn(j)+'</td>').join('')+'</tr>';}
@@ -208,7 +208,7 @@ function afficher(){
       // y compris lorsque Duo a choisi la variante à 50 %.
       const raison=interdit?`Exclusivité ${other==='famille'?'Famille':'Coach'}`:
         j.date<today?'Date passée':j.jour.ferme?'Parc fermé':prive?'Plage privatisée':!j.jour.ouvert[p]?'Plage fermée dans Duo':'';
-      return interdit ? '<span class="planning-exclusivite" title="'+esc(raison)+'" aria-label="'+esc(raison)+'">'+esc(other==='famille'?'Famille excl.':'Coach excl.')+'</span>' :
+      return interdit ? '<span class="planning-exclusivite" data-lcdp-tooltip="'+esc(raison)+'" aria-label="'+esc(raison)+'">'+esc(other==='famille'?'Famille excl.':'Coach excl.')+'</span>' :
         chk(j,mode,p,j.jour[onglet][p]===mode,Boolean(raison),raison);
     });
   }

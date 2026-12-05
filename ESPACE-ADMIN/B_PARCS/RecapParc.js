@@ -272,7 +272,7 @@
       if (image.isConnected) {
         const absent = document.createElement("span");
         absent.textContent = "—";
-        absent.title = "Image non disponible";
+        absent.setAttribute("data-lcdp-tooltip", "Image non disponible");
         image.replaceWith(absent);
       }
     };
@@ -333,7 +333,7 @@
           if (generation !== generationAffichage) return;
           for (const cellule of cible.cellules) {
             cellule.textContent = "Fiche indisponible";
-            cellule.title = String(erreur?.message || erreur);
+            cellule.setAttribute("data-lcdp-tooltip", String(erreur?.message || erreur));
           }
         }
       }

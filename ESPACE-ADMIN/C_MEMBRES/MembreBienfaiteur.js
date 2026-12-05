@@ -20,7 +20,7 @@
   }
   function verrou(v){busy=v;add.disabled=v||!ready;form.querySelectorAll("input,button").forEach(e=>e.disabled=v||!ready);body.querySelectorAll("button").forEach(e=>e.disabled=v||!ready||e.dataset.bloque==="1");onglets.forEach(e=>e.disabled=v||!ready);}
   function poubelle(r){
-    const b=el("button");b.type="button";b.className="lcdp-button lcdp-button-secondary bienfaiteur-poubelle";b.setAttribute("aria-label","Supprimer "+r.emailmembre);b.title="Supprimer";
+    const b=el("button");b.type="button";b.className="lcdp-button lcdp-button-secondary bienfaiteur-poubelle";b.setAttribute("aria-label","Supprimer "+r.emailmembre);b.setAttribute("data-lcdp-tooltip", "Supprimer");
     const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","18");svg.setAttribute("height","18");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");
     const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7");svg.append(p);b.append(svg);b.addEventListener("click",()=>supprimer(r));return b;
   }
@@ -50,7 +50,7 @@
   for(const b of onglets)b.addEventListener("click",()=>{if(busy||!ready)return;filtre=b.dataset.bienfaiteurFiltre;afficher();});
   function boutonDA(r){
     const b=el("button","Régulariser");b.type="button";b.className="lcdp-button lcdp-button-secondary";
-    if(!daAFaire(r)){b.dataset.bloque="1";b.disabled=true;b.title=r.da_active===true?"DA déjà actif":"Souscription non enregistrée";}
+    if(!daAFaire(r)){b.dataset.bloque="1";b.disabled=true;b.setAttribute("data-lcdp-tooltip", r.da_active===true?"DA déjà actif":"Souscription non enregistrée");}
     b.addEventListener("click",()=>regulariserDA(r));return b;
   }
   async function regulariserDA(r){
@@ -63,7 +63,7 @@
   }
   function boutonInvitation(r){
     const b=el("button",r.date_invite?"Renvoyer":"Inviter");b.type="button";b.className="lcdp-button lcdp-button-secondary";
-    if(r.date_souscription){b.dataset.bloque="1";b.disabled=true;b.title="Souscription déjà enregistrée";}
+    if(r.date_souscription){b.dataset.bloque="1";b.disabled=true;b.setAttribute("data-lcdp-tooltip", "Souscription déjà enregistrée");}
     b.addEventListener("click",()=>inviter(r));return b;
   }
   async function inviter(r){
