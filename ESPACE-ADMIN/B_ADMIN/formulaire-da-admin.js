@@ -598,7 +598,7 @@
         annuler.addEventListener('click', () => terminer(false), {once:true});
         confirmer.addEventListener('click', () => terminer(true), {once:true});
         dialogue.addEventListener('click', e => { if (e.target === dialogue) terminer(false); });
-        annuler.focus();
+        dialogue.tabIndex=-1;dialogue.focus({preventScroll:true});
       });
     } catch (error) {
       slotChoix.replaceChildren();

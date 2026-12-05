@@ -768,7 +768,7 @@
             fermer(champDate ? champDate.value : true);
           });
           dialogue.addEventListener('click', e => {if(e.target===dialogue)fermer(false);});
-          (champDate || non).focus();
+          if(champDate)champDate.focus();else{dialogue.tabIndex=-1;dialogue.focus({preventScroll:true});}
         });
       } catch (error) {
         slotChoix.replaceChildren();

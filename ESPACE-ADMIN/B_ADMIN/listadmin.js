@@ -289,7 +289,7 @@
         " (" + texte(c.adminemail) + ") ? Tous ses accès et ses sessions seront supprimés.";
       dialogue.hidden = false;
       const elementPrecedent = document.activeElement;
-      conserver.focus();
+      message.tabIndex=-1;message.focus({preventScroll:true});
 
       return new Promise((resolve) => {
         let termine = false;
