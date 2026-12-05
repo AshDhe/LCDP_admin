@@ -330,11 +330,13 @@
         return String(value || "").trim().toLowerCase();
       }
 
-      function projeterCoordonnee(longitude, latitude) {
+      function projeterCoordonnee(longitude, latitude, rayonKm = 0) {
         const lon = Number(longitude);
         const lat = Number(latitude);
 
-        if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+        if (longitude == null || latitude == null ||
+            String(longitude).trim() === "" || String(latitude).trim() === "" ||
+            !Number.isFinite(lon) || !Number.isFinite(lat)) {
           return null;
         }
 
@@ -351,7 +353,9 @@
             0.5 -
             Math.log((1 + sinus) / (1 - sinus)) /
               (4 * Math.PI)
-          ) * 1000
+          ) * 1000,
+          // Rayon géographique, indépendant du zoom.
+          rayonZone: rayonKm * 1000 / (2 * Math.PI * 6371.0088 * Math.cos(latitudeRadians))
         };
       }
 
@@ -658,27 +662,14 @@
           return [x, y, largeur, hauteur];
         }
 
-        const moteurCarteCommun = window.LCDP_carteEchelle;
-        if (typeof moteurCarteCommun?.pointParcApproximatif !== "function" ||
-            typeof moteurCarteCommun?.rayonMarqueurParc !== "function") {
-          throw new Error("Module de localisation approximative indisponible.");
-        }
-
         function actualiserTailleElementsCarte() {
           const rectangle = svg.getBoundingClientRect();
           const largeurEcran = Math.max(1, rectangle.width);
           const hauteurEcran = Math.max(1, rectangle.height);
           const uniteEcran = Math.max(viewBoxCourante[2] / largeurEcran, viewBoxCourante[3] / hauteurEcran);
-          const rayonParc = moteurCarteCommun.rayonMarqueurParc(uniteEcran);
           const rayonLocalite = Math.max(0.035, uniteEcran * 4.2);
           const tailleLibelle = Math.max(0.12, uniteEcran * 11);
           const decalageLibelle = Math.max(0.08, uniteEcran * 7);
-
-          coucheParcs
-            .querySelectorAll(".lcdp-carte-dynamique__marker")
-            .forEach((marker) => {
-              marker.setAttribute("r", String(rayonParc));
-            });
 
           coucheLocalites
             .querySelectorAll(".lcdp-carte-dynamique__localite-marker")
@@ -1280,16 +1271,18 @@
           coucheParcs.innerHTML = "";
 
           rows.forEach((parc) => {
-            const point = moteurCarteCommun.pointParcApproximatif(
+            const rayonKm = Number(svg.dataset.lcdpCarteRayonZoneKm || 5);
+            const point = projeterCoordonnee(
               parc.longitude,
-              parc.latitude
+              parc.latitude,
+              rayonKm
             );
             if (!point) return;
 
             const marker = creerElementSvg("circle");
             marker.setAttribute("cx", String(point.x));
             marker.setAttribute("cy", String(point.y));
-            marker.setAttribute("r", "0.1");
+            marker.setAttribute("r", String(point.rayonZone));
             marker.setAttribute("class", "lcdp-carte-dynamique__marker");
             marker.setAttribute("tabindex", "0");
             marker.setAttribute("role", "button");
@@ -1307,7 +1300,7 @@
 
             marker.setAttribute(
               "aria-label",
-              "Ouvrir la Card Parc de " + informationMarqueur + " · localisation approximative"
+              "Ouvrir la Card Parc de " + informationMarqueur + " · zone indicative de localisation"
             );
 
             const titreMarqueur = creerElementSvg("title");
