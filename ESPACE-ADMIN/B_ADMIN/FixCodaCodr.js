@@ -120,7 +120,7 @@
       non.addEventListener("click",()=>fin(null));
       oui.addEventListener("click",()=>{if(validation){const v=validation();if(v)fin(v);}});
       box.addEventListener("click",e=>{if(e.target===box)fin(null);});
-      non.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
     });
   }
   async function confirmer(m,type){

@@ -743,7 +743,7 @@
           non.addEventListener('click', () => fermer(false), {once:true});
           oui.addEventListener('click', () => fermer(true), {once:true});
           dialogue.addEventListener('click', e => {if(e.target===dialogue)fermer(false);});
-          non.focus();
+          dialogue.tabIndex=-1;dialogue.focus({preventScroll:true});
         });
       } catch (error) {
         slotChoix.replaceChildren();
@@ -767,7 +767,7 @@
       texte.textContent = options.texte || "Supprimer ce bloc FAQ du brouillon ?";
       non.textContent = options.annuler || "Non";
       oui.textContent = options.confirmer || "Oui";
-      non.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
       return await new Promise(resolve => {
         let termine = false;
         function fermer(valeur) {

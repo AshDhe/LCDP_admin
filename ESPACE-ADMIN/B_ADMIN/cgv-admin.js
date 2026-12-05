@@ -704,7 +704,7 @@
           non.addEventListener('click', () => fermer(false), {once:true});
           oui.addEventListener('click', () => fermer(true), {once:true});
           dialogue.addEventListener('click', e => {if(e.target===dialogue)fermer(false);});
-          non.focus();
+          dialogue.tabIndex=-1;dialogue.focus({preventScroll:true});
         });
       } catch (error) {
         slotChoix.replaceChildren();

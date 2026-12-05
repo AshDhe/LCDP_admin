@@ -2080,7 +2080,7 @@
       texte.textContent = "Cette suppression est définitive.";
       conserver.textContent = "Annuler";
       supprimer.textContent = "Supprimer";
-      conserver.focus();
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
       return await new Promise(resolve => {
         let resolu = false;
         function terminer(valeur) {

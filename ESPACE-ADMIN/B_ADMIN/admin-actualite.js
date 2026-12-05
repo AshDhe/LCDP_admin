@@ -357,7 +357,7 @@
         texte.textContent = options.texte || "";
         conserver.textContent = "Annuler";
         supprimer.textContent = "Supprimer";
-        conserver.focus();
+        titre.tabIndex=-1;titre.focus({preventScroll:true});
         return await new Promise(resolve => {
           let resolu = false;
           const terminer = valeur => {
@@ -441,7 +441,7 @@
           dialogueChoix.addEventListener("click", event => {
             if (event.target === dialogueChoix) terminer(false);
           });
-          confirmerChoix.focus();
+          titreChoix.tabIndex=-1;titreChoix.focus({preventScroll:true});
         });
       } catch (erreur) {
         slot.replaceChildren();
