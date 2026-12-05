@@ -485,7 +485,7 @@
   async function demanderConfirmation(datepoints) {
     const slot = document.getElementById("lcdp-lightbox-slot");
     if (!slot) return false;
-    const hrefCss = window.LCDP_urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+    const hrefCss = window.LCDP_urlObjet("/CSSBASE/lcdp-boite-dialogue.css");
     if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href === hrefCss)) {
       await new Promise((resolve, reject) => {
         const feuille = document.createElement("link");
@@ -541,7 +541,7 @@
     }
 
     try {
-      const hrefCss = window.LCDP_urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+      const hrefCss = window.LCDP_urlObjet("/CSSBASE/lcdp-boite-dialogue.css");
       if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href === hrefCss)) {
         await new Promise((resolve, reject) => {
           const feuille = document.createElement("link");
