@@ -334,7 +334,7 @@
       if (!slot) return false;
       const focusInitial = document.activeElement;
       try {
-        const href = urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+        const href = urlObjet("/CSSBASE/lcdp-boite-dialogue.css");
         if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(link => link.href === new URL(href, document.baseURI).href)) {
           await new Promise((resolve, reject) => {
             const feuille = document.createElement("link");
@@ -393,7 +393,7 @@
       }
     }
     if (slot) {
-      const href = urlObjet("/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies");
+      const href = urlObjet("/CSSBASE/lcdp-boite-dialogue.css");
       if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(link => link.href === href)) {
         await new Promise((resolve, reject) => {
           const feuille = document.createElement("link");

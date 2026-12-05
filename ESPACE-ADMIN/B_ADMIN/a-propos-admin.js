@@ -18,7 +18,7 @@
     if(!slot)throw Error('Confirmation indisponible. Aucun titre supprimé.');
     const avant=document.activeElement;
     try{
-      const href=window.LCDP_urlObjet('/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies');
+      const href=window.LCDP_urlObjet('/CSSBASE/lcdp-boite-dialogue.css');
       if(!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l=>l.href===new URL(href,document.baseURI).href)){
         await new Promise((resolve,reject)=>{
           const feuille=document.createElement('link');
