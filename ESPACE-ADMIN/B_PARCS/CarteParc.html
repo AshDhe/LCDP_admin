@@ -1271,7 +1271,7 @@
           coucheParcs.innerHTML = "";
 
           rows.forEach((parc) => {
-            const rayonKm = Number(svg.dataset.lcdpCarteRayonZoneKm || 5);
+            const rayonKm = Number(svg.dataset.lcdpCarteRayonZoneKm || 20);
             const point = projeterCoordonnee(
               parc.longitude,
               parc.latitude,
