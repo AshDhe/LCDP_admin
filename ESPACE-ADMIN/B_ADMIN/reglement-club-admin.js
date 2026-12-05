@@ -261,7 +261,7 @@
     slot.appendChild(fragment);
 
     await chargerScriptAdminUneFois(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js?v=20261119-editeur-listes"
+      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js"
     );
 
     const moduleEditeur = window.LCDP_EDITEUR_CONTENU;
@@ -715,7 +715,7 @@
       const slotChoix = document.getElementById('lcdp-lightbox-slot');
       if (!slotChoix) return false;
       const hrefCss = typeof window.LCDP_urlObjet === 'function'
-        ? window.LCDP_urlObjet('/CSSBASE/lcdp-boite-dialogue.css?v=20261201-dialogues-unifies')
+        ? window.LCDP_urlObjet('/CSSBASE/lcdp-boite-dialogue.css')
         : null;
       if (!hrefCss) return false;
       if (!Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some(l => l.href === hrefCss)) {
