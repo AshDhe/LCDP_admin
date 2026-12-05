@@ -85,7 +85,7 @@
       [
         "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
         "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.css",
-        "/ESPACE-ADMIN/B_ADMIN/faq-admin.css?v=20261119-faq-statut-sauvegarde"
+        "/ESPACE-ADMIN/B_ADMIN/faq-admin.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -179,9 +179,9 @@
   <script>
     (() => {
       const attribut = value => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-      document.write('<script src="' + attribut(window.LCDP_urlPublic("/ESPACE-PUBLIC/faq-accordeon.js?v=20261202-faq-boutons-v1")) + '"><\/script>');
+      document.write('<script src="' + attribut(window.LCDP_urlPublic("/ESPACE-PUBLIC/faq-accordeon.js")) + '"><\/script>');
     })();
   </script>
-  <script src="./faq-admin.js?v=20261202-faq-boutons-v2"></script>
+  <script src="./faq-admin.js"></script>
 </body>
 </html>

@@ -362,7 +362,7 @@
     slot.appendChild(fragment);
 
     await chargerScriptAdminUneFois(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js?v=20261202-faq-boutons-v1"
+      "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.js"
     );
 
     const moduleEditeur = window.LCDP_EDITEUR_CONTENU;

@@ -73,7 +73,7 @@
         return construireUrl(objetBase, path);
       };
 
-      ["/CSSBASE/cssbase.css", "/CSSBASE/lcdp-central-mobile-first.css?v=20261201-dialogues-unifies"].forEach((path) => {
+      ["/CSSBASE/cssbase.css", "/CSSBASE/lcdp-central-mobile-first.css"].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
           window.LCDP_urlObjet(path) +
@@ -90,7 +90,7 @@
         );
       });
 
-      ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css?v=listadmin-20261116-1118"].forEach((path) => {
+      ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css"].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
           window.LCDP_urlAdmin(path) + "?v=20261116-lightbox" +
@@ -359,7 +359,7 @@
 
       async function initialiserListe() {
         await chargerScriptObjetUneFois("/JSBASE/05-wraper-onglets.js");
-        await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_ADMIN/listadmin.js?v=listadmin-20261116-1123");
+        await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_ADMIN/listadmin.js");
         if (typeof window.LCDP_LISTADMIN?.initialiser !== "function") {
           throw new Error("Liste des administrateurs indisponible.");
         }
