@@ -502,13 +502,6 @@
     const panneau=parCgv("[data-cgv-archive]");panneau.hidden=false;
     panneau.scrollIntoView({behavior:"smooth",block:"start"});
   }
-  async function telechargerVersionCgv(id) {
-    const r=await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(id)+"/pdf",{credentials:"include",cache:"no-store",headers:{Accept:"application/pdf"}});
-    if(!r.ok||!String(r.headers.get("Content-Type")).includes("application/pdf"))throw new Error("PDF officiel indisponible.");
-    const url=URL.createObjectURL(await r.blob());
-    const lien=elementCgv("a"); lien.href=url;lien.download="mentions-legales-"+id+".pdf";
-    document.body.append(lien);lien.click();lien.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  }
   async function operationCgv(action) {
     if(requeteEnCours)return;
     verrouillerActions(true);
@@ -531,8 +524,7 @@
       const actions=elementCgv("div","lcdp-editeur-contenu__ordre");
       actions.append(
         boutonCgv("Renommer",()=>operationCgv(async()=>{const nom=input.value.trim();if(!nom)throw new Error("Nom de version obligatoire.");await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();})),
-        boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))),
-        boutonCgv("PDF",()=>operationCgv(()=>telechargerVersionCgv(v.id)))
+        boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id)))
       );
       if(!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
         if(!await demanderConfirmationVersion("Rendre cette version applicable ?","Cette version devient celle consultable sur le site."))return;
