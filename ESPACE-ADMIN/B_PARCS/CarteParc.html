@@ -67,6 +67,7 @@
         window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/css-admin.css") +
         '">'
       );
+      document.write('<script src="' + window.LCDP_urlObjet("/JSBASE/04-carte-echelle.js") + '"><\/script>');
     })();
   </script>
 
@@ -1611,6 +1612,7 @@
         });
 
         appliquerViewBox(viewBoxFrance);
+        window.LCDP_carteEchelle?.initialiser(svg.closest("[data-lcdp-carte-dynamique]"));
         actualiserSelectionVisuelle([]);
         await chargerParcs();
 
