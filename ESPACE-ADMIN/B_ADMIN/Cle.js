@@ -510,8 +510,8 @@
     for (const [ordre, sens] of [["asc", "↑"], ["desc", "↓"]]) {
       const bouton = element("button", "lcdp-table-lecture-admin__sort-button", sens);
       bouton.type = "button";
-      bouton.title = ordre === "asc" ? "Classer Instal par ordre croissant" : "Classer Instal par ordre décroissant";
-      bouton.setAttribute("aria-label", bouton.title);
+      bouton.setAttribute("data-lcdp-tooltip", ordre === "asc" ? "Classer Instal par ordre croissant" : "Classer Instal par ordre décroissant");
+      bouton.setAttribute("aria-label", bouton.getAttribute("data-lcdp-tooltip"));
       bouton.setAttribute("aria-pressed", "false");
       bouton.addEventListener("click", () => {
         selection.ordre = ordre;
@@ -746,8 +746,8 @@
           if (i === 2) {
             const bouton = element("button", "lcdp-table-lecture-admin__cell-action", String(valeur || "—"));
             bouton.type = "button";
-            bouton.title = "Modifier ou supprimer la clé " + String(valeur || "");
-            bouton.setAttribute("aria-label", bouton.title);
+            bouton.setAttribute("data-lcdp-tooltip", "Modifier ou supprimer la clé " + String(valeur || ""));
+            bouton.setAttribute("aria-label", bouton.getAttribute("data-lcdp-tooltip"));
             bouton.addEventListener("click", () => {
               Promise.resolve(ouvrirEdition(CONTEXTES.parcs, ligne)).catch(gererErreurPage);
             });

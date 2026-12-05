@@ -102,8 +102,14 @@
       if(dernier){
         const actions=element(doc,"div","lcdp-contact-juridique-actions");
         const bouton=element(doc,"button","lcdp-button lcdp-button-secondary","Demande juridique");
-        bouton.type="button";bouton.disabled=true;bouton.title="Action inactive dans la version en projet";
-        actions.append(bouton);dernier.append(actions);
+        bouton.type="button";bouton.disabled=true;
+        // Aperçu sandboxé sans scripts : seule la variante CSS commune est utilisée.
+        const enveloppeInfo=element(doc,"span","lcdp-tooltip");
+        const info=element(doc,"span","lcdp-tooltip__bubble","Action inactive dans la version en projet");
+        info.id="lcdp-tooltip-apercu-legal";info.setAttribute("role","tooltip");
+        bouton.setAttribute("aria-describedby",info.id);
+        enveloppeInfo.append(bouton,info);
+        actions.append(enveloppeInfo);dernier.append(actions);
       }
     }
     page.append(titre,contenu);container.append(page);section.append(container);main.append(section);wrapper.append(bandeau,main,footer);doc.body.append(wrapper);
