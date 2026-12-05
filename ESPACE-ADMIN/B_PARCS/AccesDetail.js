@@ -408,7 +408,7 @@ async function initialiserTable() {
                 throw new Error("Enregistrement non confirmé par GitHub. Ne pas considérer l'image comme enregistrée.");
               }
               afficherImageStatut("Image enregistrée", false, true);
-              apercu.src = cheminImage(parc, nomImage) + "?v=" + Date.now();
+              apercu.src = cheminImage(parc, nomImage);
               fichierSelectionne = null;
               input.value = "";
             } catch (erreur) {

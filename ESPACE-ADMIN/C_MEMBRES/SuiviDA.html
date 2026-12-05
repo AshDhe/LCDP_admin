@@ -763,7 +763,7 @@
         document.body.appendChild(conteneur);
         try {
           for (const fichierCss of ["lcdp-bouton-lien-picto.css", "lcdp-boite-dialogue.css"]) {
-          const hrefCss = urlObjet("/CSSBASE/" + fichierCss + "?v=20261201-css-proprietaires-v3");
+          const hrefCss = urlObjet("/CSSBASE/" + fichierCss);
           if (![...document.querySelectorAll('link[rel="stylesheet"]')].some(lien => lien.href === hrefCss)) {
             await new Promise((resolve, reject) => {
               const feuille = document.createElement("link");
