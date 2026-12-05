@@ -658,13 +658,18 @@
           return [x, y, largeur, hauteur];
         }
 
+        const moteurCarteCommun = window.LCDP_carteEchelle;
+        if (typeof moteurCarteCommun?.pointParcApproximatif !== "function" ||
+            typeof moteurCarteCommun?.rayonMarqueurParc !== "function") {
+          throw new Error("Module de localisation approximative indisponible.");
+        }
+
         function actualiserTailleElementsCarte() {
-          const largeurEcran = Math.max(
-            1,
-            svg.getBoundingClientRect().width
-          );
-          const uniteEcran = viewBoxCourante[2] / largeurEcran;
-          const rayonParc = Math.max(0.04, uniteEcran * 6);
+          const rectangle = svg.getBoundingClientRect();
+          const largeurEcran = Math.max(1, rectangle.width);
+          const hauteurEcran = Math.max(1, rectangle.height);
+          const uniteEcran = Math.max(viewBoxCourante[2] / largeurEcran, viewBoxCourante[3] / hauteurEcran);
+          const rayonParc = moteurCarteCommun.rayonMarqueurParc(uniteEcran);
           const rayonLocalite = Math.max(0.035, uniteEcran * 4.2);
           const tailleLibelle = Math.max(0.12, uniteEcran * 11);
           const decalageLibelle = Math.max(0.08, uniteEcran * 7);
@@ -1275,7 +1280,7 @@
           coucheParcs.innerHTML = "";
 
           rows.forEach((parc) => {
-            const point = projeterCoordonnee(
+            const point = moteurCarteCommun.pointParcApproximatif(
               parc.longitude,
               parc.latitude
             );
@@ -1302,7 +1307,7 @@
 
             marker.setAttribute(
               "aria-label",
-              "Ouvrir la Card Parc de " + informationMarqueur
+              "Ouvrir la Card Parc de " + informationMarqueur + " · localisation approximative"
             );
 
             const titreMarqueur = creerElementSvg("title");
