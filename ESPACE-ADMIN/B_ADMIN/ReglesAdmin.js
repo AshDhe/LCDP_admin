@@ -22,7 +22,7 @@
     for(const cat of [...new Set(['GACC',...rows.map(r=>r.categorie)])].sort()){
       const b=btn(cat,()=>{tab=cat;render();},'lcdp-button');b.setAttribute('aria-pressed',String(cat===tab));b.disabled=busy;nav.append(b);
     }
-    byId('lcdp-regles-description').textContent=tab==='GACC'?'GACC — Garantie d’accès':tab;
+    byId('lcdp-regles-description').textContent=tab==='GACC'?'GACC — Garantie d’accès':tab==='HMAX'?'HMAX — Horizon maximum de souscription':tab;
     const table=el('table','lcdp-regles-table'),head=table.createTHead().insertRow();
     for(const t of ['ID règle','Nom de la règle','Active','Valeur','Description','Création','']){const th=el('th','',t);th.scope='col';head.append(th);}
     const tbody=table.createTBody();
