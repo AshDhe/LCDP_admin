@@ -28,12 +28,18 @@
   }
   function onglets(){
     const nav=$("messages-boites"); nav.replaceChildren();
-    for(const b of boites){
-      const btn=document.createElement("button");btn.type="button";
-      btn.className="lcdp-button "+(b.id===active?"lcdp-button-primary":"lcdp-button-secondary");
-      btn.setAttribute("aria-pressed",String(b.id===active));btn.textContent=b.label;
-      btn.addEventListener("click",()=>{active=b.id;offset=0;ouvert=null;onglets();liste();});
-      nav.append(btn);
+    for(let ligne=1;ligne<=5;ligne++){
+      const groupe=document.createElement("div");
+      groupe.setAttribute("role","group");
+      groupe.setAttribute("aria-label","Ligne "+ligne+" de boîtes de messagerie");
+      for(const b of boites.filter(b=>(b.ligne||1)===ligne)){
+        const btn=document.createElement("button");btn.type="button";
+        btn.className="lcdp-button "+(b.id===active?"lcdp-button-primary":"lcdp-button-secondary");
+        btn.setAttribute("aria-pressed",String(b.id===active));btn.textContent=b.label;
+        btn.addEventListener("click",()=>{active=b.id;offset=0;ouvert=null;onglets();liste();});
+        groupe.append(btn,document.createTextNode(" "));
+      }
+      if(groupe.childElementCount)nav.append(groupe);
     }
     $("messages-adresse").textContent=choisir().adresse;
   }
@@ -41,6 +47,7 @@
   async function liste(){
     const g=++generation;vider();
     if(!valide){statut("Raccordement messagerie non configuré ou indisponible.",true);return;}
+    if(choisir().configure===false){statut("Boîte à configurer sur le serveur de messagerie.");return;}
     statut("Lecture de la boîte de réception…");
     try{
       const data=await api({action:"liste",boite:active,offset:String(offset)});
@@ -88,7 +95,8 @@
       if(g!==generation)return;
       const autres=data.boites.filter(b=>b&&typeof b.id==="string"&&typeof b.label==="string"&&typeof b.adresse==="string"&&b.id!==premiere.id);
       if(!data.boites.some(b=>b.id===premiere.id&&b.adresse===premiere.adresse))throw Error("Boîte INSCRIPTION (MEMBRE) non configurée.");
-      boites=[premiere,...autres]; if(!boites.some(b=>b.id===active))active=premiere.id;
+      const p=data.boites.find(b=>b.id===premiere.id);
+      boites=[{...premiere,ligne:1,configure:p.configure!==false},...autres.map(b=>({...b,ligne:Number.isInteger(b.ligne)&&b.ligne>=1&&b.ligne<=5?b.ligne:1}))]; if(!boites.some(b=>b.id===active))active=premiere.id;
       valide=true;offset=0;onglets();await liste();
     }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
   }
