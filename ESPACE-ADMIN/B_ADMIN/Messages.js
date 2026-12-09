@@ -1,0 +1,114 @@
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const config = window.SITE_CONFIG || {};
+  const endpoint = String(config.workerAdminDataUrl || config.WORKER_ADMIN_DATA_URL || "").replace(/\/+$/, "");
+  const premiere = {id:"inscription-membre",label:"INSCRIPTION (MEMBRE)",adresse:"inscriptionmembre@lacleduparc.fr"};
+  let boites = [premiere], active = premiere.id, offset = 0, generation = 0, valide = false;
+  let ouvert = null;
+  const date = value => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(value)) : "—";
+  const statut = (s, erreur=false) => { $("messages-status").textContent=s; $("messages-status").setAttribute("role",erreur?"alert":"status"); };
+  const choisir = () => boites.find(b=>b.id===active) || premiere;
+  const viderDetail = () => {
+    $("messages-detail").hidden=true; $("messages-texte").value="";
+    for(const id of ["objet","from","to","date","pieces","detail-note"]) $("messages-"+id).textContent="";
+  };
+  const vider = () => {
+    viderDetail(); $("messages-liste").hidden=true; $("messages-rows").replaceChildren();
+    $("messages-prev").disabled=true; $("messages-next").disabled=true;
+  };
+  async function api(params) {
+    if(!endpoint) throw Error("Service Messages non configuré.");
+    const r=await fetch(endpoint+"/admin/messages?"+new URLSearchParams(params),{
+      credentials:"include",cache:"no-store",headers:{Accept:"application/json"}
+    });
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||data?.success!==true) throw Error(data?.message||"Consultation indisponible.");
+    return data;
+  }
+  function onglets(){
+    const nav=$("messages-boites"); nav.replaceChildren();
+    for(const b of boites){
+      const btn=document.createElement("button");btn.type="button";
+      btn.className="lcdp-button "+(b.id===active?"lcdp-button-primary":"lcdp-button-secondary");
+      btn.setAttribute("aria-pressed",String(b.id===active));btn.textContent=b.label;
+      btn.addEventListener("click",()=>{active=b.id;offset=0;ouvert=null;onglets();liste();});
+      nav.append(btn);
+    }
+    $("messages-adresse").textContent=choisir().adresse;
+  }
+  function cellule(row,texte){const td=row.insertCell();td.textContent=texte||"—";return td;}
+  async function liste(){
+    const g=++generation;vider();
+    if(!valide){statut("Raccordement messagerie non configuré ou indisponible.",true);return;}
+    statut("Lecture de la boîte de réception…");
+    try{
+      const data=await api({action:"liste",boite:active,offset:String(offset)});
+      if(g!==generation)return;
+      if(!Array.isArray(data.messages)||!Number.isInteger(data.total)||!Number.isInteger(data.validite)||!Number.isInteger(data.limite)||data.limite<1)throw Error("Réponse messagerie invalide.");
+      for(const m of data.messages){
+        const row=$("messages-rows").insertRow();
+        cellule(row,date(m.recu));cellule(row,m.expediteur);
+        const td=row.insertCell(), b=document.createElement("button");
+        b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=m.objet||"(Sans objet)";
+        b.addEventListener("click",()=>detail(m.uid,data.validite,b));td.append(b);
+        cellule(row,m.lu===true?"Lu":"Non lu");
+      }
+      $("messages-liste").hidden=false;
+      $("messages-prev").disabled=offset===0;
+      $("messages-next").disabled=offset+data.limite>=data.total;
+      $("messages-page").textContent=data.total?((offset+1)+"–"+Math.min(offset+data.limite,data.total)+" sur "+data.total):"0 message";
+      $("messages-prev").onclick=()=>{offset=Math.max(0,offset-data.limite);liste();};
+      $("messages-next").onclick=()=>{offset+=data.limite;liste();};
+      statut(data.total===0?"Aucun message dans la boîte de réception.":"");
+    }catch(e){if(g===generation)statut(e.message||"Messagerie indisponible.",true);}
+  }
+  async function detail(uid,validite,bouton){
+    const g=++generation;viderDetail();ouvert=bouton;
+    statut("Lecture du message…");
+    try{
+      const data=await api({action:"detail",boite:active,uid:String(uid),validite:String(validite)});
+      if(g!==generation)return;
+      const m=data.message;
+      $("messages-objet").textContent=m.objet||"(Sans objet)";
+      $("messages-from").textContent="De : "+(m.expediteur||"—");
+      $("messages-to").textContent="À : "+(m.destinataire||choisir().adresse);
+      $("messages-date").textContent="Reçu le : "+date(m.recu);
+      $("messages-texte").value=m.texte;
+      $("messages-pieces").textContent=Array.isArray(m.pieces)&&m.pieces.length?"Pièces jointes : "+m.pieces.join(", ")+" (à ouvrir dans Thunderbird).":"";
+      $("messages-detail-note").textContent=m.note||"";
+      $("messages-liste").hidden=true;$("messages-detail").hidden=false;
+      $("messages-close").focus();statut("");
+    }catch(e){if(g===generation)statut(e.message||"Message indisponible.",true);}
+  }
+  async function actualiser(){
+    const g=++generation;valide=false;vider();statut("Connexion à la messagerie…");
+    try{
+      const data=await api({action:"boites"});
+      if(g!==generation)return;
+      const autres=data.boites.filter(b=>b&&typeof b.id==="string"&&typeof b.label==="string"&&typeof b.adresse==="string"&&b.id!==premiere.id);
+      if(!data.boites.some(b=>b.id===premiere.id&&b.adresse===premiere.adresse))throw Error("Boîte INSCRIPTION (MEMBRE) non configurée.");
+      boites=[premiere,...autres]; if(!boites.some(b=>b.id===active))active=premiere.id;
+      valide=true;offset=0;onglets();await liste();
+    }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
+  }
+  async function bandeau(){
+    const r=await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});
+    if(!r.ok)throw Error("Bandeau indisponible.");
+    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
+    const slot=$("lcdp-bandeau-slot");slot.replaceChildren(t.content.cloneNode(true));
+    slot.querySelectorAll("[data-site-href]").forEach(el=>{el.href=el.dataset.space==="admin"?window.LCDP_urlAdmin(el.dataset.siteHref):window.LCDP_urlPublic(el.dataset.siteHref);});
+    slot.querySelectorAll("[data-site-src]").forEach(el=>{el.src=window.LCDP_urlObjet(String(el.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/"));});
+  }
+  async function initialiser(){
+    if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
+    if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root"||window.LCDP_ADMIN_AUTORISATION?.permission!=="admin.messages.read")return;
+    $("lcdp-main-admin").hidden=false;onglets();
+    $("messages-refresh").addEventListener("click",actualiser);
+    $("messages-close").addEventListener("click",()=>{++generation;viderDetail();$("messages-liste").hidden=false;statut("");ouvert?.focus();});
+    await Promise.allSettled([bandeau(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"admin"}),actualiser()]);
+  }
+  window.addEventListener("pagehide",()=>{++generation;vider();});
+  window.addEventListener("pageshow",e=>{if(e.persisted)window.location.reload();});
+  initialiser().catch(()=>statut("Initialisation de Messages impossible.",true));
+})();
