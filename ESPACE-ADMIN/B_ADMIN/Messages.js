@@ -47,8 +47,15 @@
         btn.className="lcdp-button "+(b.id===active?"lcdp-button-primary":"lcdp-button-secondary");
         btn.setAttribute("aria-pressed",String(b.id===active));
         // Le statut est celui de la boîte IMAP entière, jamais de la page courante.
-        const etat=b.nonLu===true?" — NON LU":b.nonLu===null?" — état indisponible":"";
-        btn.textContent=b.label+etat;
+        btn.textContent=b.label;
+        if(b.nonLu===true){
+          const badge=document.createElement("span");
+          badge.className="lcdp-ui-badge lcdp-ui-badge--amber";
+          badge.textContent="NON LU";
+          btn.append(document.createTextNode(" "),badge);
+        }else if(b.nonLu===null){
+          btn.append(document.createTextNode(" — état indisponible"));
+        }
         btn.title=b.configure===false?"Boîte non configurée":b.nonLu===true?"Au moins un message non lu":b.nonLu===false?"Aucun message non lu":"État des messages non lus non confirmé";
         btn.addEventListener("click",()=>{active=b.id;offset=0;ouvert=null;onglets();liste();});
         groupe.append(btn,document.createTextNode(" "));
@@ -73,7 +80,13 @@
         const td=row.insertCell(), b=document.createElement("button");
         b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=m.objet||"(Sans objet)";
         b.addEventListener("click",()=>detail(m.uid,data.validite,b,m.lu));td.append(b);
-        cellule(row,m.lu===true?"Lu":"Non lu");
+        const etat=cellule(row,m.lu===true?"Lu":m.lu===false?"":"État indisponible");
+        if(m.lu===false){
+          const badge=document.createElement("span");
+          badge.className="lcdp-ui-badge lcdp-ui-badge--amber";
+          badge.textContent="Non lu";
+          etat.replaceChildren(badge);
+        }
       }
       $("messages-liste").hidden=false;
       $("messages-prev").disabled=offset===0;
