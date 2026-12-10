@@ -49,10 +49,13 @@
         // Le statut est celui de la boîte IMAP entière, jamais de la page courante.
         btn.textContent=b.label;
         if(b.nonLu===true){
+          const libelle=document.createElement("span");
+          libelle.textContent=b.label;
           const badge=document.createElement("span");
-          badge.className="lcdp-ui-badge lcdp-ui-badge--amber";
+          badge.className="lcdp-ui-badge lcdp-ui-badge--amber lcdp-ui-badge--compact";
           badge.textContent="NON LU";
-          btn.append(document.createTextNode(" "),badge);
+          libelle.append(document.createElement("br"),badge);
+          btn.replaceChildren(libelle);
         }else if(b.nonLu===null){
           btn.append(document.createTextNode(" — état indisponible"));
         }
