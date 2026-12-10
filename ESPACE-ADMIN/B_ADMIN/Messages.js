@@ -4,7 +4,11 @@
   const config = window.SITE_CONFIG || {};
   const endpoint = String(config.workerAdminDataUrl || config.WORKER_ADMIN_DATA_URL || "").replace(/\/+$/, "");
   const premiere = {id:"inscription-membre",label:"INSCRIPTION (MEMBRE)",adresse:"inscriptionmembre@lacleduparc.fr"};
-  let boites = [premiere], active = premiere.id, offset = 0, generation = 0, valide = false;
+  const contacts = [
+    {id:"contact-parc",label:"CONTACT PARC",adresse:"contactparc@lacleduparc.fr",ligne:1,configure:false},
+    {id:"contact-coach",label:"CONTACT COACH",adresse:"contactcoach@lacleduparc.fr",ligne:1,configure:false}
+  ];
+  let boites = [premiere,...contacts], active = premiere.id, offset = 0, generation = 0, valide = false;
   let ouvert = null;
   const date = value => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(value)) : "—";
   const statut = (s, erreur=false) => { $("messages-status").textContent=s; $("messages-status").setAttribute("role",erreur?"alert":"status"); };
@@ -96,7 +100,15 @@
       const autres=data.boites.filter(b=>b&&typeof b.id==="string"&&typeof b.label==="string"&&typeof b.adresse==="string"&&b.id!==premiere.id);
       if(!data.boites.some(b=>b.id===premiere.id&&b.adresse===premiere.adresse))throw Error("Boîte INSCRIPTION (MEMBRE) non configurée.");
       const p=data.boites.find(b=>b.id===premiere.id);
-      boites=[{...premiere,ligne:1,configure:p.configure!==false},...autres.map(b=>({...b,ligne:Number.isInteger(b.ligne)&&b.ligne>=1&&b.ligne<=5?b.ligne:1}))]; if(!boites.some(b=>b.id===active))active=premiere.id;
+      const adresseNormalisee = b => b.adresse.trim().toLowerCase();
+      const contactsServeur = contacts.map(contact => {
+        const boite = autres.find(b => adresseNormalisee(b)===contact.adresse);
+        return boite ? {...contact,id:boite.id,configure:boite.configure!==false} : contact;
+      });
+      const restantes = autres.filter(b=>!contacts.some(contact=>adresseNormalisee(b)===contact.adresse) && !contactsServeur.some(contact=>contact.id===b.id));
+      const autresLignes = restantes.map(b=>({...b,ligne:Number.isInteger(b.ligne)&&b.ligne>=1&&b.ligne<=5?b.ligne:1}));
+      boites=[{...premiere,ligne:1,configure:p.configure!==false},...autresLignes.filter(b=>b.ligne===1),...contactsServeur,...autresLignes.filter(b=>b.ligne!==1)];
+      if(!boites.some(b=>b.id===active))active=premiere.id;
       valide=true;offset=0;onglets();await liste();
     }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
   }
