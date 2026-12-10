@@ -15,17 +15,23 @@
   const choisir = () => boites.find(b=>b.id===active) || premiere;
   const viderDetail = () => {
     $("messages-detail").hidden=true; $("messages-texte").value="";
+    const boutonEtat=$("messages-etat");
+    if(boutonEtat){boutonEtat.hidden=true;boutonEtat.disabled=true;boutonEtat.onclick=null;}
     for(const id of ["objet","from","to","date","pieces","detail-note"]) $("messages-"+id).textContent="";
   };
   const vider = () => {
     viderDetail(); $("messages-liste").hidden=true; $("messages-rows").replaceChildren();
     $("messages-prev").disabled=true; $("messages-next").disabled=true;
   };
-  async function api(params) {
+  async function api(params, mutation) {
     if(!endpoint) throw Error("Service Messages non configuré.");
-    const r=await fetch(endpoint+"/admin/messages?"+new URLSearchParams(params),{
-      credentials:"include",cache:"no-store",headers:{Accept:"application/json"}
-    });
+    const options={credentials:"include",cache:"no-store",headers:{Accept:"application/json"}};
+    if(mutation!==undefined){
+      options.method="POST";
+      options.headers["Content-Type"]="application/json";
+      options.body=JSON.stringify(mutation);
+    }
+    const r=await fetch(endpoint+"/admin/messages?"+new URLSearchParams(params),options);
     const data=await r.json().catch(()=>null);
     if(!r.ok||data?.success!==true) throw Error(data?.message||"Consultation indisponible.");
     return data;
@@ -39,7 +45,11 @@
       for(const b of boites.filter(b=>(b.ligne||1)===ligne)){
         const btn=document.createElement("button");btn.type="button";
         btn.className="lcdp-button "+(b.id===active?"lcdp-button-primary":"lcdp-button-secondary");
-        btn.setAttribute("aria-pressed",String(b.id===active));btn.textContent=b.label;
+        btn.setAttribute("aria-pressed",String(b.id===active));
+        // Le statut est celui de la boîte IMAP entière, jamais de la page courante.
+        const etat=b.nonLu===true?" — NON LU":b.nonLu===null?" — état indisponible":"";
+        btn.textContent=b.label+etat;
+        btn.title=b.configure===false?"Boîte non configurée":b.nonLu===true?"Au moins un message non lu":b.nonLu===false?"Aucun message non lu":"État des messages non lus non confirmé";
         btn.addEventListener("click",()=>{active=b.id;offset=0;ouvert=null;onglets();liste();});
         groupe.append(btn,document.createTextNode(" "));
       }
@@ -62,7 +72,7 @@
         cellule(row,date(m.recu));cellule(row,m.expediteur);
         const td=row.insertCell(), b=document.createElement("button");
         b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=m.objet||"(Sans objet)";
-        b.addEventListener("click",()=>detail(m.uid,data.validite,b));td.append(b);
+        b.addEventListener("click",()=>detail(m.uid,data.validite,b,m.lu));td.append(b);
         cellule(row,m.lu===true?"Lu":"Non lu");
       }
       $("messages-liste").hidden=false;
@@ -74,7 +84,7 @@
       statut(data.total===0?"Aucun message dans la boîte de réception.":"");
     }catch(e){if(g===generation)statut(e.message||"Messagerie indisponible.",true);}
   }
-  async function detail(uid,validite,bouton){
+  async function detail(uid,validite,bouton,luListe){
     const g=++generation;viderDetail();ouvert=bouton;
     statut("Lecture du message…");
     try{
@@ -89,6 +99,22 @@
       $("messages-pieces").textContent=Array.isArray(m.pieces)&&m.pieces.length?"Pièces jointes : "+m.pieces.join(", ")+" (à ouvrir dans Thunderbird).":"";
       $("messages-detail-note").textContent=m.note||"";
       $("messages-liste").hidden=true;$("messages-detail").hidden=false;
+      const boite=choisir(),lu=typeof m.lu==="boolean"?m.lu:luListe;
+      const boutonEtat=$("messages-etat");
+      // Ne proposer une mutation que si l'API annonce explicitement sa prise en charge.
+      if(boite.lectureModifiable===true&&typeof lu==="boolean"&&Number.isSafeInteger(uid)&&uid>0&&Number.isSafeInteger(validite)&&validite>0){
+        boutonEtat.textContent=lu?"Marquer comme non lu":"Marquer comme lu";
+        boutonEtat.hidden=false;boutonEtat.disabled=false;
+        boutonEtat.onclick=async()=>{
+          if(g!==generation||boutonEtat.disabled)return;
+          boutonEtat.disabled=true;statut("Mise à jour de l’état du message…");
+          try{
+            const reponse=await api({action:"etat",boite:boite.id},{uid,validite,lu:!lu});
+            if(reponse.lu!==!lu)throw Error("État du message non confirmé.");
+            if(g===generation)await actualiser();
+          }catch(e){if(g===generation){statut(e.message||"État du message non confirmé.",true);boutonEtat.disabled=false;}}
+        };
+      }
       $("messages-close").focus();statut("");
     }catch(e){if(g===generation)statut(e.message||"Message indisponible.",true);}
   }
@@ -103,11 +129,11 @@
       const adresseNormalisee = b => b.adresse.trim().toLowerCase();
       const contactsServeur = contacts.map(contact => {
         const boite = autres.find(b => adresseNormalisee(b)===contact.adresse);
-        return boite ? {...contact,id:boite.id,configure:boite.configure!==false} : contact;
+        return boite ? {...contact,id:boite.id,configure:boite.configure!==false,nonLu:boite.nonLu,lectureModifiable:boite.lectureModifiable===true} : contact;
       });
       const restantes = autres.filter(b=>!contacts.some(contact=>adresseNormalisee(b)===contact.adresse) && !contactsServeur.some(contact=>contact.id===b.id));
       const autresLignes = restantes.map(b=>({...b,ligne:Number.isInteger(b.ligne)&&b.ligne>=1&&b.ligne<=5?b.ligne:1}));
-      boites=[{...premiere,ligne:1,configure:p.configure!==false},...autresLignes.filter(b=>b.ligne===1),...contactsServeur,...autresLignes.filter(b=>b.ligne!==1)];
+      boites=[{...premiere,ligne:1,configure:p.configure!==false,nonLu:p.nonLu,lectureModifiable:p.lectureModifiable===true},...autresLignes.filter(b=>b.ligne===1),...contactsServeur,...autresLignes.filter(b=>b.ligne!==1)];
       if(!boites.some(b=>b.id===active))active=premiere.id;
       valide=true;offset=0;onglets();await liste();
     }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
