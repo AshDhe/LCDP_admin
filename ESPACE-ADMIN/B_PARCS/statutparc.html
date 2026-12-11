@@ -97,6 +97,7 @@
   </script>
 
   <script src="../A_STRUCTURE/guard-admin.js"></script>
+  <script src="../A_STRUCTURE/dialogues-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
 </head>
 <body class="lcdp-page-admin-interieure lcdp-formulaire-unifie">
@@ -626,6 +627,7 @@
         try{
           await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
           if(ticketVue!==generationFiche)return;
+          if(typeof window.LCDP_DIALOGUES_ADMIN?.confirmer!=="function")throw Error("Dialogue de confirmation indisponible. Rechargez la page.");
           const form=await window.LCDP_creerFormulaire(preparation,{
             id:"lcdp-attribution-resparc",titre:"Attribuer un responsable maître — "+String(row.nom||"Parc"),
             ariaLabel:"Attribution du responsable maître du parc "+String(row.nom||""),

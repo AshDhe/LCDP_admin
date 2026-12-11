@@ -1,6 +1,9 @@
 (() => {
   "use strict";
-  if (window.LCDP_DIALOGUES_ADMIN_MOTEUR) return;
+  if (window.LCDP_DIALOGUES_ADMIN_MOTEUR) {
+    window.LCDP_DIALOGUES_ADMIN ??= window.LCDP_DIALOGUES_ADMIN_MOTEUR;
+    return;
+  }
   const config = window.SITE_CONFIG;
   const modeles = {
     question: "/HTMLBASE/02-dialogue-question-choix.html",
@@ -140,4 +143,6 @@
     informer: (message, options) => ouvrir(options?.type === "erreur" ? "erreur" : "information", message, options),
     saisir: (message, valeur, options) => ouvrir("saisie", message, {...options, valeur})
   });
+  // Chargement explicite : même API si le config.js en cache ne fournit pas encore la façade.
+  window.LCDP_DIALOGUES_ADMIN ??= window.LCDP_DIALOGUES_ADMIN_MOTEUR;
 })();
