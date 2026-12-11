@@ -668,12 +668,9 @@
         });
       }
 
-      function estSlotOrangeAdminOuMembres(categorie, position) {
-        const numero = Number(position);
-        return (
-          (categorie.id === "admin" && numero >= 17 && numero <= NOMBRE_BOUTONS_ADMIN) ||
-          (categorie.id === "membres" && numero >= 33)
-        );
+      function estSlotOrange(categorie, position) {
+        const premierOrange = { admin: 17, parcs: 25, membres: 33, coachs: 25 };
+        return Number(position) >= (premierOrange[categorie.id] ?? Infinity);
       }
 
       function afficherCategorie(categorieId) {
@@ -810,7 +807,7 @@
             lien.setAttribute("aria-disabled", "true");
             // Bénévolat : même orange plein que les boutons Parcs actifs, sans destination.
             if (categorie.id === "parcs" && position === 41) {
-              lien.style.setProperty("opacity", "1", "important");
+              lien.dataset.lcdpEmplacementReserve = "true";
             }
 
             lien.addEventListener("click", (event) => {
@@ -818,40 +815,11 @@
             });
           }
 
-          if (categorie.id === "membres") {
-            // Membres : slots 1 à 32 verts ; slots 33 et suivants orange.
-            const orange = estSlotOrangeAdminOuMembres(categorie, position);
-            lien.dataset.lcdpMembreGroupe = orange ? "orange" : "vert";
-            lien.classList.remove("lcdp-button-primary", "lcdp-button-secondary", "lcdp-button-orange");
-            lien.classList.add(orange ? "lcdp-button-orange" : "lcdp-button-primary");
-            // Les emplacements libres conservent l’atténuation du gabarit commun.
-          } else if (categorie.id === "coachs") {
-            // Coachs : trois rangées vertes, suivies de trois rangées orange.
-            // Les emplacements non attribués restent désactivés et atténués.
-            const orange = position >= 25;
-            lien.dataset.lcdpCoachGroupe = orange ? "orange" : "vert";
-            lien.classList.remove("lcdp-button-primary", "lcdp-button-secondary", "lcdp-button-orange");
-            lien.classList.add(orange ? "lcdp-button-orange" : "lcdp-button-primary");
-          } else if (estSlotOrangeAdminOuMembres(categorie, position) ||
-              (categorie.id === "parcs" && position >= 25 && position <= 48)) {
-            if (categorie.id === "parcs") {
-              lien.dataset.lcdpGroupeOrange = "true";
-            }
-            lien.classList.remove(
-              "lcdp-button-primary",
-              "lcdp-button-secondary"
-            );
-            lien.classList.add("lcdp-button-orange");
-          }
-
-          // Parcs : les emplacements libres 17 à 24 utilisent exactement
-          // la même classe et la même atténuation que les emplacements 11 à 16.
-          if (categorie.id === "parcs" && position >= 17 && position <= 24) {
-            lien.classList.remove("lcdp-button-orange", "lcdp-button-secondary");
-            lien.classList.add("lcdp-button-primary");
-            if (lien.getAttribute("aria-disabled") === "true") {
-              lien.style.setProperty("opacity", "0.62", "important");
-            }
+          const orange = estSlotOrange(categorie, position);
+          lien.classList.remove("lcdp-button-primary", "lcdp-button-secondary", "lcdp-button-orange");
+          lien.classList.add(orange ? "lcdp-button-orange" : "lcdp-button-primary");
+          if (categorie.id === "parcs" && orange) {
+            lien.dataset.lcdpGroupeOrange = "true";
           }
 
           grid.appendChild(lien);
