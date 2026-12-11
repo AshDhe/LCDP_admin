@@ -201,3 +201,38 @@
   script.async=false;
   document.head.appendChild(script);
 })();
+
+
+// Point d’entrée unique des dialogues ADMIN (chargement à la demande).
+(() => {
+  "use strict";
+  let chargement;
+  function moteur() {
+    if (window.LCDP_DIALOGUES_ADMIN_MOTEUR) return Promise.resolve(window.LCDP_DIALOGUES_ADMIN_MOTEUR);
+    if (!chargement) chargement = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = window.SITE_CONFIG.adminUrl("/ESPACE-ADMIN/A_STRUCTURE/dialogues-admin.js");
+      script.onload = () => window.LCDP_DIALOGUES_ADMIN_MOTEUR ? resolve(window.LCDP_DIALOGUES_ADMIN_MOTEUR) : reject(new Error("Contrôleur de dialogues incomplet."));
+      script.onerror = () => { script.remove(); reject(new Error("Contrôleur de dialogues indisponible.")); };
+      document.head.append(script);
+    }).catch(e => { chargement = null; throw e; });
+    return chargement;
+  }
+  async function appeler(action, message, ...args) {
+    try { return await (await moteur())[action](message, ...args); }
+    catch (e) {
+      console.error(e);
+      const note = document.createElement("p");
+      note.className = "lcdp-box-formulaire__note";
+      note.setAttribute("role","alert");
+      note.textContent = (action === "informer" ? "" : "Action annulée. ") + String(message || e.message);
+      (document.querySelector("main:not([hidden])") || document.body).prepend(note);
+      return action === "saisir" ? null : false;
+    }
+  }
+  window.LCDP_DIALOGUES_ADMIN = Object.freeze({
+    confirmer: (message, options) => appeler("confirmer", message, options),
+    informer: (message, options) => appeler("informer", message, options),
+    saisir: (message, valeur, options) => appeler("saisir", message, valeur, options)
+  });
+})();

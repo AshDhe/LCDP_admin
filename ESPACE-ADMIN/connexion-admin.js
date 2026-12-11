@@ -234,7 +234,7 @@ async function afficherInformation(titre, message, type = "information", redirec
     }
   }
 
-  alert(message);
+  await window.LCDP_DIALOGUES_ADMIN.informer(message);
 
   if (redirectUrl) {
     window.location.href = redirectUrl;

@@ -830,7 +830,7 @@
           );
         } catch (error) {
           conteneur.remove();
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return true;
         }
 
@@ -849,7 +849,7 @@
 
         if (!alerte || !texte || !boutonFermer || !boutonOk) {
           conteneur.remove();
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return true;
         }
 

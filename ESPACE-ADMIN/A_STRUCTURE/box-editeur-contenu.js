@@ -38,7 +38,7 @@
   const ATTR_SAUT_LIGNE =
     "data-lcdp-soft-break";
 
-  function creerProtectionBrouillon(configuration, blocsInitiaux, environnement) {
+  async function creerProtectionBrouillon(configuration, blocsInitiaux, environnement) {
     if (!configuration?.code) return null;
     let version = String(configuration.version ?? "");
     const cle = "lcdp-editeur-brouillon:v1:" + encodeURIComponent(String(environnement.identite || "navigateur")) + ":" + encodeURIComponent(configuration.code);
@@ -56,7 +56,7 @@
       stockage = environnement.stockage();
       const brut = stockage.getItem(cle);
       const d = lire(brut);
-      if (d && (d.version === version || environnement.confirmer(
+      if (d && (d.version === version || await environnement.confirmer(
         configuration.sauvegardeAuto
           ? "Un brouillon local existe, mais la version en base a changé. Restaurer cette copie REMPLACE le brouillon actuel lors de la sauvegarde automatique, sans modifier la publication. Annuler conserve la copie locale. Restaurer ?"
           : "Un brouillon local existe, mais le document a changé sur le serveur. Restaurer ce brouillon local ? Vérifie les différences avant tout enregistrement ou publication. Si tu refuses, le brouillon reste conservé dans le navigateur."
@@ -104,7 +104,7 @@
     return { blocs, restauration, disponible: () => disponible, sauver, confirmerSauvegarde };
   }
 
-  function initialiser(options = {}) {
+  async function initialiser(options = {}) {
     const root = options.root;
 
     if (!(root instanceof Element)) {
@@ -126,10 +126,10 @@
     }
 
     const admin = window.LCDP_ADMIN_AUTORISATION?.admin;
-    const protection = creerProtectionBrouillon(options.brouillon, options.blocs, {
+    const protection = await creerProtectionBrouillon(options.brouillon, options.blocs, {
       stockage: () => window.localStorage,
       identite: admin?.idadmin || admin?.id || admin?.idAdmin || admin?.id_admin || admin?.adminemail || admin?.emailadmin || admin?.email || "",
-      confirmer: message => window.confirm(message),
+      confirmer: message => window.LCDP_DIALOGUES_ADMIN.confirmer(message, {titre:"Restaurer le brouillon ?"}),
       identifiant: () => crypto.randomUUID(),
       maintenant: () => new Date().toISOString()
     });

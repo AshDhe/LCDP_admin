@@ -720,7 +720,7 @@
           const lightboxSlot = document.getElementById("lcdp-lightbox-slot");
 
           if (!lightboxSlot) {
-            window.alert(message || "");
+            await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
             return;
           }
 
@@ -744,7 +744,7 @@
 
           if (!alerte || !texte || !boutonOk) {
             lightboxSlot.innerHTML = "";
-            window.alert(message || "");
+            await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
             return;
           }
 
@@ -1054,7 +1054,7 @@
             boutonPlanning.addEventListener("click", (event) => {
               event.preventDefault();
               event.stopPropagation();
-              window.alert(
+              void window.LCDP_DIALOGUES_ADMIN.informer(
                 "Le planning Parc n’est pas encore raccordé à CarteParc admin."
               );
             });

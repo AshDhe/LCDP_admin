@@ -625,7 +625,7 @@
           );
           const dateCible = cible?.textContent || "";
 
-          const confirmation = window.confirm(
+          const confirmation = await window.LCDP_DIALOGUES_ADMIN.confirmer(
             "Prolonger simultanément les quatre tables " +
             "jusqu’au " +
             dateCible +

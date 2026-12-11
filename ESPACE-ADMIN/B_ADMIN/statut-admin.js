@@ -287,7 +287,7 @@
             }
           ];
 
-    controleurEditeur = moduleEditeur.initialiser({
+    controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: blocsInitiaux,
       brouillon: { code: "statut", version: data.version, sauvegardeAuto: true },
@@ -548,7 +548,7 @@
     );
 
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 
@@ -571,7 +571,7 @@
 
     if (!texte || !ok) {
       slot.innerHTML = "";
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 

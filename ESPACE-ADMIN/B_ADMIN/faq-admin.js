@@ -378,7 +378,7 @@
       throw new Error("Objet éditeur de contenu indisponible.");
     }
 
-    controleurEditeur = moduleEditeur.initialiser({
+    controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs?.length ? data.brouillon.blocs : [{ id: "question-1", titre: "", html: "<p><br></p>" }],
       brouillon: { code: espace === "membre" ? "faq-membre" : "faq", version: data.version, sauvegardeAuto: true },
@@ -462,7 +462,7 @@
               await navigator.clipboard.writeText(lien);
               statut.textContent = "Lien copié. À utiliser après publication de la FAQ.";
             } catch {
-              window.prompt("Copie ce lien (à utiliser après publication) :", lien);
+              await window.LCDP_DIALOGUES_ADMIN.saisir("Copie ce lien (à utiliser après publication) :", lien, {lectureSeule:true});
             }
           });
           zone.appendChild(bouton);
@@ -671,7 +671,7 @@
     );
 
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 
@@ -694,7 +694,7 @@
 
     if (!texte || !ok) {
       slot.innerHTML = "";
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 

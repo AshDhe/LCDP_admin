@@ -536,7 +536,7 @@
   async function afficherAlerte(message) {
     const slot = document.getElementById("lcdp-lightbox-slot");
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return true;
     }
 
@@ -580,7 +580,7 @@
     } catch (error) {
       console.error("CalculPoints : dialogue ERREUR indisponible :", error);
       slot.replaceChildren();
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return true;
     }
   }
