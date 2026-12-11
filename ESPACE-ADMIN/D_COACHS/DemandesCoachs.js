@@ -129,6 +129,30 @@
     });
   }
 
+  async function afficherResultatInvitation(message, erreur=false) {
+    afficherStatut(message, erreur);
+    const profil=erreur?"erreur":"information";
+    try{
+      const r=await fetch(obj("/HTMLBASE/02-dialogue-reference-"+profil+".html"),{cache:"no-cache",signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw Error("Dialogue indisponible.");
+      const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
+      const zone=document.createElement("div");zone.append(t.content.cloneNode(true));
+      const dialogue=zone.querySelector('[data-lcdp-dialogue-reference="'+profil+'"]');
+      const titre=zone.querySelector("[data-lcdp-dialogue-titre]");
+      const texte=zone.querySelector("[data-lcdp-dialogue-message]");
+      const bouton=zone.querySelector('[data-lcdp-dialogue-action="'+(erreur?"fermer":"compris")+'"]');
+      if(!dialogue||!titre||!texte||!bouton)throw Error("Dialogue incomplet.");
+      titre.textContent=erreur?"Envoi non confirmé":"Invitation envoyée";
+      texte.textContent=message;bouton.textContent="Fermer";
+      const focus=document.activeElement;document.body.append(zone);
+      await new Promise(resolve=>{
+        const fermer=()=>{document.removeEventListener("keydown",clavier);zone.remove();if(focus?.isConnected)focus.focus();resolve();};
+        const clavier=e=>{if(e.key==="Escape"){e.preventDefault();fermer();}};
+        bouton.addEventListener("click",fermer,{once:true});dialogue.addEventListener("click",e=>{if(e.target===dialogue)fermer();});document.addEventListener("keydown",clavier);bouton.focus();
+      });
+    }catch{ /* Le statut visible reste la solution de repli. */ }
+  }
+
   async function activer(item,renvoi) {
     if(activationEnCours||!activationDisponible||!estRoot())return;
     activationEnCours=true;rendre();
@@ -139,8 +163,8 @@
       const d=await r.json().catch(()=>null);
       if(!r.ok||d?.success!==true||d.statut!=="actif")throw Error(d?.message||"Activation non confirmée. Actualisez la liste.");
       await actualiser();
-      afficherStatut(d.message||"Invitation envoyée.");
-    } catch(e) { afficherStatut(e.message||"Activation non confirmée.",true); }
+      await afficherResultatInvitation(d.message||"Invitation acceptée par le service d’envoi. Nouveau lien valable 48 heures.");
+    } catch(e) { await afficherResultatInvitation(e.message||"Activation non confirmée.",true); }
     finally {activationEnCours=false;rendre();}
   }
 
