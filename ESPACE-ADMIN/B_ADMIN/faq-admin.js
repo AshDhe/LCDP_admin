@@ -462,7 +462,7 @@
               await navigator.clipboard.writeText(lien);
               statut.textContent = "Lien copié. À utiliser après publication de la FAQ.";
             } catch {
-              window.prompt("Copie ce lien (à utiliser après publication) :", lien);
+              await window.LCDP_DIALOGUES_ADMIN.saisir("Copie ce lien (à utiliser après publication) :", lien, {lectureSeule:true});
             }
           });
           zone.appendChild(bouton);
@@ -671,7 +671,7 @@
     );
 
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 
@@ -694,7 +694,7 @@
 
     if (!texte || !ok) {
       slot.innerHTML = "";
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 

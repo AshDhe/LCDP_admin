@@ -548,7 +548,7 @@
     );
 
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 
@@ -571,7 +571,7 @@
 
     if (!texte || !ok) {
       slot.innerHTML = "";
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return;
     }
 

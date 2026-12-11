@@ -752,7 +752,7 @@
             rendreSelection();
             controle.dispatchEvent(new Event("input"));
           } catch (error) {
-            window.alert(error?.message || "Impossible d’ouvrir le filtre.");
+            await window.LCDP_DIALOGUES_ADMIN.informer(error?.message || "Impossible d’ouvrir le filtre.");
           }
         };
         if (multiple) {
