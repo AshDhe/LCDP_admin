@@ -102,8 +102,41 @@
       <section class="lcdp-page-section" aria-label="Activation du compte administrateur">
         <div class="lcdp-page-container">
           <div class="lcdp-page-content">
-            <div id="lcdp-formulaire-activation-admin-slot"></div>
-            <p id="lcdp-activation-erreur" class="lcdp-box-formulaire__note" role="alert" hidden></p>
+            <div id="lcdp-formulaire-activation-admin-slot">
+              <section class="lcdp-component lcdp-box-formulaire-page" data-lcdp-box-formulaire-page>
+                <div class="lcdp-box-formulaire-page__inner">
+                  <header class="lcdp-box-formulaire__header">
+                    <h1 class="lcdp-box-formulaire__title" data-lcdp-formulaire-title>Définir mon mot de passe</h1>
+                  </header>
+                  <form id="lcdp-activation-form" class="lcdp-box-formulaire" data-lcdp-box-formulaire method="post" aria-label="Activation du compte administrateur">
+                    <div class="lcdp-box-formulaire__fields" data-lcdp-formulaire-fields hidden>
+                      <div class="lcdp-box-champ-formulaire" data-lcdp-box-champ-formulaire>
+                        <div class="lcdp-box-champ-formulaire__label-zone" data-lcdp-champ-label-zone>
+                          <label class="lcdp-box-champ-formulaire__label" for="lcdp-activation-pwd">Mot de passe (12 caractères minimum)</label>
+                        </div>
+                        <div class="lcdp-box-champ-formulaire__control" data-lcdp-champ-control>
+                          <input id="lcdp-activation-pwd" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled>
+                        </div>
+                      </div>
+                      <div class="lcdp-box-champ-formulaire" data-lcdp-box-champ-formulaire>
+                        <div class="lcdp-box-champ-formulaire__label-zone" data-lcdp-champ-label-zone>
+                          <label class="lcdp-box-champ-formulaire__label" for="lcdp-activation-confirm">Confirmer le mot de passe</label>
+                        </div>
+                        <div class="lcdp-box-champ-formulaire__control" data-lcdp-champ-control>
+                          <input id="lcdp-activation-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required disabled>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="lcdp-box-formulaire__actions" data-lcdp-formulaire-actions hidden>
+                      <button id="lcdp-activation-submit" class="lcdp-button lcdp-button-primary" type="submit" disabled>Activer mon compte</button>
+                      <a id="lcdp-activation-connexion" class="lcdp-button lcdp-button-primary" href="./connexion-admin.html" hidden>Accéder à la connexion</a>
+                    </div>
+                    <p id="lcdp-activation-statut" class="lcdp-box-formulaire__note" data-lcdp-formulaire-note role="status" aria-live="polite">Initialisation de l’activation…</p>
+                  </form>
+                  <noscript>JavaScript est nécessaire pour activer le compte.</noscript>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
       </section>
