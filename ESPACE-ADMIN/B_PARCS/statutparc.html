@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
 
-  <title>StatutParc - La Clé du Parc</title>
+  <title>Base Parc - La Clé du Parc</title>
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Consultation du statut des parcs La Clé du Parc.">
+  <meta name="description" content="Consultation et gestion du référentiel des parcs La Clé du Parc.">
 
   <script src="../../config.js"></script>
 
@@ -123,7 +123,7 @@
     <div id="lcdp-bandeau-slot"></div>
 
     <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
-      <section class="lcdp-page-section" aria-label="Statut des parcs">
+      <section class="lcdp-page-section" aria-label="Base Parc">
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
 
@@ -1050,7 +1050,7 @@
         const message = document.createElement("p");
         message.className = "lcdp-page-container";
         message.setAttribute("role", "alert");
-        message.textContent = "Impossible de charger la page Statut des parcs. Rechargez la page. Si le problème persiste, reconnectez-vous à l’espace admin.";
+        message.textContent = "Impossible de charger la page Base Parc. Rechargez la page. Si le problème persiste, reconnectez-vous à l’espace admin.";
         document.getElementById("lcdp-main-admin")?.before(message);
       });
     })();
