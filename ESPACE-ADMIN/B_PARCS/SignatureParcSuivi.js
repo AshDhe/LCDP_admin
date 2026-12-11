@@ -9,20 +9,42 @@
   const statut=(t,err=false)=>{el("statut").textContent=t;el("statut").setAttribute("role",err?"alert":"status");};
   const note=(t,err=false)=>{el("detail-etat").textContent=t;el("detail-etat").setAttribute("role",err?"alert":"status");};
   const date=v=>v?new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(v)):"";
+  const documents=[
+    ["cg","convention-parc-cg","Conditions générales"],
+    ["cp","convention-parc-cp","Conditions particulières"],
+    ["annexes",null,"Annexes"]
+  ];
   const schema=[
-    ["parc","Parc"],["dptmt","Département"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["emailresp","E-mail RESPARC"],
-    ["signataire","Signataire"],["valide","Convention valide"],["encours","Convention en cours"],["envoyer","Envoi"]
+    ["parc","Parc"],["convention","Convention"],["cg","CG"],["cp","CP"],["annexes","Annexes"],["statut","Statut du parc"],
+    ["signataire","Signataire"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["emailresp","E-mail RESPARC"],["dptmt","Département"]
   ].map(([key,label])=>({key,label}));
   let lignes=[],tableau=null,occupe=false,parcChoisi=null,retourFocus=null,ticket=0,archive=null;
   function responsables(p){const a=Array.isArray(p.responsables)?p.responsables:[];const m=a.filter(r=>r.compte_maitre===true);return m.length?m:a;}
   function nomSignataire(s){return !s?"Non renseigné":s.nature==="morale"?texte(s.raison_sociale)+" — "+[s.prenom,s.nom].filter(Boolean).join(" "):[s.prenom,s.nom].filter(Boolean).join(" ");}
-  function enCours(p){return p.composants?.some(c=>c.proposition||c.acceptee||c.brouillon)?"En cours":"À constituer";}
+  function composant(p,k){
+    const definition=documents.find(d=>d[0]===k);
+    if(!definition||!Array.isArray(p.composants))return null;
+    const [,code,libelle]=definition;
+    const matches=p.composants.filter(c=>code?c.code===code:String(c.libelle||"").trim().toLowerCase()===libelle.toLowerCase());
+    return matches.length===1?matches[0]:null;
+  }
+  function etatDocument(c){
+    if(!c)return "Non raccordé";
+    // Le brouillon ne constitue jamais une publication officielle.
+    // Une proposition archivée non acceptée prévaut sur la dernière version acceptée.
+    if(c.proposition)return "En cours";
+    if(c.acceptee?.id&&c.acceptee?.valide_le)return "Validé";
+    return "Non publié";
+  }
+  function etatConvention(p){
+    return documents.every(([k])=>etatDocument(composant(p,k))==="Validé")?"Validée":"En cours";
+  }
   function valeur(p,k){
     if(["nomresp","prenomresp","emailresp"].includes(k))return responsables(p).map(r=>texte(r[k])).join(" / ")||"—";
     if(k==="signataire")return nomSignataire(p.signataire);
-    if(k==="valide")return p.convention_valide?"V"+p.convention_valide.version:"Aucune";
-    if(k==="encours")return enCours(p);
-    if(k==="envoyer")return p.envoi_autorise?"À envoyer":"Non prêt";
+    if(k==="convention")return etatConvention(p);
+    if(documents.some(d=>d[0]===k))return etatDocument(composant(p,k));
+    if(k==="statut")return ({"3-encours":"3 – En cours",prepa:"2 – Prépa",enligne:"1 – En ligne"})[p.statut]||texte(p.statut);
     return texte(p[k]);
   }
   async function appel(params={}){
@@ -56,10 +78,9 @@
       const tr=elem("tr");
       for(const {key:k} of cols){
         const td=elem("td");
-        if(k==="parc"||k==="encours"||(k==="valide"&&p.convention_valide)){
-          const b=action(valeur(p,k),()=>ouvrir(p,b,k==="valide"?"valide":"encours"),"Consulter "+p.parc+" — "+valeur(p,k));td.append(b);
-        }else if(k==="envoyer"){
-          const b=elem("button","Envoyer","lcdp-button lcdp-button-secondary");b.type="button";b.disabled=true;b.title="Envoi indisponible : identité contractuelle et circuit CG/CP/annexes à raccorder.";td.append(b);
+        if(k==="parc"||k==="convention"||documents.some(d=>d[0]===k)){
+          const libelle=schema.find(c=>c.key===k)?.label||k;
+          const b=action(valeur(p,k),()=>ouvrir(p,b),"Consulter "+p.parc+" — "+libelle+" : "+valeur(p,k));td.append(b);
         }else td.textContent=valeur(p,k);
         tr.append(td);
       }
@@ -72,7 +93,16 @@
     const slot=document.getElementById("lcdp-table-lecture-admin-slot");slot.replaceChildren(await fragment(adm("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
     const scroll=slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
     scroll.hidden=false;scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Conventions par parc, deux premières colonnes figées");
-    tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource:"parcs-signatures-suivi",columns:schema,
+    const resource="parcs-signatures-suivi";
+    // Remplace une seule fois l'ancien ordre des colonnes, sans changer la clé de stockage.
+    try{
+      const cle="lcdp-admin-columns:"+resource;
+      const ordre=JSON.parse(window.localStorage.getItem(cle)||"[]");
+      if(Array.isArray(ordre)&&ordre.some(k=>["valide","encours","envoyer"].includes(k))){
+        window.localStorage.setItem(cle,JSON.stringify(schema.map(c=>c.key)));
+      }
+    }catch(_){}
+    tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource,columns:schema,
       head:slot.querySelector("[data-lcdp-table-lecture-admin-head]"),sortsRow:slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
       getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true});
   }
@@ -92,27 +122,31 @@
   function afficherDetail(p){
     el("detail-titre").textContent=p.parc+" — Suivi de la convention";
     el("detail-identite").textContent="Département : "+texte(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
-    note((p.signataire?"":"Signataire non renseigné. ")+"La convention complète ne peut pas être déclarée valide avant le raccordement des CG, CP et annexes.");
+    const manquants=documents.filter(([k])=>!composant(p,k)).map(d=>d[2]);
+    note("Convention : "+etatConvention(p)+". "+(p.signataire?"":"Signataire non renseigné. ")+(manquants.length?"Suivi non raccordé : "+manquants.join(", ")+". ":"")+"Le statut du parc et l'envoi automatique dépendent du service serveur.");
     const body=el("documents");body.replaceChildren();
-    for(const c of p.composants||[]){
+    for(const [k,,libelle] of documents){
+      const c=composant(p,k);
+      if(!c){const tr=elem("tr");tr.append(elem("td",libelle),elem("td","—"),elem("td","Non raccordé"),elem("td","—"));body.append(tr);continue;}
       const v=c.proposition||c.acceptee,tr=elem("tr"),etat=elem("td"),consulter=elem("td");
-      tr.append(elem("td",c.libelle),elem("td",v?"Rév. "+v.revision:c.brouillon?"Brouillon":"—"));
+      tr.append(elem("td",libelle),elem("td",v?"Rév. "+v.revision:"—"));
+      etat.append(elem("strong",etatDocument(c)));
       if(c.proposition){
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
         if(a.invitation)etat.append(elem("p",({preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le)));if(c.code==="convention-parc-cp"&&c.acceptee.cg_id!==(p.composants.find(x=>x.code==="convention-parc-cg")?.acceptee?.id||null))etat.append(elem("p","Rattachement aux CG à actualiser."));}
-      else etat.append(elem("p",c.brouillon?"Brouillon enregistré, aucune proposition archivée.":"Document à constituer."));
+      else etat.append(elem("p","Aucune version officielle publiée."));
+      if(c.brouillon)etat.append(elem("p","Brouillon sans effet sur le statut."));
       if(v)consulter.append(action("Consulter la révision "+v.revision,()=>lireArchive(p,v,c.libelle)));
       if(c.acceptee&&c.proposition)consulter.append(elem("p","Révision précédente :"),action("Rév. "+c.acceptee.revision,()=>lireArchive(p,c.acceptee,c.libelle)));
       if(c.code==="convention-parc-cg"){const lien=elem("a","Éditeur CG du parc");lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html?idparc="+encodeURIComponent(p.idparc));consulter.append(elem("p"),lien);}
       tr.append(etat,consulter);body.append(tr);
     }
-    const tr=elem("tr");tr.append(elem("td","Annexes"),elem("td","—"),elem("td","Structure et validation non raccordées."),elem("td","—"));body.append(tr);
   }
   async function ouvrir(p,b,restauration=false){
-    if(!restauration&&history.state?.lcdpSignatureParc!==p.idparc)history.pushState({...history.state,lcdpSignatureParc:p.idparc,lcdpRetourVue:true},"");
+    if(restauration!==true&&history.state?.lcdpSignatureParc!==p.idparc)history.pushState({...history.state,lcdpSignatureParc:p.idparc,lcdpRetourVue:true},"");
     const t=++ticket;parcChoisi=p.idparc;retourFocus=b;archive=null;el("archive").hidden=true;el("pdf").disabled=true;el("liste").hidden=true;el("detail").hidden=false;el("retour").focus();afficherDetail(p);
     try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
   }
