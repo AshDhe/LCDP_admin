@@ -103,6 +103,7 @@ async function verifierRegressionsMembre(lire) {
         etatPage:{calendrierMoisActif:{parc}},statutDaPourPlanning:()=>statut,
         afficherDialogueInformationPlanifier:async o=>{dialogues.push(o);return ret;},
         afficherChoixPlanifier:async (message,o)=>{dialogues.push({...o,message});return ret;},
+        ouvrirDialogueBoutonsSuperpose:async o=>{dialogues.push(o);const valeur=type==="jour"?(ret===true?(statut==="oui"?"abonnement":"demande"):ret===false?"invitation":ret):ret;const bouton=o.boutons.find(b=>b.valeur===valeur);if(bouton?.ouvrir)await bouton.ouvrir(()=>{});return valeur;},
         ouvrirDemandeAbonnementDepuisPlanning:async()=>actions.push("demande"),
         proposerDuoActif:async()=>actions.push("invitation"),
         ouvrirAbonnementDepuisPlanning:async o=>{actions.push("abonnement");if(type==="mois")exige(o.dureeMinimumMois===3,"Minimum d'extension modifié");}
@@ -113,10 +114,10 @@ async function verifierRegressionsMembre(lire) {
       },{dateIso:type==="jour"?"2026-12-15":"",moisCible:type==="mois"?"2027-02":"",...contexte});
       exige(actions.length===(attendu?1:0)&&(!attendu||actions[0]===attendu),"Action inattendue : "+actions.join(", "));
       const dialogue=dialogues[0]||{};
-      const boutons=[dialogue.libelleAction,dialogue.libelleAnnuler,dialogue.libelleConfirmer];
+      const boutons=dialogue.boutons?.map(b=>b.label)||[dialogue.libelleAction,dialogue.libelleAnnuler,dialogue.libelleConfirmer];
       if(type==="mois")exige(!boutons.includes("Demande DUO ACTIF"),"DUO proposé sans journée");
-      if(type==="jour"&&statut==="non")exige(!boutons.includes("Faire ma demande")&&!/refus/i.test(dialogue.message),"DA refusée exposée ou redemandée");
-      if(type==="jour"&&dialogue.libelleAnnuler==="Demande DUO ACTIF")exige(dialogue.principalEnPremier===true,"DUO ne figure pas en dernier");
+      if(type==="jour"&&statut==="non")exige(!boutons.includes("Faire ma demande")&&!/refus/i.test(dialogue.texte||dialogue.message||""),"DA refusée exposée ou redemandée");
+      if(type==="jour"){exige(boutons.at(-1)==="Fermer"&&boutons.at(-2)==="Demande DUO ACTIF","DUO ne figure pas en dernier parmi les actions métier");exige(boutons.length===(statut===null||statut==="oui"?3:2),"Action non autorisée ou absente");}
       if(contexte.moisCible==="2027-09")exige(/M\+9/.test(dialogue.message),"Plafond absent");
       if(suspendu)exige(/M\+2/.test(dialogue.message),"Limitation suspension absente");
     });
@@ -131,7 +132,11 @@ async function verifierRegressionsMembre(lire) {
     {nom:"DUO : M+1",choix:mois[1],confirme:true},
     {nom:"DUO : M+2 et passage d’année",choix:mois[2],confirme:true},
     {nom:"DUO : mois hors horizon",choix:"2027-02",confirme:true},
-    {nom:"DUO : habilitation contrôlée seulement au POST",choix:mois[0],confirme:true,erreur:"DUO_HABILITATION"},
+    {nom:"DUO : refus habilitation au POST malgré la vérification",choix:mois[0],confirme:true,erreur:"DUO_HABILITATION"},
+    {nom:"DUO : habilitation refusée avant ouverture",blocageInitial:true},
+    {nom:"DUO : habilitation retirée avant POST",choix:mois[0],confirme:true,blocageFinal:true},
+    {nom:"DUO : session expirée avant ouverture",sessionInitiale:true},
+    {nom:"DUO : session expirée après confirmation",choix:mois[0],confirme:true,sessionFinale:true},
     {nom:"DUO : quota refusé",choix:mois[0],confirme:true,erreur:"DUO_QUOTA"},
     {nom:"DUO : doublon refusé",choix:mois[0],confirme:true,erreur:"DUO_DOUBLON"},
     {nom:"DUO : ancien Worker incompatible",ancien:true},
@@ -139,24 +144,30 @@ async function verifierRegressionsMembre(lire) {
     {nom:"DUO : session expirée",choix:mois[0],confirme:true,erreur:"session"}
   ];
   for(const c of parcours)await verifier(c.nom,async()=>{
-    const journal={get:0,post:[],information:[],confirmation:[],erreurs:[],filtre:0,connexion:0};
+    const journal={ouvertures:0,verifications:0,post:[],information:[],confirmation:[],erreurs:[],filtre:0,connexion:0};
     const env={
       etatPage:{calendrierMoisActif:{parc:c.general?null:{idparc:"parc-test"}}},
       filtreParcOuvert:false,ouvrirFiltreParcPlanifier:async()=>{journal.filtre++;},
+      window:{LCDP_chargerControleOuverture:async()=>({ouvrir:async options=>{journal.ouvertures++;exige(options.fonctionnalite==="duo-actif"&&options.retourSessionInactive===true,"Contrôle commun non raccordé");if(c.sessionInitiale)return "non_connecte";if(c.blocageInitial)return "bloque";if(c.ancien)throw Error("Service DUO ACTIF en cours de mise à jour");await options.afficher({data:{moisAutorises:mois,habilitation:{eligible:true}},onAffiche:()=>{},signal:{aborted:false}});return "autorise";},verifierDuoActif:async()=>{journal.verifications++;if(c.sessionFinale)throw Object.assign(Error("Session expirée"),{code:"SESSION_INACTIVE"});if(c.blocageFinal)throw Object.assign(Error("Habilitation retirée"),{code:"DUO_HABILITATION",profil:"information"});return {moisAutorises:mois};}})},
       requeteDuoActif:async(methode="GET",corps)=>{
-        if(methode==="GET"){journal.get++;return c.ancien?{}:{moisAutorises:mois,habilitation:{eligible:false}};}
+        exige(methode==="POST","Lecture directe contournant le contrôle commun");exige(journal.verifications===1,"Droits non revérifiés avant le POST");
         journal.post.push(corps);
         if(c.erreur){const e=Error("Refus test");e.code=c.erreur;e.sessionExpiree=c.erreur==="session";throw e;}
         return {demande:{mois_cible:(c.incoherent?"2027-02":corps.mois)+"-01"}};
       },
       afficherDialogueInformationPlanifier:async o=>{journal.information.push(o);return c.choix;},
       afficherChoixPlanifier:async (message,o)=>{journal.confirmation.push({message,...o});return c.confirme;},
+      retourPlanifier:async (error,defaut,o)=>journal.erreurs.push({message:error.message||defaut,...o}),
       afficherErreurPlanifier:async (message,o)=>journal.erreurs.push({message,...o}),
       redirigerConnexionMembre:()=>{journal.connexion++;}
     };
     await compiler(duoCode,env,"proposerDuoActif")();
-    if(c.general){exige(journal.filtre===1&&journal.get===0&&journal.post.length===0,"Sélecteur de parc contourné");return;}
+    exige(journal.ouvertures===1,"Contrôle commun non appelé");
+    if(c.general){exige(journal.filtre===1&&journal.verifications===0&&journal.post.length===0,"Sélecteur de parc contourné");return;}
     if(c.ancien){exige(journal.post.length===0&&journal.erreurs.length===1,"Ancien Worker non bloqué");return;}
+    if(c.blocageInitial){exige(journal.post.length===0&&journal.information.length===0&&journal.verifications===0,"Refus initial contourné");return;}
+    if(c.sessionInitiale){exige(journal.connexion===1&&journal.post.length===0,"Session inactive initiale ignorée");return;}
+    if(c.sessionFinale||c.blocageFinal){exige(journal.verifications===1&&journal.post.length===0&&(c.sessionFinale?journal.connexion===1:journal.erreurs[0]?.lienInvitation===true),"Refus de la revérification contourné");return;}
     const info=journal.information[0];
     exige(info?.message==="Pour quel mois demandez-vous une invitation ?","Libellé modifié");
     exige(JSON.stringify(info.actions?.map(a=>a.label))===JSON.stringify(["Ce mois-ci","Le mois prochain","Janvier"]),"Choix des mois incorrect");
@@ -169,7 +180,7 @@ async function verifierRegressionsMembre(lire) {
       exige(journal.erreurs[0].lienInvitation===(c.erreur==="DUO_HABILITATION"),"Lien Invitation incorrect");
     }else exige(journal.information.length===(depot?2:1),"Confirmation de succès incorrecte");
   });
-  await verifier("Mon compte : pictogrammes imbriqués",()=>exige(/modifier-telephone-membre"\s*\|\|\s*champ\.classList\.contains\("lcdp-compte-equipement-temoin"\)\)\s*zoneControl\.appendChild\(bouton\)/.test(compte),"Ancrage générique du pictogramme absent"));
+  await verifier("Mon compte : pictogrammes imbriqués",()=>{const a=compte.indexOf("  function ajouterPictoModificationDansChamp("),b=compte.indexOf("  function ajouterBadgeInformationDansChamp(",a);exige(a>=0&&b>a,"Fonction pictogramme absente");const src=compte.slice(a,b);exige(/zoneControl\.appendChild\(bouton\)/.test(src)&&src.includes("[data-lcdp-champ-control]")&&!/champ\.appendChild\(bouton\)/.test(src),"Pictogramme non ancré dans le contrôle générique");});
   await verifier("Mon compte : mois cible affiché",()=>exige(compte.includes("demande.mois_cible")&&compte.includes("nomParc+\" — \"+mois"),"Affichage du mois absent"));
   await verifier("Mes accès : demandes séparées",()=>exige(acces.includes("chargerDemandesDuoActifMesAcces")&&acces.includes('ENDPOINT_MON_COMPTE_MEMBRE+"/duoactif"')&&acces.includes("etat.slotPlanning.before(section)"),"Section DUO ACTIF absente"));
   await verifier("Planifier : lien règlement au singulier",()=>exige(plan.includes("Règlement de l'application — Invitation")&&plan.includes("/ESPACE-PUBLIC/reglement-app.html"),"Lien réglementaire absent"));
@@ -178,60 +189,68 @@ async function verifierRegressionsMembre(lire) {
 async function verifierAbonnementCompte(compte){
   const a=compte.indexOf("  function libelleCompteurCompte("),b=compte.indexOf("  // Deux raccourcis dans Statut membre",a);
   if(a<0||b<a)throw Error("Fonctions Abonnement introuvables");
-  const results=[];
+  const results=[], test=async(nom,fn)=>{try{await fn();results.push({nom,ok:true});}catch(e){results.push({nom,ok:false,erreur:String(e.message||e)});}};
+  const exige=(v,m)=>{if(!v)throw Error(m);};
   const cas=[
-    {nom:"DA valide sans abonnement",da:"oui",abonnements:[],message:"Aucun abonnement souscrit",label:"Souscrire",href:"/ESPACE-MEMBRE/reserver-membre.html?mode=aboreza",fetches:1},
-    {nom:"DA absente",da:null,message:"Vous ne pouvez pas encore souscrire d’abonnement",label:"Être invité(e)",href:"/ESPACE-MEMBRE/reserver-membre.html",fetches:0},
-    {nom:"DA en cours",da:"encours",message:"Vous ne pouvez pas encore souscrire d’abonnement",label:"Être invité(e)",href:"/ESPACE-MEMBRE/reserver-membre.html",fetches:0},
-    {nom:"DA refusée",da:"non",message:"Vous ne pouvez pas encore souscrire d’abonnement",label:"Être invité(e)",href:"/ESPACE-MEMBRE/reserver-membre.html",fetches:0},
-    {nom:"Abonnement existant",da:"oui",abonnements:[{}],count:1,message:"1 abonnement souscrit",fetches:1},
-    {nom:"Historique indisponible",da:"oui",echec:true,message:"Impossible de charger les abonnements.",fetches:1}
+    {nom:"DA valide sans abonnement",da:"oui",abonnements:[]},
+    {nom:"DA absente",da:null,abonnements:[]},
+    {nom:"DA en cours",da:"encours",abonnements:[]},
+    {nom:"DA refusée",da:"non",abonnements:[]},
+    {nom:"Abonnement existant",da:"oui",abonnements:[{enCoursOuAvenir:true}],count:1},
+    {nom:"Historique indisponible",da:"oui",echec:true},
+    {nom:"Abonnement ancien ou annulé exclu",da:"oui",abonnements:[{enCoursOuAvenir:false},{enCoursOuAvenir:true,statutabo:"cancd"}]},
+    {nom:"Historique encore accessible sans DA",da:"non",abonnements:[{enCoursOuAvenir:true}],count:1},
+    {nom:"Session expirée",session:true}
   ];
-  for(const c of cas){
-    try{
-      const classes=new Set();
-      const resume={classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}};
-      const bouton={setAttribute(){}},nombre={},action={removeAttribute(k){delete this[k];}},liste={replaceChildren(){}};
-      const map={"#lcdp-compte-abonnement-resume":resume,"#lcdp-compte-abonnement-nombre":nombre,"#lcdp-compte-abonnement-compteur":bouton,"#lcdp-compte-abonnement-liste":liste,"#lcdp-compte-abonnement-action":action};
-      const section={querySelector:k=>map[k]};
-      let fetches=0,history=0;
-      const env={document:{getElementById:()=>section},normaliserStatudaCompte:x=>String(x||"").trim().toLowerCase(),construireUrlMembre:x=>x,ENDPOINT_ABONNEMENTS_COMPTE:"https://test.invalid",fetch:async()=>{fetches++;return {status:c.echec?503:200,ok:!c.echec,json:async()=>c.echec?{}:{ok:true,abonnements:c.abonnements}};},trierAbonnementsCompte:x=>x,rangAbonnementCompte:()=>2,remplirHistoriqueAbonnementsCompte:()=>{history++;},console:{error(){}}};
-      const fn=new Function(...Object.keys(env),"let versionChargementAbonnementsCompte=0;\n"+compte.slice(a,b)+"\nreturn actualiserBlocAbonnementCompte;")(...Object.values(env));
-      await fn({statuda:c.da});
-      if(section.hidden!==false||resume.textContent!==c.message||fetches!==c.fetches||bouton.hidden!==!c.count||bouton.disabled!==!c.count||action.hidden!==!c.label||classes.has("lcdp-compte-placeholder-da")===Boolean(c.count)||history!==(c.count?1:0))throw Error("Etat ou compteur incorrect");
-      if(c.label&&(action.textContent!==c.label||action.href!==c.href))throw Error("Action incorrecte");
-      results.push({nom:"Abonnement : "+c.nom,ok:true});
-    }catch(e){results.push({nom:"Abonnement : "+c.nom,ok:false,erreur:String(e.message||e)});}
-  }
-  const testService=async(nom,fn)=>{try{await fn();results.push({nom:"Services : "+nom,ok:true});}catch(e){results.push({nom:"Services : "+nom,ok:false,erreur:String(e.message||e)});}};
+  for(const c of cas)await test("Abonnement : "+c.nom,async()=>{
+    const noeud=()=>{const classes=new Set();return {classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k),toggle(k,v){if(v)classes.add(k);else classes.delete(k);}},replaceChildren(){}};};
+    const resume=noeud(),bouton=noeud(),nombre=noeud(),action=noeud(),liste=noeud();
+    const map={"#lcdp-compte-abonnement-resume":resume,"#lcdp-compte-abonnement-nombre":nombre,"#lcdp-compte-abonnement-compteur":bouton,"#lcdp-compte-abonnement-liste":liste,"#lcdp-compte-abonnement-action":action};
+    const section={isConnected:true,querySelector:k=>map[k]};
+    let fetches=0,history=0,repli=0,connexion=0;
+    const annuleA=compte.indexOf("  function abonnementAnnuleCompte("),annuleB=compte.indexOf("\n  function ",annuleA+1);
+    exige(annuleA>=0&&annuleB>annuleA,"Filtre des abonnements annulés absent");
+    const annule=new Function(compte.slice(annuleA,annuleB)+"\nreturn abonnementAnnuleCompte;")();
+    const env={document:{getElementById:()=>section},normaliserStatudaCompte:x=>String(x||"").trim().toLowerCase(),ENDPOINT_ABONNEMENTS_COMPTE:"https://test.invalid",fetch:async(url,opt)=>{fetches++;exige(url.endsWith("/mes-abonnements")&&opt.credentials==="include","Historique non authentifié");return {status:c.session?401:c.echec?503:200,ok:!c.echec&&!c.session,json:async()=>c.echec?{}:{ok:true,statuda:c.da,abonnements:c.abonnements}};},trierAbonnementsCompte:x=>x,rangAbonnementCompte:()=>2,abonnementAnnuleCompte:annule,basculerAbonnementsCompte:(s,ouvert)=>{exige(s===section&&ouvert===true,"Repli incorrect");repli++;},remplirHistoriqueAbonnementsCompte:async(l,visibles)=>{history++;exige(l===liste&&visibles.length===c.count,"Historique incorrect");},redirigerConnexionMembre:()=>connexion++,console:{error(){}}};
+    const fn=new Function(...Object.keys(env),"let versionChargementAbonnementsCompte=0;\n"+compte.slice(a,b)+"\nreturn actualiserBlocAbonnementCompte;")(...Object.values(env));
+    await fn({statuda:c.da});
+    exige(section.hidden===false&&fetches===1&&repli>=1,"Consultation de l’historique incorrecte");
+    if(c.session){exige(connexion===1&&bouton.disabled===true&&history===0,"Session expirée mal traitée");return;}
+    if(c.echec){exige(resume.textContent==="Impossible de charger les abonnements."&&nombre.textContent==="–"&&bouton.disabled===true&&history===0,"Faux succès de consultation");return;}
+    exige(action.classList.contains("lcdp-ui-badge--neutral")===(c.da!=="oui"),"Couleur du droit d’abonnement incorrecte");
+    exige(nombre.textContent===String(c.count||0)&&bouton.disabled===!c.count&&history===(c.count?1:0),"Compteur ou historique incorrect");
+    exige(c.count?resume.hidden===true:resume.textContent==="Aucun abonnement en cours ou à venir."&&resume.hidden===false,"État vide ou compteur incorrect");
+    exige(compte.includes('fonctionnalite:"abonnement"')&&compte.includes('?mode=aboreza&origine=mon-compte'),"Action de souscription non soumise au contrôle commun");
+  });
   function serviceTest(options={}) {
-    const noeud=tag=>({tag,children:[],listeners:{},disabled:false,append(...n){this.children.push(...n);},replaceChildren(...n){this.children=n;},addEventListener(k,f){this.listeners[k]=f;}});
-    const liste=noeud("div"), journal={actions:0,erreurs:[],routes:[]};
+    const noeud=tag=>({tag,children:[],listeners:{},disabled:false,append(...n){this.children.push(...n);},appendChild(n){this.children.push(n);},replaceChildren(...n){this.children=n;},addEventListener(k,f){this.listeners[k]=f;}});
+    const liste=noeud("div"),entete=noeud("div"), journal={actions:0,erreurs:[],routes:[]};
+    entete.querySelector=()=>entete.children.find(n=>n.className==="lcdp-ui-badge--action")||null;
+    liste.closest=()=>({querySelector:sel=>sel.includes(" > ")?entete.querySelector():entete});
     const document={createElement:noeud,getElementById:id=>id==="lcdp-compte-alertes-liste"?liste:null};
     const extrait=(debut,fin)=>{const a=compte.indexOf(debut),b=compte.indexOf(fin,a+debut.length);if(a<0||b<=a)throw Error("Fonction service absente : "+debut);return compte.slice(a,b);};
-    const code=extrait("  function afficherSlotService(","  async function creerAlerteDepuisCompte(")+extrait("  async function chargerAlertesCompte(","  // Duo Actif :");
+    const code=extrait("  function afficherSlotService(","  // Les refus restent dans la vue source.")+extrait("  async function chargerAlertesCompte(","  // Duo Actif :");
     const fn=new Function("document","apiAlertesCompte","creerAlerteDepuisCompte","afficherAlerte",code+"\nreturn {afficherSlotService,chargerAlertesCompte};")(
       document,async route=>{journal.routes.push(route);return {alertes:[]};},
       async()=>{journal.actions++;if(options.echec)throw Error("Échec simulé");},
       async msg=>journal.erreurs.push(msg));
-    return {liste,journal,...fn};
+    return {liste,entete,journal,...fn};
   }
-  await testService("typographie commune du statut",()=>{
+  await test("Services : typographie commune du statut",()=>{
     const t=serviceTest();t.afficherSlotService(t.liste,"Chargement…");
     const n=t.liste.children[0];
-    if(n?.className!=="lcdp-compte-placeholder-da"||n.textContent!=="Chargement…")throw Error("Mention commune absente.");
+    exige(n?.className==="lcdp-text-muted"&&n.textContent==="Chargement…","Mention commune absente.");
   });
-  await testService("alerte vide et action Créer une alerte",async()=>{
+  await test("Services : alerte vide et action Créer une recherche",async()=>{
     const t=serviceTest();await t.chargerAlertesCompte();
-    const [mention,bouton]=t.liste.children[0]?.children||[];
-    if(t.journal.routes.join()!=="/alertes"||mention?.className!=="lcdp-compte-placeholder-da"||mention.textContent!=="Aucune alerte planifiée"||bouton?.textContent!=="Créer une alerte"||!bouton.className.includes("lcdp-ui-badge--action"))throw Error("État vide ou action incorrecte.");
-    await bouton.listeners.click();
-    if(t.journal.actions!==1||bouton.disabled)throw Error("Action non exécutée ou bouton bloqué.");
+    const [mention]=t.liste.children,[bouton]=t.entete.children;
+    exige(t.journal.routes.join()==="/alertes"&&mention?.className==="lcdp-text-muted"&&mention.textContent==="Aucune recherche enregistrée"&&bouton?.textContent==="Créer une recherche"&&bouton.className.includes("lcdp-ui-badge--action"),"État vide ou action incorrecte.");
+    await bouton.listeners.click();exige(t.journal.actions===1&&!bouton.disabled,"Action non exécutée ou bouton bloqué.");
+    exige(compte.includes('fonctionnalite:idalerte?"recherche-modification":"recherche-nouvelle"'),"Ouverture de recherche non contrôlée");
   });
-  await testService("échec de création et déverrouillage",async()=>{
-    const t=serviceTest({echec:true});await t.chargerAlertesCompte();const bouton=t.liste.children[0].children[1];
-    await bouton.listeners.click();
-    if(t.journal.erreurs[0]!=="Échec simulé"||bouton.disabled)throw Error("Erreur non affichée ou bouton bloqué.");
+  await test("Services : échec de création et déverrouillage",async()=>{
+    const t=serviceTest({echec:true});await t.chargerAlertesCompte();const bouton=t.entete.children[0];
+    await bouton.listeners.click();exige(t.journal.erreurs[0]==="Échec simulé"&&!bouton.disabled,"Erreur non affichée ou bouton bloqué.");
   });
   return results;
 }
@@ -310,20 +329,26 @@ function verifierAvoirComptable(lire) {
   return resultats;
 }
 
-function verifierJournalDocuments(source) {
-  const tests=[];const test=(nom,fn)=>{try{fn();tests.push({nom:"Archives : "+nom,ok:true});}catch(e){tests.push({nom:"Archives : "+nom,ok:false,erreur:String(e.message||e)});}};
+async function verifierJournalDocuments(source) {
+  const tests=[];const test=async(nom,fn)=>{try{await fn();tests.push({nom:"Archives : "+nom,ok:true});}catch(e){tests.push({nom:"Archives : "+nom,ok:false,erreur:String(e.message||e)});}};
   const exige=(v,m)=>{if(!v)throw Error(m);};
-  const a=source.indexOf("  function construireLignesDocuments("),b=source.indexOf("  function libellePaiement(",a);
-  const fonctions=()=>{
-    exige(a>=0&&b>a,"Fonctions d’archive introuvables");
-    return new Function("formaterMontant","document","ENDPOINT_FACTUPAIEMENT",source.slice(a,b)+"\nreturn {construireLignesDocuments,creerLienDocumentArchive};")(v=>String(v),{createElement:()=>({}),createTextNode:t=>({textContent:t})},"https://test.invalid");
-  };
-  const facture={typeDocument:"facture",orderid:"CMD-TEST",numeroDocument:"FAC-TEST",dateDocument:"2026-11-10",etat:"emise",montantTtc:390,documentDisponible:true};
-  const avoir={typeDocument:"avoir",orderid:"CMD-TEST",idavoir:"AV-TEST",numeroDocument:"AVO-TEST",dateDocument:"2026-11-20",etat:"emise",montantTtc:-210,documentDisponible:true};
-  test("Tri commun et montant signé",()=>{const l=fonctions().construireLignesDocuments({documents:[facture,avoir]});exige(l.length===2&&l[0].nature==="Avoir"&&l[0].montant==="-210"&&l[1].nature==="Facture","Tri incorrect");});
-  test("Liens vers les HTML archivés",()=>{const f=fonctions(),l=f.construireLignesDocuments({documents:[facture,avoir]});exige(f.creerLienDocumentArchive(l[0].document).href.endsWith("/avoir-document?idavoir=AV-TEST")&&f.creerLienDocumentArchive(l[1].document).href.endsWith("/facture-document?orderid=CMD-TEST"),"Route d’archive incorrecte");});
-  test("Documents test identifiés",()=>{const l=fonctions().construireLignesDocuments({documents:[{...avoir,etat:"test",numeroDocument:null}]});exige(l[0].nature==="Avoir — Test"&&fonctions().creerLienDocumentArchive(l[0].document).textContent==="Document test","Test présenté comme émis");});
-  test("Document non archivé non ouvrable",()=>exige(fonctions().creerLienDocumentArchive({...avoir,documentDisponible:false}).textContent==="Non archivé","Document non archivé ouvrable"));
+  const extrait=(a,b)=>{const x=source.indexOf(a),y=source.indexOf(b,x+a.length);exige(x>=0&&y>x,"Fonction d’archive absente : "+a);return source.slice(x,y);};
+  const code=extrait("  async function initialiserListe(","  function trouverFacture(")+extrait("  function documentDeTest(","  async function chargerReferenceArchive(")+extrait("  function formaterMontantDocument(","  let archiveFinanciereEnCours")+extrait("  function nombreOuNull(","  function urlPublic(");
+  function noeud(){const nodes=new Map();return {hidden:true,children:[],events:{},setAttribute(k,v){this[k]=v;},addEventListener(k,fn){this.events[k]=fn;},replaceChildren(...n){this.children=n;},querySelector(k){if(!nodes.has(k))nodes.set(k,noeud());return nodes.get(k);}};}
+  function front(){
+    const liste=noeud(),message=noeud(),zone=noeud(),requetes=[],consultations=[];
+    zone.querySelector=()=>({setAttribute(){},querySelector:k=>k.includes("message")?message:liste});
+    const modeles={};for(const type of ["avoir","facture"])modeles[type]={cloneNode:noeud};
+    const env={ENDPOINT_FACTUPAIEMENT:"https://test.invalid",AbortSignal:{timeout:()=>undefined},fetch:async(url,opt)=>{requetes.push({url,opt});return {ok:true,headers:{get:()=>"text/html"},text:async()=>"<html>Archive test</html>"};},chargerFragmentObjet:async()=>({}),urlMembre:x=>x,formaterDate:x=>x,chargerReferenceArchive:async()=>"",chargerResumeFacture:async()=>null,ouvrirArchiveFinanciere:async(type,id)=>consultations.push({type,id}),gererErreurDocument:()=>{},console:{warn(){}}};
+    const fn=new Function(...Object.keys(env),code+"\nreturn {initialiserListe,construireLignesDocuments,initialiserLienDocumentArchive,chargerHtmlArchive,remplirCardFinanciere};")(...Object.values(env));
+    return {...fn,liste,message,zone,modeles,requetes,consultations};
+  }
+  const facture={typeDocument:"facture",orderid:"CMD-TEST",numeroDocument:"F-TEST",dateDocument:"2026-11-10",etat:"emise",montantTtc:390,documentDisponible:true};
+  const avoir={typeDocument:"avoir",orderid:"CMD-TEST",idavoir:"AV-TEST",numeroDocument:"A-TEST",dateDocument:"2026-11-20",etat:"emise",montantTtc:-210,documentDisponible:true};
+  await test("Tri commun et montant signé",async()=>{const f=front(),l=f.construireLignesDocuments({documents:[facture,avoir]});exige(l.length===2&&l[1].montant===-210,"Montant signé incorrect");const vue=await f.initialiserListe(f.zone,"Test",f.modeles);vue.afficher(l,"Vide");const refs=f.liste.children.map(n=>n.querySelector("[data-lcdp-financier-card-reference]").textContent);exige(refs.join("|")==="A-TEST|F-TEST","Tri de la liste incorrect");exige(f.liste.children[0].querySelector("[data-lcdp-financier-card-montant]").textContent.includes("-"),"Avoir sans signe négatif");});
+  await test("Liens vers les HTML archivés",async()=>{const f=front(),l=noeud(),m=noeud();f.initialiserLienDocumentArchive(l,avoir);f.initialiserLienDocumentArchive(m,facture);exige(!l.hidden&&!m.hidden&&l.href.endsWith("/avoir-abonnement.html?idavoir=AV-TEST")&&m.href.endsWith("/facture-abonnement.html?orderid=CMD-TEST"),"Routes de consultation incorrectes");await f.chargerHtmlArchive(avoir);await f.chargerHtmlArchive(facture);exige(f.requetes.length===2&&f.requetes[0].url.endsWith("/avoir-document?idavoir=AV-TEST")&&f.requetes[1].url.endsWith("/facture-document?orderid=CMD-TEST")&&f.requetes.every(r=>r.opt.credentials==="include"&&r.opt.headers.Accept==="text/html"),"Archives non authentifiées ou route HTML incorrecte");});
+  await test("Documents test identifiés",async()=>{const f=front(),d={...avoir,etat:"test",numeroDocument:null},l=f.construireLignesDocuments({documents:[d]});const card=f.remplirCardFinanciere(l[0],f.modeles);exige(card.querySelector("[data-lcdp-financier-card-reference]").textContent==="Document test — non émis","Test présenté comme émis");exige(card.querySelector("[data-lcdp-financier-card-voir]").hidden&&await f.chargerHtmlArchive(d)===""&&!f.requetes.length,"Test ouvert comme archive officielle");});
+  await test("Document non archivé non ouvrable",async()=>{const f=front(),l=noeud(),d={...avoir,documentDisponible:false};f.initialiserLienDocumentArchive(l,d);exige(l.hidden&&!l.href&&await f.chargerHtmlArchive(d)===""&&!f.requetes.length,"Document non archivé ouvrable");});
   return tests;
 }
 function verifierJournalComptableAdmin(source) {
@@ -420,9 +445,27 @@ async function verifierRemboursementsAdmin(lire) {
   await test("Cumul annuel comptable",()=>{const fn=new Function(partie(ventes,"  const colonnesDeclaratif =","  async function chargerDeclaratif(")+"return lignesDeclaratifAnnuel;")();const l={annee:2026,taux:10,ca_facture_ht:100,ca_annule_ht:80,tva_facturee:10,tva_deduite_avoir:8,ca_net_ht:20,tva_nette:2,total_net_ttc:22};exige(fn([l])[0].join("|")==="2026|10|100|80|10|8|20|2|22","Cumul non réconcilié");});
   return resultats;
 }
+function verifierControleDuo(source){
+  const tests=[],test=(nom,fn)=>{try{fn();tests.push({nom:"Contrôle DUO : "+nom,ok:true});}catch(e){tests.push({nom:"Contrôle DUO : "+nom,ok:false,erreur:String(e.message||e)});}};
+  const exige=(v,m)=>{if(!v)throw Error(m);};
+  const a=source.indexOf("  const normaliser ="),b=source.indexOf("  const aborter =",a),c=source.indexOf("  function refusDuoActif("),d=source.indexOf("  const dateDebut =",c);
+  exige(a>=0&&b>a&&c>=0&&d>c,"Contrôle DUO commun absent");
+  const fn=new Function(source.slice(a,b)+source.slice(c,d)+"\nreturn refusDuoActif;")();
+  const data={habilitation:{eligible:true},demandes:[],moisAutorises:["2026-11","2026-12","2027-01"]},etat={abonne:false};
+  test("Habilitation et horizon valides",()=>exige(fn(data,etat)===null,"Droit valide refusé"));
+  test("Habilitation refusée",()=>exige(fn({...data,habilitation:{eligible:false}},etat)?.code==="DUO_HABILITATION","Habilitation non vérifiée"));
+  test("Majorité requise",()=>exige(fn({...data,habilitation:{eligible:false,reason:"majority_required"}},etat)?.code==="DUO_MAJORITE","Majorité non vérifiée"));
+  test("Abonnement en cours",()=>exige(fn(data,{abonne:true})?.code==="DUO_ABONNEMENT","Abonnement en cours autorisé"));
+  test("Quota atteint",()=>exige(fn({...data,quota:{encours:2}},etat)?.code==="DUO_QUOTA","Quota ignoré"));
+  test("Ancien worker sans horizon",()=>{let refuse=false;try{fn({...data,moisAutorises:undefined},etat);}catch{refuse=true;}exige(refuse,"Horizon absent accepté");});
+  test("Horizon dupliqué",()=>{let refuse=false;try{fn({...data,moisAutorises:["2026-11","2026-11","2027-01"]},etat);}catch{refuse=true;}exige(refuse,"Mois dupliqué accepté");});
+  test("Habilitation inconnue",()=>{let refuse=false;try{fn({...data,habilitation:{}},etat);}catch{refuse=true;}exige(refuse,"Habilitation inconnue acceptée");});
+  return tests;
+}
+
 const regressions = depot === "LCDP_membre"
-  ? [...await verifierRegressionsMembre(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...await verifierAbonnementCompte(readFileSync(join(racine,"ESPACE-MEMBRE","mes-informations.js"),"utf8")), ...await verifierRetractationPaiement(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...verifierAvoirComptable(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...verifierJournalDocuments(readFileSync(join(racine,"ESPACE-MEMBRE","mes-factures-membre.js"),"utf8"))]
-  : depot === "LCDP_admin" ? [...verifierJournalComptableAdmin(readFileSync(join(racine,"ESPACE-ADMIN","C_MEMBRES","VentesAbo.js"),"utf8")), ...await verifierRemboursementsAdmin(nom => readFileSync(join(racine,nom),"utf8"))] : [];
+  ? [...await verifierRegressionsMembre(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...await verifierAbonnementCompte(readFileSync(join(racine,"ESPACE-MEMBRE","mes-informations.js"),"utf8")), ...await verifierRetractationPaiement(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...verifierAvoirComptable(nom => readFileSync(join(racine,"ESPACE-MEMBRE",nom),"utf8")), ...await verifierJournalDocuments(readFileSync(join(racine,"ESPACE-MEMBRE","mes-factures-membre.js"),"utf8"))]
+  : depot === "LCDP_admin" ? [...verifierJournalComptableAdmin(readFileSync(join(racine,"ESPACE-ADMIN","C_MEMBRES","VentesAbo.js"),"utf8")), ...await verifierRemboursementsAdmin(nom => readFileSync(join(racine,nom),"utf8"))] : depot === "LCDP_public" ? verifierControleDuo(readFileSync(join(racine,"OBJET/JSBASE/04-controle-ouverture.js"),"utf8")) : [];
 compteurs.regressionsMetier = regressions.length;
 for (const test of regressions) {
   console.log((test.ok ? "OK " : "ECHEC ") + test.nom + (test.ok ? "" : " : " + test.erreur));
@@ -436,7 +479,7 @@ const resultat = {
 console.log(JSON.stringify(resultat, null, 2));
 const resume = [
   "### " + depot + " — " + (erreurs.length ? "Échec" : "Succès"),
-  "Audit statique et, pour MEMBRE, scénarios métier simulés. Aucun appel aux services de production ; pas de validation Cloudflare, Supabase, Stripe ou Resend.",
+  "Audit statique et scénarios métier simulés dans les espaces concernés. Aucun appel aux services de production ; pas de validation Cloudflare, Supabase, Stripe ou Resend.",
   "",
   "| Contrôle | Nombre |", "| --- | ---: |",
   "| Fichiers JS analysés | " + compteurs.javascript + " |",
