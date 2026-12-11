@@ -1,0 +1,100 @@
+(() => {
+  "use strict";
+  const cfg=window.SITE_CONFIG||{};
+  const api=String(cfg.workerAdminDataUrl||cfg.WORKER_ADMIN_DATA_URL||window.ADMIN_CONFIG?.API_ADMIN_DATA||"").replace(/\/+$/,"");
+  const el=id=>document.getElementById("lcdp-signature-"+id);
+  const elem=(tag,texte,classe)=>{const n=document.createElement(tag);if(texte!==undefined)n.textContent=texte;if(classe)n.className=classe;return n;};
+  const statut=(texte,erreur=false)=>{el("statut").textContent=texte;el("statut").setAttribute("role",erreur?"alert":"status");};
+  const date=v=>v?new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(v)):"";
+  let lignes=[],versions=[],occupe=false;
+  async function appel(path,body) {
+    if(!api)throw Error("Service administrateur non configuré.");
+    const r=await fetch(api+"/parcs/signatures"+path,{method:body?"POST":"GET",credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(body?60000:15000)});
+    const d=await r.json().catch(()=>null);
+    if(r.status===401){location.replace(window.LCDP_urlAdmin("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
+    if(!r.ok||d?.success!==true)throw Error(d?.message||"Service Signature parc indisponible.");
+    return d;
+  }
+  async function fragment(url) {
+    const r=await fetch(url,{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error("Composant indisponible.");
+    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();return t.content.cloneNode(true);
+  }
+  async function confirmer(item,v) {
+    const slot=document.getElementById("lcdp-lightbox-slot");
+    slot.replaceChildren(await fragment(window.LCDP_urlObjet("/HTMLBASE/02-dialogue-information-choix.html")));
+    const d=slot.querySelector('[data-lcdp-dialogue-reference="information-actions"]'),titre=slot.querySelector("[data-lcdp-dialogue-titre]"),message=slot.querySelector("[data-lcdp-dialogue-message]"),oui=slot.querySelector('[data-lcdp-dialogue-action="confirmer"]'),non=slot.querySelector('[data-lcdp-dialogue-action="annuler"]');
+    if(!d||!titre||!message||!oui||!non){slot.replaceChildren();throw Error("Confirmation indisponible.");}
+    titre.textContent="Inviter à signer";
+    message.textContent="Envoyer les CG « "+v.nom+" » (référence "+v.id+") à "+[item.prenomresp,item.nomresp].filter(Boolean).join(" ")+" ("+item.emailresp+") pour "+(item.parc||"le compte sans parc défini")+" ? Le PDF exact est joint au mail et le lien est valable cinq jours.";
+    oui.textContent="Confirmer";non.textContent="Annuler";
+    const focus=document.activeElement;
+    return new Promise(resolve=>{
+      let termine=false;
+      const fin=val=>{if(termine)return;termine=true;document.removeEventListener("keydown",clavier);slot.replaceChildren();if(focus?.isConnected)focus.focus();resolve(val);};
+      const clavier=e=>{if(e.key==="Escape"){e.preventDefault();fin(false);}else if(e.key==="Tab"){e.preventDefault();(document.activeElement===non?oui:non).focus();}};
+      oui.addEventListener("click",()=>fin(true));non.addEventListener("click",()=>fin(false));d.addEventListener("click",e=>{if(e.target===d)fin(false);});document.addEventListener("keydown",clavier);non.focus();
+    });
+  }
+  function afficher(){
+    const frag=document.createDocumentFragment();
+    for(const item of lignes){
+      const tr=elem("tr"),responsable=elem("td");
+      responsable.append(elem("strong",[item.prenomresp,item.nomresp].filter(Boolean).join(" ")||"Responsable"),elem("p",item.emailresp),elem("p",item.idresp));
+      const cg=elem("td"),select=elem("select");select.setAttribute("aria-label","Version des CG à signer");
+      select.append(elem("option","Choisir une version"));
+      select.firstElementChild.value="";
+      for(const v of versions){const o=elem("option",v.nom+" — "+date(v.datecreation));o.value=v.id;select.append(o);}
+      const bouton=elem("button","Inviter","lcdp-button lcdp-button-secondary");bouton.type="button";
+      const etat=elem("p");
+      const history=Array.isArray(item.historique)?item.historique:[];
+      const enCours=history.some(h=>["preparation","envoyee"].includes(h.statut));
+      const libelles={preparation:"Envoi en cours",envoyee:"En attente de signature",signee:"Signé",expiree:"Expiré",echec:"Envoi non confirmé"};
+      function actualiserChoix(){
+        const h=history.find(x=>x.idversion===select.value)||history[0];
+        etat.textContent=h?libelles[h.statut]+(h.signe_le?" — "+date(h.signe_le):h.expire_le&&h.statut==="envoyee"?" — jusqu’au "+date(h.expire_le):""):"Aucune invitation";
+        bouton.disabled=occupe||!select.value||enCours||history.some(h=>h.idversion===select.value&&h.statut==="signee");
+        select.disabled=occupe||!versions.length;
+      }
+      select.addEventListener("change",actualiserChoix);
+      bouton.addEventListener("click",()=>inviter(item,versions.find(v=>v.id===select.value)));
+      cg.append(select,bouton,etat);
+      if(!versions.length)cg.append(elem("p","Créez une version officielle au slot 41."));
+      if(history.length){
+        const details=elem("details");details.append(elem("summary","Historique ("+history.length+")"));
+        const liste=elem("ul");for(const h of history)liste.append(elem("li",h.nom_version+" — "+libelles[h.statut]+" — "+date(h.signe_le||h.envoye_le||h.cree_le)));
+        details.append(liste);cg.append(details);
+      }
+      actualiserChoix();tr.append(responsable,elem("td",item.parc||"Parc non défini"),cg,elem("td","Non raccordé"),elem("td","Non raccordé"));frag.append(tr);
+    }
+    el("lignes").replaceChildren(frag);
+  }
+  async function charger(){
+    const resultats=[];let listeVersions=[];
+    for(let offset=0;offset<=100000;offset+=100){const d=await appel("?offset="+offset);if(!Array.isArray(d.rows)||!Array.isArray(d.versions))throw Error("Liste inexploitable.");resultats.push(...d.rows);listeVersions=d.versions;if(resultats.length>=d.total||!d.rows.length){lignes=resultats;versions=listeVersions;return;}}
+    throw Error("Liste trop volumineuse.");
+  }
+  async function actualiser(){
+    if(occupe)return;occupe=true;el("actualiser").disabled=true;afficher();statut("Chargement…");
+    try{await charger();statut(lignes.length+" compte(s)/parc(s)."+(!versions.length?" Aucune version officielle CG.":""));}catch(e){lignes=[];versions=[];statut(e.message,true);}finally{occupe=false;el("actualiser").disabled=false;afficher();}
+  }
+  async function inviter(item,v){
+    if(occupe||!v)return;
+    occupe=true;el("actualiser").disabled=true;
+    try{if(!await confirmer(item,v))return;afficher();statut("Envoi en cours…");const d=await appel("",{idresp:item.idresp,idparc:item.idparc??null,idversion:v.id,email_attendu:item.emailresp,confirmation:true});await charger();statut(d.message);}
+    catch(e){statut(e.message,true);try{await charger();}catch{}}
+    finally{occupe=false;el("actualiser").disabled=false;afficher();}
+  }
+  async function demarrer(){
+    if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
+    if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")throw Error("Accès réservé à l’administrateur principal.");
+    const slot=document.getElementById("lcdp-bandeau-slot");
+    slot.replaceChildren(await fragment(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html")));
+    slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?window.LCDP_urlAdmin(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
+    slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(n.dataset.siteSrc.replace(/^\/?OBJET\//,"/")));
+    await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"});
+    document.getElementById("lcdp-main-admin").hidden=false;
+    el("actualiser").addEventListener("click",actualiser);await actualiser();
+  }
+  demarrer().catch(e=>{document.getElementById("lcdp-main-admin").hidden=false;statut(e.message||"Signature parc indisponible.",true);});
+})();

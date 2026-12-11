@@ -790,6 +790,9 @@
             lien.addEventListener("click", (event) => event.preventDefault());
           } else if (configuration) {
             lien.textContent = configuration.label;
+            if (categorie.id === "parcs" && position === 41 && configuration.permission_code === "parcs.convention.cg") {
+              lien.replaceChildren(document.createTextNode("Convention"), document.createElement("br"), document.createTextNode("CG"));
+            }
             lien.href = urlAdmin(configuration.href);
             lien.dataset.permissionCode =
               configuration.permission_code || "";
