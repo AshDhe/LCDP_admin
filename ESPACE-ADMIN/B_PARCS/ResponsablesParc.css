@@ -114,22 +114,143 @@
   }
 }
 
-/* Largeurs demandées pour le slot 17 uniquement, indépendantes de l'ordre des colonnes. */
-#lcdp-responsablesparc-table [data-resparc-col="parc"] {
-  min-width: 260px;
-  width: 300px;
+/* Tableau compact et volet horizontal, limités à Responsables Parc.
+   Les largeurs suivent les clés et le volet suit les deux positions visibles. */
+#lcdp-responsablesparc-table {
+  --col-activation: 0px;
+  --col-dptmt: 70px;
+  --col-parc: 180px;
+  --col-nomresp: 96px;
+  --col-prenomresp: 96px;
+  --col-emailresp: 246px;
+  --col-telresp: 122px;
+  --col-origine: 80px;
+  --col-email_valide: 88px;
+  --col-statut: 84px;
+  --col-parc_attribue: 88px;
+  --col-datecreation: 94px;
+  --col-dateemailvalid: 94px;
+  --premiere-colonne: var(--col-dptmt);
+  table-layout: fixed;
+  box-sizing: border-box;
+  width: calc(var(--col-activation) + var(--col-dptmt) + var(--col-parc) + var(--col-nomresp) + var(--col-prenomresp) + var(--col-emailresp) + var(--col-telresp) + var(--col-origine) + var(--col-email_valide) + var(--col-statut) + var(--col-parc_attribue) + var(--col-datecreation) + var(--col-dateemailvalid));
+  min-width: 0;
+  max-width: none;
+  border-collapse: separate;
+  border-spacing: 0;
 }
-#lcdp-responsablesparc-table [data-resparc-col="emailresp"] {
-  width: 180px;
-  max-width: 200px;
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="activation"]) {
+  --col-activation: 84px;
+}
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="activation"] { width: var(--col-activation); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="activation"]:first-child) { --premiere-colonne: var(--col-activation); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="dptmt"] { width: var(--col-dptmt); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="dptmt"]:first-child) { --premiere-colonne: var(--col-dptmt); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="parc"] { width: var(--col-parc); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="parc"]:first-child) { --premiere-colonne: var(--col-parc); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="nomresp"] { width: var(--col-nomresp); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="nomresp"]:first-child) { --premiere-colonne: var(--col-nomresp); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="prenomresp"] { width: var(--col-prenomresp); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="prenomresp"]:first-child) { --premiere-colonne: var(--col-prenomresp); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="emailresp"] { width: var(--col-emailresp); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="emailresp"]:first-child) { --premiere-colonne: var(--col-emailresp); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="telresp"] { width: var(--col-telresp); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="telresp"]:first-child) { --premiere-colonne: var(--col-telresp); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="origine"] { width: var(--col-origine); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="origine"]:first-child) { --premiere-colonne: var(--col-origine); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="email_valide"] { width: var(--col-email_valide); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="email_valide"]:first-child) { --premiere-colonne: var(--col-email_valide); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="statut"] { width: var(--col-statut); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="statut"]:first-child) { --premiere-colonne: var(--col-statut); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="parc_attribue"] { width: var(--col-parc_attribue); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="parc_attribue"]:first-child) { --premiere-colonne: var(--col-parc_attribue); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="datecreation"] { width: var(--col-datecreation); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="datecreation"]:first-child) { --premiere-colonne: var(--col-datecreation); }
+#lcdp-responsablesparc-table :is(th,td)[data-resparc-col="dateemailvalid"] { width: var(--col-dateemailvalid); }
+#lcdp-responsablesparc-table:has(thead tr:first-child > [data-resparc-col="dateemailvalid"]:first-child) { --premiere-colonne: var(--col-dateemailvalid); }
+#lcdp-responsablesparc-table :is(th,td) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 5px 6px;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
-#lcdp-responsablesparc-table [data-resparc-col="activation"] {
-  width: 140px;
-  max-width: 150px;
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__column-position {
+  display: block;
+  width: 36px;
+  min-height: 25px;
+  margin: 3px 0 0;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__sort-actions { gap: 3px; }
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__sort-button {
+  width: 25px;
+  min-width: 0;
+  height: 25px;
+  min-height: 0;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi {
+  min-width: 0;
+  max-width: 100%;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi-resume {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 5px 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi-panel .lcdp-table-lecture-admin__filter-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 5px 3px;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi-choice {
+  align-items: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 3px;
+}
+#lcdp-responsablesparc-table .lcdp-table-lecture-admin__multi-clear {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 3px;
+  white-space: normal;
 }
 #lcdp-responsablesparc-table td[data-resparc-col="activation"] button {
   min-width: 0;
+  min-height: 28px;
   width: auto;
+  max-width: 100%;
+  padding: 4px 5px;
   white-space: normal;
+}
+#lcdp-responsablesparc-table tr > :is(th,td):nth-child(-n+2) {
+  position: sticky;
+  z-index: 2;
+  background: var(--lcdp-color-surface, #fff);
+}
+#lcdp-responsablesparc-table thead tr > th:nth-child(-n+2) {
+  z-index: 3;
+  background: var(--lcdp-color-surface-soft, #f5f5f5);
+}
+#lcdp-responsablesparc-table thead :is(.lcdp-table-lecture-admin__sorts,.lcdp-table-lecture-admin__filters) > th:nth-child(-n+2) {
+  background: var(--lcdp-color-surface, #fff);
+}
+#lcdp-responsablesparc-table tr > :is(th,td):first-child { left: 0; }
+#lcdp-responsablesparc-table tr > :is(th,td):nth-child(2) {
+  left: var(--premiere-colonne);
+  box-shadow: 2px 0 0 var(--lcdp-color-border, #ddd);
+}
+@media (max-width: 540px) {
+  #lcdp-responsablesparc-table {
+    --col-emailresp: 170px;
+    --col-parc: 125px;
+  }
 }
