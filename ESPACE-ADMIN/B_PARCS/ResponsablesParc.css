@@ -114,6 +114,29 @@
   }
 }
 
+/* Le défilement horizontal doit rester dans le cadre du tableau, pas dans la page. */
+.lcdp-page-responsablesparc .lcdp-admin-page-content,
+#lcdp-responsablesparc-liste,
+#lcdp-responsablesparc-liste .lcdp-table-lecture-admin {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+}
+#lcdp-responsablesparc-liste .lcdp-table-lecture-admin__scroll {
+  display: block;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  overflow-x: auto;
+  isolation: isolate;
+}
+@media (max-width: 899px) {
+  .lcdp-page-responsablesparc .lcdp-admin-page-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* Tableau compact et volet horizontal, limités à Responsables Parc.
    Les largeurs suivent les clés et le volet suit les deux positions visibles. */
 #lcdp-responsablesparc-table {
@@ -246,7 +269,7 @@
 #lcdp-responsablesparc-table tr > :is(th,td):first-child { left: 0; }
 #lcdp-responsablesparc-table tr > :is(th,td):nth-child(2) {
   left: var(--premiere-colonne);
-  box-shadow: 2px 0 0 var(--lcdp-color-border, #ddd);
+  box-shadow: 3px 0 0 var(--lcdp-color-border, #ddd);
 }
 @media (max-width: 540px) {
   #lcdp-responsablesparc-table {

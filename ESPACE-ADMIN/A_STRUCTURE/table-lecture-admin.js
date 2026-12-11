@@ -1154,6 +1154,8 @@
     const {head, sortsRow, filtersRow, resource, getRows, getFilteredRows, getValue, renderRows} = options;
     if(!head||!sortsRow||!filtersRow||!resource||typeof getRows!=="function"||typeof getValue!=="function"||typeof renderRows!=="function")throw Error("Table locale incomplète.");
     const cle="lcdp-admin-columns:"+resource;
+    const scroll=options.scrollTop===true?head.closest("table")?.closest(".lcdp-table-lecture-admin__scroll"):null;
+    const defilement=scroll?initialiserDefilementHorizontal(scroll):null;
     const source=options.columns.map(c=>({...c,filterable:true,sortable:true}));
     let ordre=[];
     try{const x=JSON.parse(window.localStorage.getItem(cle)||"[]");if(Array.isArray(x))ordre=[...new Set(x.filter(k=>source.some(c=>c.key===k)))];}catch(_){}
@@ -1175,6 +1177,7 @@
         });
       }
       actualiserEtatTris(sortsRow,etat);renderRows(lignes,columns);
+      defilement?.actualiser();
     }
     function actualiser(){
       columns=[...source].sort((a,b)=>{
