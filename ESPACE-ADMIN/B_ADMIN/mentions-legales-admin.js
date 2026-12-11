@@ -2,8 +2,12 @@
   "use strict";
 
   const config = window.SITE_CONFIG || {};
-  const CHEMIN_ROUTE =
-    "/ESPACE-ADMIN/B_ADMIN/mentions-legales-admin.html";
+  const CONDITIONS_PARC = document.body.hasAttribute("data-lcdp-conditions-parc");
+  const CODE_DOCUMENT = CONDITIONS_PARC ? "conditions-utilisation-parc" : "mentions-legales";
+  const TITRE_DOCUMENT = CONDITIONS_PARC ? "Conditions d’utilisation" : "Mentions légales";
+  const CHEMIN_ROUTE = CONDITIONS_PARC
+    ? "/ESPACE-ADMIN/B_PARCS/conditions-utilisation-parc-admin.html"
+    : "/ESPACE-ADMIN/B_ADMIN/mentions-legales-admin.html";
 
   let controleurEditeur = null;
   let documentCharge = null;
@@ -173,7 +177,7 @@
 
     await moduleMenu.initialiser({
       slotId: "lcdp-menu-gauche-admin-slot",
-      categorieActive: "admin"
+      categorieActive: CONDITIONS_PARC ? "parcs" : "admin"
     });
   }
 
@@ -239,7 +243,7 @@
   }
 
   async function chargerDocument() {
-    return appelerJson("/admin/mentions-legales");
+    return appelerJson("/admin/" + CODE_DOCUMENT);
   }
 
   async function initialiserEditeur(data) {
@@ -279,7 +283,7 @@
     controleurEditeur = moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs,
-      brouillon: { code: "mentions-legales", version: data.version, sauvegardeAuto: true },
+      brouillon: { code: CODE_DOCUMENT, version: data.version, sauvegardeAuto: true },
       onChange: signalerModificationLocale
     });
 
@@ -334,7 +338,7 @@
     }
 
     return {
-      titre: "Mentions légales",
+      titre: TITRE_DOCUMENT,
       blocs: controleurEditeur.lire()
     };
   }
@@ -418,8 +422,8 @@
         if (!Number.isFinite(version)) throw new Error("Version du brouillon inconnue.");
         const blocs = controleurEditeur.lireBrouillon();
         afficherStatus("Sauvegarde automatique en base…", "dirty");
-        const data = await appelerJson("/admin/mentions-legales/brouillon", {
-          method: "POST", body: { version, titre: "Mentions légales", blocs }
+        const data = await appelerJson("/admin/" + CODE_DOCUMENT + "/brouillon", {
+          method: "POST", body: { version, titre: TITRE_DOCUMENT, blocs }
         });
         if (Number(data.version) !== version + 1 || !Array.isArray(data.brouillon?.blocs) ||
             JSON.stringify(data.brouillon.blocs.map(b => b.id)) !== JSON.stringify(blocs.map(b => b.id))) {
@@ -459,7 +463,7 @@
     return true;
   }
 
-  const cgvBase = "/admin/mentions-legales/versions";
+  const cgvBase = "/admin/" + CODE_DOCUMENT + "/versions";
   const parCgv = s => document.querySelector(s);
   const dateCgv = value => new Intl.DateTimeFormat("fr-FR", {timeZone:"Europe/Paris",dateStyle:"long"}).format(new Date(value));
   function elementCgv(tag, classe, texte) {
@@ -526,6 +530,17 @@
         boutonCgv("Renommer",()=>operationCgv(async()=>{const nom=input.value.trim();if(!nom)throw new Error("Nom de version obligatoire.");await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();})),
         boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id)))
       );
+      if (CONDITIONS_PARC) actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
+        const res = await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(v.id)+"/pdf",{credentials:"include",cache:"no-store"});
+        if (!res.ok || !String(res.headers.get("Content-Type")||"").startsWith("application/pdf")) throw new Error("Export PDF indisponible.");
+        const blob = await res.blob();
+        if (!blob.size) throw new Error("PDF vide.");
+        const url = URL.createObjectURL(blob);
+        const lien = document.createElement("a");
+        lien.href=url; lien.download="conditions-utilisation-parc.pdf";
+        document.body.append(lien); lien.click(); lien.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      })));
       if(!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
         if(!await demanderConfirmationVersion("Rendre cette version applicable ?","Cette version devient celle consultable sur le site."))return;
         await appelerJson(cgvBase+"/"+v.id+"/activer",{method:"POST",body:{}});
@@ -578,7 +593,7 @@
     try {
       if (!controleurEditeur) throw new Error("Éditeur non initialisé.");
       if (!window.LCDP_APERCU_DOCUMENT_LEGAL?.ouvrir) throw new Error("Module de prévisualisation indisponible.");
-      await window.LCDP_APERCU_DOCUMENT_LEGAL.ouvrir("mentions-legales", {
+      await window.LCDP_APERCU_DOCUMENT_LEGAL.ouvrir(CODE_DOCUMENT, {
         blocs: controleurEditeur.lireBrouillon()
       });
     } catch (error) {

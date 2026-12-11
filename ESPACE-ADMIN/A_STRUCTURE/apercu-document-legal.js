@@ -5,7 +5,9 @@
   const urlPublic=p=>window.LCDP_urlPublic(p);
   const urlObjet=p=>window.LCDP_urlObjet(p);
   const urlMembre=p=>typeof cfg.membreUrl==="function"?cfg.membreUrl(p):String(cfg.membreBaseUrl||cfg.MEMBRE_BASE||"https://membre.lacleduparc.fr").replace(/\/+$/,"")+p;
+  const urlParc=p=>typeof cfg.parcUrl==="function"?cfg.parcUrl(p):urlMembre(p);
   const types={
+    "conditions-utilisation-parc":{titre:"Conditions d’utilisation",parc:true,path:"/ESPACE-PARC/conditions-utilisation-parc.html",slot:"lcdp-conditions-parc-contenu"},
     cgv:{titre:"CGV",membre:true,path:"/ESPACE-MEMBRE/cgv-lcdp.html",slot:"lcdp-cgv-contenu"},
     "reglement-app":{titre:"Règlement application",path:"/ESPACE-PUBLIC/reglement-app.html",slot:"lcdp-boxtext-reglement-app-slot"},
     "reglement-club":{titre:"Règlement club",path:"/ESPACE-PUBLIC/reglement-club.html",slot:"lcdp-boxtext-reglement-club-slot"},
@@ -31,7 +33,7 @@
     return tpl.innerHTML;
   }
   function routes(racine,mode){
-    const base=mode.membre?urlMembre(mode.path):urlPublic(mode.path);
+    const base=mode.parc?urlParc(mode.path):mode.membre?urlMembre(mode.path):urlPublic(mode.path);
     for(const e of racine.querySelectorAll("[data-site-href],a[href]")){
       const brut=e.dataset.siteHref||e.getAttribute("href")||"";
       if(!brut)continue;
@@ -70,9 +72,10 @@
     doc.documentElement.lang="fr";
     doc.documentElement.setAttribute("data-lcdp-css","c085 c034 c038 c032 c083 c036 c037"+(mode.mentions?" c084":""));
     doc.body.className="lcdp-page-document-legal lcdp-app-page";
+    if(mode.parc)doc.documentElement.dataset.lcdpEspace="parc";
     const viewport=element(doc,"meta");viewport.name="viewport";viewport.content="width=device-width, initial-scale=1";doc.head.append(viewport);
     const css=element(doc,"link");css.rel="stylesheet";css.href=urlObjet("/CSSBASE/lcdp-central-mobile-first.css");doc.head.append(css);
-    const wrapper=element(doc,"div",mode.membre||mode.mentions?"lcdp-site-page lcdp-app-wrapper":"lcdp-app-wrapper");
+    const wrapper=element(doc,"div",mode.parc||mode.membre||mode.mentions?"lcdp-site-page lcdp-app-wrapper":"lcdp-app-wrapper");
     const bandeau=element(doc,"div");bandeau.id="lcdp-bandeau-slot";bandeau.inert=true;
     const main=element(doc,"main","lcdp-site-main");
     const section=element(doc,"section","lcdp-page-section");section.setAttribute("aria-label",mode.titre);
@@ -84,7 +87,7 @@
     titre.append(h1);
     const contenu=element(doc,"div","lcdp-stack-large lcdp-document-legal__content");contenu.id=mode.slot;
     const footer=element(doc,"div");footer.id="lcdp-footer-slot";footer.inert=true;
-    const nettoyer=mode.membre?html=>nettoyerCgv(doc,html):window.LCDP_DOCUMENTS_LEGAUX?.nettoyerHtml||window.LCDP_EDITEUR_CONTENU?.nettoyerHtml;
+    const nettoyer=mode.parc||mode.membre?html=>nettoyerCgv(doc,html):window.LCDP_DOCUMENTS_LEGAUX?.nettoyerHtml||window.LCDP_EDITEUR_CONTENU?.nettoyerHtml;
     if(typeof nettoyer!=="function")throw Error("Normaliseur de contenu indisponible.");
     for(const bloc of documentLocal.blocs){
       const libelle=String(bloc?.titre||"");
@@ -146,8 +149,8 @@
       interieur.addEventListener("keydown",clavier);
       // Les fragments d’habillage ne bloquent jamais l’affichage du document.
       for(const [id,url] of [
-        ["lcdp-bandeau-slot",mode.membre?urlMembre("/ESPACE-MEMBRE/box-bandeau-nav-membre.html"):urlPublic("/ESPACE-PUBLIC/box-bandeau-nav-public.html")],
-        ["lcdp-footer-slot",urlObjet("/HTMLBASE/02-footer.html")]
+        ["lcdp-bandeau-slot",mode.parc?urlParc("/ESPACE-PARC/box-bandeau-nav-parc.html"):mode.membre?urlMembre("/ESPACE-MEMBRE/box-bandeau-nav-membre.html"):urlPublic("/ESPACE-PUBLIC/box-bandeau-nav-public.html")],
+        ["lcdp-footer-slot",urlObjet(mode.parc?"/HTMLBASE/02-footer-parc.html":"/HTMLBASE/02-footer.html")]
       ]){
         fragment(interieur,url,mode).then(f=>{
           if(apercuActif?.cadre===cadre)interieur.getElementById(id)?.replaceChildren(f);
