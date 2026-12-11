@@ -798,13 +798,18 @@
               "Ouvrir " + configuration.label
             );
           } else {
-            lien.textContent = (categorie.id === "parcs" && position === 41)
-              ? "Bénévolat"
+            const libellesParcReserves = { 18: "Signature parc", 41: "Convention", 42: "Convention", 43: "Convention", 44: "Bénévolat" };
+            const sousLibellesParc = { 41: "CG", 42: "CP", 43: "Annexes" };
+            lien.textContent = categorie.id === "parcs" && libellesParcReserves[position]
+              ? libellesParcReserves[position]
               : categorie.fallback + " " + position;
+            if (categorie.id === "parcs" && sousLibellesParc[position]) {
+              lien.append(document.createElement("br"), document.createTextNode(sousLibellesParc[position]));
+            }
             lien.href = "#";
             lien.setAttribute("aria-disabled", "true");
-            // Bénévolat : même orange plein que les boutons Parcs actifs, sans destination.
-            if (categorie.id === "parcs" && position === 41) {
+            // Emplacements réservés à la convention et au bénévolat, sans destination tant que les fonctions ne sont pas raccordées.
+            if (categorie.id === "parcs" && [41, 42, 43, 44].includes(position)) {
               lien.dataset.lcdpEmplacementReserve = "true";
             }
 
