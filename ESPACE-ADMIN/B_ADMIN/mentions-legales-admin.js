@@ -2,11 +2,12 @@
   "use strict";
 
   const config = window.SITE_CONFIG || {};
+  const CONVENTION_CP = document.body.hasAttribute("data-lcdp-convention-cp");
   const CONVENTION_CG = document.body.hasAttribute("data-lcdp-convention-cg");
   const CONDITIONS_PARC = document.body.hasAttribute("data-lcdp-conditions-parc");
-  const CODE_DOCUMENT = CONVENTION_CG ? "convention-parc-cg" : CONDITIONS_PARC ? "conditions-utilisation-parc" : "mentions-legales";
-  const TITRE_DOCUMENT = CONVENTION_CG ? "Convention — Conditions générales" : CONDITIONS_PARC ? "Conditions d’utilisation" : "Mentions légales";
-  const CHEMIN_ROUTE = CONVENTION_CG ? "/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html" : CONDITIONS_PARC
+  const CODE_DOCUMENT = CONVENTION_CP ? "convention-parc-cp" : CONVENTION_CG ? "convention-parc-cg" : CONDITIONS_PARC ? "conditions-utilisation-parc" : "mentions-legales";
+  const TITRE_DOCUMENT = CONVENTION_CP ? "Convention — Conditions particulières" : CONVENTION_CG ? "Convention — Conditions générales" : CONDITIONS_PARC ? "Conditions d’utilisation" : "Mentions légales";
+  const CHEMIN_ROUTE = CONVENTION_CP ? "/ESPACE-ADMIN/B_PARCS/convention-cp-admin.html" : CONVENTION_CG ? "/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html" : CONDITIONS_PARC
     ? "/ESPACE-ADMIN/B_PARCS/conditions-utilisation-parc-admin.html"
     : "/ESPACE-ADMIN/B_ADMIN/mentions-legales-admin.html";
 
@@ -178,7 +179,7 @@
 
     await moduleMenu.initialiser({
       slotId: "lcdp-menu-gauche-admin-slot",
-      categorieActive: (CONDITIONS_PARC || CONVENTION_CG) ? "parcs" : "admin"
+      categorieActive: (CONDITIONS_PARC || CONVENTION_CG || CONVENTION_CP) ? "parcs" : "admin"
     });
   }
 
@@ -531,7 +532,7 @@
         boutonCgv("Renommer",()=>operationCgv(async()=>{const nom=input.value.trim();if(!nom)throw new Error("Nom de version obligatoire.");await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();})),
         boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id)))
       );
-      if (CONDITIONS_PARC || CONVENTION_CG) actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
+      if (CONDITIONS_PARC || CONVENTION_CG || CONVENTION_CP) actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
         const res = await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(v.id)+"/pdf",{credentials:"include",cache:"no-store"});
         if (!res.ok || !String(res.headers.get("Content-Type")||"").startsWith("application/pdf")) throw new Error("Export PDF indisponible.");
         const blob = await res.blob();
