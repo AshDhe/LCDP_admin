@@ -110,7 +110,7 @@
     <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
       <section
         class="lcdp-page-section"
-        aria-label="Éditeur des conditions particulières de la convention"
+        aria-label="Gestion des conditions particulières de la convention"
       >
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
@@ -118,6 +118,27 @@
             <div id="lcdp-menu-gauche-admin-slot"></div>
 
             <div class="lcdp-admin-page-content">
+              <nav class="lcdp-navigation-onglets lcdp-faq-admin__onglets" aria-label="Convention CP">
+                <button type="button" class="lcdp-navigation-onglets__onglet" data-lcdp-cp-onglet="membres" aria-pressed="true" aria-controls="lcdp-cp-membres">Membres Parc</button>
+                <button type="button" class="lcdp-navigation-onglets__onglet" data-lcdp-cp-onglet="editeur" aria-pressed="false" aria-controls="lcdp-cp-editeur">Éditeur</button>
+              </nav>
+              <section id="lcdp-cp-membres" aria-label="Conditions particulières des membres Parc">
+                <header class="lcdp-mentions-admin__entete">
+                  <h1 class="lcdp-mentions-admin__titre">Membres Parc</h1>
+                  <p class="lcdp-mentions-admin__explication">Comptes propres inscrits, hors délégataires. Une nouvelle version officielle apparaît ici ; seule une invitation confirmée déclenche un envoi. Les CP précédemment acceptées restent la référence jusqu’à la nouvelle signature.</p>
+                  <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-actualiser" disabled>Actualiser</button>
+                </header>
+                <p id="lcdp-signature-statut" role="status" aria-live="polite">Chargement…</p>
+                <div class="lcdp-table-lecture-admin">
+                  <div class="lcdp-table-lecture-admin__scroll">
+                    <table class="lcdp-table-lecture-admin__table">
+                      <thead><tr><th scope="col">Membre Parc</th><th scope="col">Parc</th><th scope="col">CP en cours</th><th scope="col">Nouvelle version</th><th scope="col">Suivi et action</th></tr></thead>
+                      <tbody id="lcdp-signature-lignes"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+              <section id="lcdp-cp-editeur" hidden aria-label="Éditeur des conditions particulières">
               <div class="lcdp-page-faq-admin">
                 <nav class="lcdp-navigation-onglets lcdp-faq-admin__onglets" aria-label="Gestion des versions">
                   <button type="button" class="lcdp-navigation-onglets__onglet" data-cgv-onglet="redaction" aria-pressed="true" aria-controls="lcdp-cgv-redaction">Rédaction en cours</button>
@@ -131,7 +152,7 @@
                 </h1>
 
                 <p class="lcdp-mentions-admin__explication">
-                  Le brouillon est enregistré automatiquement en base. Le cadre type reste réservé à l’administration ; aucune diffusion automatique aux parcs.
+                  Le brouillon est enregistré automatiquement en base. Une version officielle ne déclenche aucun envoi automatique : les invitations se gèrent dans l’onglet Membres Parc.
                 </p>
 
                 <p
@@ -188,7 +209,7 @@
               <section id="lcdp-cgv-versions" hidden aria-label="Versions officielles">
                 <header class="lcdp-mentions-admin__entete">
                   <h1 class="lcdp-mentions-admin__titre">Versions officielles</h1>
-                  <p class="lcdp-mentions-admin__explication">Une seule version est applicable à la fois. Le contenu HTML de chaque version reste inchangé.</p>
+                  <p class="lcdp-mentions-admin__explication">La version de référence éditoriale ne remplace jamais les CP acceptées par un membre. Le contenu HTML et le PDF de chaque version restent inchangés.</p>
                 </header>
                 <p data-cgv-versions-etat role="status" aria-live="polite"></p>
                 <div class="lcdp-editeur-contenu__blocs" data-cgv-versions-liste></div>
@@ -196,6 +217,7 @@
                   <h2 class="lcdp-mentions-admin__preview-title" data-cgv-archive-titre></h2>
                   <div class="lcdp-mentions-admin__preview-content" data-cgv-archive-contenu></div>
                 </section>
+              </section>
               </section>
             </div>
 
@@ -214,6 +236,7 @@
   </div>
 
   <script src="../A_STRUCTURE/apercu-document-legal.js"></script>
+  <script src="./SignatureParc.js"></script>
   <script src="../B_ADMIN/mentions-legales-admin.js"></script>
 </body>
 </html>
