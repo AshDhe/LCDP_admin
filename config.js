@@ -193,3 +193,11 @@
   script.addEventListener("error", () => { script.remove(); console.error("Contrôleur d’infobulles indisponible."); }, {once:true});
   document.head.appendChild(script);
 })();
+
+// Retour contextuel : objet commun, URL canonique.
+(() => {
+  const script=document.createElement("script");
+  script.src=window.SITE_CONFIG.objetUrl("/JSBASE/lcdp-navigation-retour.js");
+  script.async=false;
+  document.head.appendChild(script);
+})();

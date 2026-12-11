@@ -45,7 +45,10 @@
   }
 
   let operationApercu=0,tableInitialisee=false;
-  async function retourListe() {
+  async function retourListe(restauration=false) {
+    if(restauration!==true&&new URLSearchParams(location.search).has("idparc")&&window.LCDP_NAVIGATION_RETOUR?.precedente()){
+      window.LCDP_NAVIGATION_RETOUR.retourner();return;
+    }
     operationApercu++;
     $("lcdp-ficheparc-contenu").replaceChildren();
     $(APERCU_ID).hidden=true;
@@ -61,6 +64,11 @@
   async function afficherFiche(row) {
     const idparc=String(row?.idparc||"").trim();
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idparc))throw Error("Identifiant de parc invalide.");
+    const u=new URL(location.href);
+    if(u.searchParams.get("idparc")!==idparc){
+      u.searchParams.set("idparc",idparc);
+      history.pushState({...history.state,lcdpRetourVue:true},"",u.href);
+    }
     const operation=++operationApercu;
     const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
     contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
@@ -198,6 +206,10 @@
     $("lcdp-ficheparc-retour-bas").addEventListener("click",()=>void retourListe());
     const idparc=new URLSearchParams(location.search).get("idparc");
     if(idparc){await afficherFiche({idparc});}else{tableInitialisee=true;await initialiserTable();}
+    window.addEventListener("popstate",()=>{
+      const id=new URLSearchParams(location.search).get("idparc");
+      if(id)void afficherFiche({idparc}).catch(console.error);else void retourListe(true).catch(console.error);
+    });
   }
 
   demarrer().catch(error => {

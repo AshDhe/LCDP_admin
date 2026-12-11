@@ -257,8 +257,9 @@
     parId("fiche-tel").readOnly=!editable;
     parId("fiche-enregistrer").disabled=!editable;
   }
-  async function ouvrirFiche(item,bouton){
+  async function ouvrirFiche(item,bouton,restauration=false){
     if(ficheOccupee)return;
+    if(!restauration&&item.idresp&&history.state?.lcdpResparc!==item.idresp)history.pushState({...history.state,lcdpResparc:item.idresp,lcdpRetourVue:true},"");
     const ticket=++ficheTicket;
     ficheRetour=bouton;fiche=null;
     parId("liste").hidden=true;parId("fiche").hidden=false;
@@ -271,8 +272,9 @@
       afficherFiche(d,true);statutFiche("");
     }catch(e){if(ticket===ficheTicket)statutFiche(e.message,true);}
   }
-  function fermerFiche(){
-    if(ficheOccupee)return;
+  function fermerFiche(restauration=false){
+    if(ficheOccupee&&restauration!==true)return;
+    if(restauration!==true&&history.state?.lcdpResparc){history.back();return;}
     ficheTicket++;fiche=null;parId("fiche").hidden=true;parId("liste").hidden=false;
     if(ficheRetour?.isConnected)ficheRetour.focus();else parId("actualiser").focus();
   }
@@ -283,7 +285,7 @@
     statutFiche("Enregistrement…");
     try{
       const d=await appelFiche({idresp:fiche.idresp,action:"enregistrer",email_attendu:fiche.emailresp,tel_attendu:fiche.telresp??null,telephone:parId("fiche-tel").value});
-      afficherFiche(d,true);statutFiche("Téléphone enregistré.");
+      if(history.state?.lcdpResparc===d.idresp&&!parId("fiche").hidden){afficherFiche(d,true);statutFiche("Téléphone enregistré.");}
       for(const r of toutes)if(r.idresp===d.idresp)r.telresp=d.telresp;
       tableau?.actualiser();
     }catch(error){statutFiche(error.message||"Enregistrement non confirmé.",true);}
@@ -320,6 +322,9 @@
     parId("retour").addEventListener("click",fermerFiche);
     parId("fiche-form").addEventListener("submit",enregistrerFiche);
     await actualiser();
+    const restaurer=()=>{const item=toutes.find(x=>x.idresp===history.state?.lcdpResparc);if(item)void ouvrirFiche(item,null,true);else fermerFiche(true);};
+    window.addEventListener("popstate",restaurer);
+    if(history.state?.lcdpResparc)restaurer();
   }
   demarrer().catch(erreur => {
     console.error("Administration ResponsablesParc", erreur);

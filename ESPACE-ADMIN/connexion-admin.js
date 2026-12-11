@@ -23,6 +23,16 @@ function initialiserConnexionAdmin() {
   );
 
   const urlAccueilAdmin = construireUrlAdmin("/ESPACE-ADMIN/accueil-admin.html");
+  function destinationConnexion(){
+    const retour=new URLSearchParams(location.search).get("retour")||document.referrer;
+    try{
+      const u=new URL(retour,location.href), base=new URL(urlAccueilAdmin,location.href);
+      const prefixe=base.pathname.slice(0,base.pathname.indexOf("/ESPACE-ADMIN/"))+"/ESPACE-ADMIN/";
+      if(!retour||u.origin!==base.origin||u.username||u.password||!u.pathname.startsWith(prefixe)||!u.pathname.endsWith(".html")||/\/(?:connexion|activation)-admin\.html$/i.test(u.pathname)||[...u.searchParams.keys()].some(k=>/token|secret|password|session/i.test(k)))return urlAccueilAdmin;
+      u.hash="";
+      return u.href;
+    }catch{return urlAccueilAdmin;}
+  }
 
   let envoiEnCours = false;
   const statut = document.getElementById("lcdp-connexion-statut");
@@ -123,8 +133,8 @@ function initialiserConnexionAdmin() {
         return;
       }
 
-      try { localStorage.removeItem("lcdp-statupark-filtres"); } catch (_) {}
-      window.location.href = urlAccueilAdmin;
+      champMdp.value="";
+      window.location.replace(destinationConnexion());
 
     } catch (erreur) {
       console.error("Erreur connexion admin :", erreur);

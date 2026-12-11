@@ -339,7 +339,24 @@
         });
       }
 
-      async function ouvrirEditionParc(row) {
+      let generationFiche=0;
+      const cleVue="lcdpBaseParcVue";
+      function vueCourante(){return history.state?.[cleVue]||null;}
+      function pousserVue(vue){
+        const ancienne=vueCourante();
+        if(ancienne?.id===vue.id&&ancienne?.type===vue.type)return;
+        history.pushState({...history.state,[cleVue]:vue,lcdpRetourVue:true},"");
+      }
+      async function restaurerVue(){
+        const vue=vueCourante();
+        if(!vue){fermerEditionParc(true);return;}
+        const row=window.LCDP_BASE_PARC_TABLEAU?.trouver(vue.id);
+        if(!row){fermerEditionParc(true);return;}
+        if(vue.type==="attribution"){await ouvrirAttribution(row,vue.depuisFiche===true,true);return;}
+        await ouvrirEditionParc(row,true);
+      }
+
+      async function ouvrirEditionParc(row,restauration=false) {
         const idparc = String(row?.idparc || "").trim();
         const endpoint = endpointParcAdmin();
 
@@ -351,6 +368,8 @@
           throw new Error("Endpoint du worker parc admin manquant.");
         }
 
+        if(!restauration)pousserVue({type:"fiche",id:idparc});
+        const generation=++generationFiche;
         const tableSlot = document.getElementById(TABLE_SLOT_ID);
         const editionSlot = document.getElementById(EDITION_SLOT_ID);
 
@@ -371,6 +390,7 @@
           });
 
           const data = await response.json().catch(() => null);
+          if(generation!==generationFiche)return;
 
           if (response.status === 401 || response.status === 403) {
             redirigerConnexion();
@@ -387,6 +407,7 @@
           responsableCourant = {autorise: window.LCDP_ADMIN_AUTORISATION?.admin?.type === "root",emailresp:row.emailresp,nomresp:row.nomresp,prenomresp:row.prenomresp};
           await rendreFormulaireEdition(data.parc);
         } catch (error) {
+          if(generation!==generationFiche)return;
           editionSlot.innerHTML = "";
           const message = document.createElement("p");
           message.className = "lcdp-table-lecture-admin__status";
@@ -427,7 +448,7 @@
         const lien=document.createElement("a");
         lien.className="lcdp-button lcdp-button-secondary";
         lien.href=urlAdmin("/ESPACE-ADMIN/B_PARCS/FicheParc.html?idparc="+encodeURIComponent(parc.idparc));
-        lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche parc";
+        lien.textContent="Voir fiche parc";
         return lien;
       }
       function photoParc(parc){
@@ -547,8 +568,10 @@
         document.getElementById(EDITION_SLOT_ID)?.scrollIntoView({behavior:"smooth",block:"start"});
       }
 
-      async function ouvrirAttribution(row,depuisFiche=false){
+      async function ouvrirAttribution(row,depuisFiche=false,restauration=false){
         if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root"||!row?.idparc)return;
+        if(!restauration)pousserVue({type:"attribution",id:row.idparc,depuisFiche});
+        const ticketVue=++generationFiche;
         const slot=document.getElementById(EDITION_SLOT_ID),table=document.getElementById(TABLE_SLOT_ID);
         table.hidden=true;slot.hidden=false;
         await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
@@ -565,6 +588,7 @@
             {id:"lcdp-attribution-valider",label:"Attribuer le parc",type:"button",style:"lcdp-button--compact lcdp-button--foret",disabled:true}
           ]
         });
+        if(ticketVue!==generationFiche)return;
         if(!form)throw Error("Formulaire d’attribution indisponible.");
         // Le conteneur Admin porte déjà l’encadrement ; les objets de champ restent ceux du formulaire partagé.
         form.classList.replace("lcdp-box-formulaire","lcdp-stack");
@@ -607,7 +631,7 @@
         recherche.addEventListener("input",()=>{if(occupe)return;const numero=invaliderRecherche();minuterie=setTimeout(()=>void rechercher(numero),350);});
         select.addEventListener("change",()=>etat(false));
         form.addEventListener("submit",e=>{e.preventDefault();if(!occupe)void rechercher(invaliderRecherche());});
-        retour.addEventListener("click",()=>{if(occupe)return;generation++;clearTimeout(minuterie);if(depuisFiche)void ouvrirEditionParc(row);else fermerEditionParc();});
+        retour.addEventListener("click",()=>{if(occupe)return;generation++;clearTimeout(minuterie);fermerEditionParc();});
         valider.addEventListener("click",async()=>{
           if(occupe||enRecherche)return;const r=choix.find(x=>x.idresp===select.value);if(!r)return;
           if(!window.confirm("Attribuer "+r.emailresp+" au parc "+row.nom+" ?"))return;
@@ -616,7 +640,8 @@
             const d=await appel({action:"attribuer",idresp:r.idresp,confirmation:true});
             if(d.idresp!==r.idresp)throw Error("Attribution non confirmée.");
             const actualise={...row,emailresp:d.emailresp,nomresp:d.nomresp,prenomresp:d.prenomresp};
-            if(depuisFiche){await ouvrirEditionParc(actualise);}else{fermerEditionParc();}
+            await window.LCDP_BASE_PARC_TABLEAU?.actualiser();
+            if(ticketVue===generationFiche)fermerEditionParc();
           }catch(e){afficherNote(note,e.message,"error");etat(false);}
         });
         slot.scrollIntoView({block:"start"});await rechercher(invaliderRecherche());
@@ -899,6 +924,7 @@
             );
           }
 
+          if(!form.isConnected){void window.LCDP_BASE_PARC_TABLEAU?.actualiser();return;}
           parcEditionCourant = data.parc;
 
           if (data.modifie === false) {
@@ -915,7 +941,10 @@
             "Modification enregistrée."
           );
 
-          window.location.reload();
+          if(form.isConnected&&vueCourante()?.id===data.parc.idparc){
+            await window.LCDP_BASE_PARC_TABLEAU?.actualiser();
+            if(form.isConnected)await rendreFormulaireEdition(data.parc,"Modification enregistrée.","success");
+          }
         } catch (error) {
           boutonEnregistrer.disabled = false;
           boutonRetour.disabled = false;
@@ -1051,7 +1080,9 @@
         note.dataset.state = etat || "";
       }
 
-      function fermerEditionParc() {
+      function fermerEditionParc(restauration=false) {
+        if(restauration!==true&&vueCourante()){history.back();return;}
+        generationFiche++;
         const tableSlot = document.getElementById(TABLE_SLOT_ID);
         const editionSlot = document.getElementById(EDITION_SLOT_ID);
 
@@ -1061,7 +1092,7 @@
         editionSlot.hidden = true;
         tableSlot.hidden = false;
         void window.LCDP_BASE_PARC_TABLEAU?.actualiser();
-        tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
+        if(restauration!==true)tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
       function formaterDateHeure(value) {
@@ -1082,6 +1113,7 @@
       }
 
       function redirigerConnexion() {
+        if(window.LCDP_GUARD_ADMIN?.redirigerConnexion){window.LCDP_GUARD_ADMIN.redirigerConnexion("session");return;}
         const path = "/ESPACE-ADMIN/connexion-admin.html";
 
         if (typeof config.adminUrl === "function") {
@@ -1117,6 +1149,8 @@
         const main = document.getElementById("lcdp-main-admin");
 
         if (main) main.hidden = false;
+        window.addEventListener("popstate",()=>void restaurerVue().catch(console.error));
+        if(vueCourante())await restaurerVue();
       }
 
       initialiserPage().catch((error) => {
