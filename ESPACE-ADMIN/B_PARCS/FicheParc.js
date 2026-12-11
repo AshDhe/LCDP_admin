@@ -96,12 +96,28 @@
       if(operation!==operationApercu)return;
       const module=window.LCDP_FicheParc;
       if(typeof module?.rendreDansConteneur!=="function")throw Error("Moteur de fiche indisponible.");
-      // L'accès à la fiche administrative reste indépendant du statut.
-      // Les textes éditoriaux ne sont présentés comme une fiche publique que
-      // pour les statuts déjà admis par le parcours public. Aucune donnée n'est supprimée.
+      // L'aperçu administratif n'est pas conditionné au statut de publication.
+      // Seuls les trois textes autorisés pour la fiche sont transmis au moteur.
       const fichePubliqueDisponible=["enligne","prepa"].includes(p.statut);
-      const edito=fichePubliqueDisponible?p:{};
-      const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:edito.prez,exterieur:edito.exterieur,espacereserve:edito.espacereserve,entreeparc:edito.entreeparc,texteOuvertureMois:edito.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:edito.photoseditorial,accesfiche:edito.accesfiche};
+      const accesfiche={};
+      const clefsAcces=["entree","zonereservee1","zonereservee2"];
+      if(p.accesfiche && typeof p.accesfiche==="object"&&!Array.isArray(p.accesfiche)){
+        for(const cle of clefsAcces)if(typeof p.accesfiche[cle]==="string")accesfiche[cle]=p.accesfiche[cle];
+      }else{
+        let detail=p.accesdetail;
+        if(!detail||typeof detail!=="object"||Array.isArray(detail)){
+          const lecture=await fetch(endpoint+"/accesdetail?idparc="+encodeURIComponent(idparc),{credentials:"include",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});
+          if(operation!==operationApercu)return;
+          if(lecture.status===403)detail={};
+          else{
+            const reponse=await lecture.json().catch(()=>null);
+            if(!lecture.ok||reponse?.success!==true||reponse.parc?.idparc!==idparc)throw Error("Impossible de lire les textes d’accès autorisés.");
+            detail=reponse.parc.accesdetail||{};
+          }
+        }
+        for(const cle of clefsAcces)if(typeof detail?.[cle]?.texte==="string")accesfiche[cle]=detail[cle].texte;
+      }
+      const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,texteOuvertureMois:p.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:p.photoseditorial,accesfiche};
       const fragmentShift=await chargerFragment(urlObjet("/HTMLBASE/04-shift-detail-parc.html"),"Enveloppe fiche parc");
       if(operation!==operationApercu)return;
       const shift=fragmentShift.querySelector("[data-lcdp-box-shift-detail-parc]");
@@ -121,9 +137,6 @@
       contenu.replaceChildren(slot);
       if(fichePubliqueDisponible){
         lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
-      }else{
-        statut.textContent="Statut : "+String(p.statut||"non renseigné")+" — contenu éditorial hors aperçu public.";
-        statut.hidden=false;
       }
       afficherApercu();
     }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger l’aperçu.";statut.hidden=false;afficherApercu();}}
