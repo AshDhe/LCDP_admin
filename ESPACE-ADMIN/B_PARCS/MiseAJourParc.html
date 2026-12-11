@@ -1129,7 +1129,7 @@
           );
         } catch (error) {
           console.error("Dialogue INFORMATION indisponible :", error);
-          window.alert(message);
+          await window.LCDP_DIALOGUES_ADMIN.informer(message);
           return;
         }
         conteneur.appendChild(fragment);
@@ -1142,7 +1142,7 @@
           '[data-lcdp-dialogue-action="compris"]'
         );
         if (!dialogue || !titre || !texte || !boutonOk) {
-          window.alert(message);
+          await window.LCDP_DIALOGUES_ADMIN.informer(message);
           return;
         }
         titre.textContent = "Enregistrement confirmé";
@@ -1184,7 +1184,7 @@
         } catch (error) {
           console.error("AlertBox édition parc indisponible :", error);
           conteneur.remove();
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return true;
         }
 
@@ -1205,7 +1205,7 @@
 
         if (!alerte || !texte || !boutonOk) {
           conteneur.remove();
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return true;
         }
 

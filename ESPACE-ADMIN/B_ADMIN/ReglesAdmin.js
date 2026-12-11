@@ -31,7 +31,7 @@
       const cell=(txt,cls='')=>{const c=tr.insertCell();c.textContent=txt;c.className=cls;return c;};
       cell(r.idregle,'lcdp-regles-id');cell(r.nomregle);
       const ck=el('input');ck.type='checkbox';ck.checked=r.active;ck.disabled=r.active||busy;ck.setAttribute('aria-label','Activer '+r.nomregle+' '+r.idregle);
-      ck.addEventListener('change',async()=>{if(!confirm('Activer '+r.nomregle+' = '+r.valeur+' ? La version active précédente est désactivée.')){ck.checked=false;return;}await mutate({action:'activer',nomregle:r.nomregle,idregle:r.idregle,attendu:activeId(r.nomregle)});});
+      ck.addEventListener('change',async()=>{if(!await window.LCDP_DIALOGUES_ADMIN.confirmer('Activer '+r.nomregle+' = '+r.valeur+' ? La version active précédente est désactivée.')){ck.checked=false;return;}await mutate({action:'activer',nomregle:r.nomregle,idregle:r.idregle,attendu:activeId(r.nomregle)});});
       tr.insertCell().append(ck);cell(String(r.valeur));cell(r.description);cell(new Date(r.datecreation).toLocaleString('fr-FR',{timeZone:'Europe/Paris'}));
       const b=btn('Nouvelle version',()=>open(r));b.disabled=busy;tr.insertCell().append(b);
     }
@@ -53,7 +53,7 @@
   form.addEventListener('submit',async e=>{
     e.preventDefault();if(!form.reportValidity()||busy)return;
     const nomregle=control('nomregle').value.trim(),categorie=control('categorie').value.trim(),valeur=control('valeur').valueAsNumber,active=control('active').checked,description=control('description').value.trim();
-    if(active&&!confirm('Activer '+nomregle+' = '+valeur+' ?'))return;
+    if(active&&!await window.LCDP_DIALOGUES_ADMIN.confirmer('Activer '+nomregle+' = '+valeur+' ?'))return;
     await mutate({action:'creer',nomregle,categorie,valeur,active,description,attendu:activeId(nomregle)},true);
   });
   byId('lcdp-regles-annuler').addEventListener('click',()=>{if(!busy)dialog.close();});

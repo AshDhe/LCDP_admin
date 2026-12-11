@@ -329,7 +329,7 @@
       formulaire.addEventListener("submit", event => {
         if (formulaire.dataset.connexionInitialisee !== "true") {
           event.preventDefault();
-          window.alert("Le formulaire de connexion est indisponible. Rechargez la page.");
+          void window.LCDP_DIALOGUES_ADMIN.informer("Le formulaire de connexion est indisponible. Rechargez la page.");
         }
       });
     })();
@@ -558,7 +558,7 @@
           }
         }
       
-        alert(message);
+        await window.LCDP_DIALOGUES_ADMIN.informer(message);
       
         if (redirectUrl) {
           window.location.href = redirectUrl;

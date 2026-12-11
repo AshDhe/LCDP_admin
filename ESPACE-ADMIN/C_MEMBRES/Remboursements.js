@@ -116,7 +116,7 @@
   async function confirmer(r,mode,select){
     if(occupe||!valide(r,mode)||(mode==="stripe"?(!capacites.stripe||r.stripe_autorise!==true):(!capacites.manuel||r.manuel_autorise!==true))){if(select)select.value="non";return;}
     const texte=mode==="stripe"?"Déclencher le remboursement Stripe"+(r.environnement==="test"?" (TEST, aucun mouvement réel)":"")+" de "+euro.format(Number(r.montant_ttc))+" ?":"Confirmer le virement bancaire déjà effectué de "+euro.format(Number(r.montant_ttc))+" ?"+(r.mode_initial==="stripe"?" Confirmer également que le changement de moyen de remboursement est autorisé par le membre.":"");
-    if(!window.confirm(texte)){if(select)select.value="non";return;}
+    if(!await window.LCDP_DIALOGUES_ADMIN.confirmer(texte)){if(select)select.value="non";return;}
     verrouiller(true);
     try{
       await api("",{method:"POST",headers:{"Content-Type":"application/json"},

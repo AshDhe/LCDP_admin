@@ -55,7 +55,7 @@
   }
   async function regulariserDA(r){
     if(busy||!ready||!daAFaire(r))return;
-    if(!window.confirm("Attribuer un DA à "+r.emailmembre+" ? Confirmez uniquement si vous avez vérifié sa majorité."))return;
+    if(!await window.LCDP_DIALOGUES_ADMIN.confirmer("Attribuer un DA à "+r.emailmembre+" ? Confirmez uniquement si vous avez vérifié sa majorité."))return;
     verrou(true);status("");let confirme=false;
     try{const d=await api({action:"regulariser_da",idbienfaiteur:r.idbienfaiteur,confirmation:true,majorite_verifiee:true});if(!d.idda)throw Error("Régularisation non confirmée.");confirme=true;await charger();status("DA régularisé.");}
     catch(e){status((confirme?"DA régularisé. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
@@ -69,7 +69,7 @@
   async function inviter(r){
     if(busy||!ready||r.date_souscription)return;
     const renvoi=Boolean(r.date_invite);
-    if(!window.confirm((renvoi?"Renvoyer l’invitation à ":"Envoyer l’invitation à ")+r.emailmembre+" ? "+(renvoi?"Le précédent lien est invalidé après confirmation de l’envoi.":"Le lien personnel est valable 30 jours.")))return;
+    if(!await window.LCDP_DIALOGUES_ADMIN.confirmer((renvoi?"Renvoyer l’invitation à ":"Envoyer l’invitation à ")+r.emailmembre+" ? "+(renvoi?"Le précédent lien est invalidé après confirmation de l’envoi.":"Le lien personnel est valable 30 jours.")))return;
     verrou(true);status("");let envoye=false;
     try{const d=await api({action:renvoi?"renvoyer":"inviter",idbienfaiteur:r.idbienfaiteur,date_invite:r.date_invite||null,confirmation:true});if(!d.date_invite)throw Error("Envoi non confirmé.");envoye=true;await charger();status(renvoi?"Invitation renvoyée.":"Invitation envoyée.");}
     catch(e){status((envoye?"Invitation envoyée. Actualisation impossible : ":"")+e.message,true);try{await charger();}catch{}}
@@ -82,9 +82,9 @@
     e.preventDefault();if(busy||!ready)return;
     const payload={action:"creer",email:q("bienfaiteur-email").value.trim(),dptmt:q("bienfaiteur-dpt").value.trim().toUpperCase(),code:q("bienfaiteur-code").value,utiliser_existant:false};
     verrou(true);status("");let enregistre=false;
-    try{let d=await api(payload);if(d.existant===true){const adresse=d.email;if(!adresse)throw Error("Adresse existante indisponible.");if(!window.confirm("Cette adresse existe déjà dans la table membres : "+adresse+". Utiliser cette adresse existante sans créer de nouveau compte ?")){status("Adresse déjà enregistrée dans la table membres.");return;}d=await api({...payload,email:adresse,utiliser_existant:true});}if(!d.idbienfaiteur)throw Error("Enregistrement non confirmé.");enregistre=true;form.reset();form.hidden=true;await charger();status("Bienfaiteur enregistré.");}catch(err){status((enregistre?"Bienfaiteur enregistré. Actualisation impossible : ":"")+err.message,true);}finally{verrou(false);}
+    try{let d=await api(payload);if(d.existant===true){const adresse=d.email;if(!adresse)throw Error("Adresse existante indisponible.");if(!await window.LCDP_DIALOGUES_ADMIN.confirmer("Cette adresse existe déjà dans la table membres : "+adresse+". Utiliser cette adresse existante sans créer de nouveau compte ?")){status("Adresse déjà enregistrée dans la table membres.");return;}d=await api({...payload,email:adresse,utiliser_existant:true});}if(!d.idbienfaiteur)throw Error("Enregistrement non confirmé.");enregistre=true;form.reset();form.hidden=true;await charger();status("Bienfaiteur enregistré.");}catch(err){status((enregistre?"Bienfaiteur enregistré. Actualisation impossible : ":"")+err.message,true);}finally{verrou(false);}
   });
-  async function supprimer(r){if(busy||!ready)return;if(!window.confirm("Supprimer "+r.emailmembre+" de la liste des bienfaiteurs ? Son compte membre et ses paiements restent conservés."))return;verrou(true);let supprime=false;try{await api({action:"supprimer",idbienfaiteur:r.idbienfaiteur});supprime=true;await charger();status("Bienfaiteur supprimé.");}catch(e){status((supprime?"Bienfaiteur supprimé. Actualisation impossible : ":"")+e.message,true);}finally{verrou(false);}}
+  async function supprimer(r){if(busy||!ready)return;if(!await window.LCDP_DIALOGUES_ADMIN.confirmer("Supprimer "+r.emailmembre+" de la liste des bienfaiteurs ? Son compte membre et ses paiements restent conservés."))return;verrou(true);let supprime=false;try{await api({action:"supprimer",idbienfaiteur:r.idbienfaiteur});supprime=true;await charger();status("Bienfaiteur supprimé.");}catch(e){status((supprime?"Bienfaiteur supprimé. Actualisation impossible : ":"")+e.message,true);}finally{verrou(false);}}
   async function init(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin({path:route}))return;
     const r=await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});if(!r.ok)throw Error("Bandeau administrateur indisponible.");

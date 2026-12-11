@@ -603,7 +603,7 @@
     const slot = document.getElementById("lcdp-lightbox-slot");
 
     if (!slot) {
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return null;
     }
 
@@ -623,7 +623,7 @@
 
     if (!alerte || !texte || !boutonOk) {
       slot.innerHTML = "";
-      window.alert(message || "");
+      await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
       return null;
     }
 

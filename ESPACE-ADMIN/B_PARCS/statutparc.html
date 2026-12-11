@@ -588,9 +588,9 @@
           });
           valeursInitialesFormulaire.set(form,new Map(CHAMPS_MODIFIABLES.map(n=>[n,lireValeurChamp(form.elements.namedItem(n),n)])));
           form.addEventListener("submit",enregistrerEditionParc);
-          form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",()=>{
-            if(Object.keys(construireModifications(form,parcEditionCourant)).length&&!window.confirm("Abandonner les modifications non enregistrées ?"))return;
-            void rendreFormulaireEdition(parcEditionCourant);
+          form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",async()=>{
+            if(Object.keys(construireModifications(form,parcEditionCourant)).length&&!await window.LCDP_DIALOGUES_ADMIN.confirmer("Abandonner les modifications non enregistrées ?"))return;
+            if(form.isConnected)void rendreFormulaireEdition(parcEditionCourant);
           });
         }else{
           form.addEventListener("submit",event=>event.preventDefault());
@@ -732,9 +732,11 @@
           valider.addEventListener("click",async()=>{
             if(!courant()||occupe||enRecherche)return;
             const r=selection;if(!r)return;
-            if(!window.confirm("Attribuer "+r.emailresp+" au parc "+row.nom+" ?"))return;
-            occupe=true;etat();afficherNote(note,"Attribution en cours…","");
+            occupe=true;etat();
             try{
+              if(!await window.LCDP_DIALOGUES_ADMIN.confirmer("Attribuer "+r.emailresp+" au parc "+row.nom+" ?", {titre:"Confirmer l’attribution"})){occupe=false;etat();return;}
+              if(!courant())return;
+              afficherNote(note,"Attribution en cours…","");
               const d=await appel({action:"attribuer",idresp:r.idresp,confirmation:true});
               if(d.idresp!==r.idresp)throw Error("Attribution non confirmée.");
               await window.LCDP_BASE_PARC_TABLEAU?.actualiser();
@@ -1065,7 +1067,7 @@
           );
 
           afficherNote(note, messageErreur, "error");
-          await afficherAlerteEditionParc(messageErreur);
+          await afficherAlerteEditionParc(messageErreur,"erreur");
         }
       }
 
@@ -1117,68 +1119,10 @@
         return String(a) === String(b);
       }
 
-      async function afficherAlerteEditionParc(message) {
-        const conteneur = document.createElement("div");
-        document.body.appendChild(conteneur);
-
-        let fragment;
-
-        try {
-          fragment = await chargerFragment(
-            urlObjet("/HTMLBASE/02-alerte.html"),
-            "AlertBox"
-          );
-        } catch (error) {
-          console.error("AlertBox édition parc indisponible :", error);
-          conteneur.remove();
-          window.alert(message || "");
-          return true;
+      async function afficherAlerteEditionParc(message,type="information") {
+          return window.LCDP_DIALOGUES_ADMIN.informer(message,{type});
         }
 
-        conteneur.appendChild(fragment);
-
-        const alerte = conteneur.querySelector(
-          "[data-lcdp-box-alerte]"
-        );
-        const texte = conteneur.querySelector(
-          "[data-lcdp-alerte-message]"
-        );
-        const boutonFermer = conteneur.querySelector(
-          "[data-lcdp-alerte-close]"
-        );
-        const boutonOk = conteneur.querySelector(
-          "[data-lcdp-alerte-ok]"
-        );
-
-        if (!alerte || !texte || !boutonOk) {
-          conteneur.remove();
-          window.alert(message || "");
-          return true;
-        }
-
-        texte.textContent = message || "";
-
-        if (boutonFermer) {
-          boutonFermer.hidden = true;
-        }
-
-        return new Promise((resolve) => {
-          let resolu = false;
-
-          function fermer() {
-            if (resolu) return;
-            resolu = true;
-            conteneur.remove();
-            resolve(true);
-          }
-
-          boutonOk.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            fermer();
-          });
-        });
-      }
 
       function afficherNote(note, texte, etat) {
         if (!note) return;
