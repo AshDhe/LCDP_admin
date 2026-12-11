@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-lcdp-css="c085 c034 c038 c032 c036 c033 c037 c041 c040">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +25,15 @@
         "/CSSBASE/lcdp-central-module-05.css",
         "/CSSBASE/lcdp-central-module-06.css",
         "/CSSBASE/lcdp-central-module-08.css",
-        "/CSSBASE/lcdp-central-module-12-gabarit-composants.css"
+        "/CSSBASE/lcdp-central-module-12-gabarit-composants.css",
+        "/CSSBASE/parc.css",
+        "/CSSBASE/lcdp-card-parc.css",
+        "/CSSBASE/lcdp-image.css",
+        "/CSSBASE/lcdp-objets-specifiques.css",
+        "/CSSBASE/lcdp-liste-card.css",
+        "/CSSBASE/lcdp-planifier-page.css",
+        "/CSSBASE/lcdp-bouton-lien-picto.css",
+        "/CSSBASE/lcdp-box-texte.css"
       ].forEach(path => document.write('<link rel="stylesheet" href="' + window.LCDP_urlObjet(path) + '">'));
       [
         "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
@@ -95,9 +103,12 @@
                 <p id="lcdp-ficheparc-apercu-meta" class="lcdp-ficheparc-apercu-meta"></p>
                 <div class="lcdp-ficheparc-apercu-actions">
                   <button type="button" id="lcdp-ficheparc-retour" class="lcdp-button lcdp-button-secondary">Retour à la liste des parcs</button>
-                  <a id="lcdp-ficheparc-ouvrir" class="lcdp-button lcdp-button-secondary" target="_blank" rel="noopener noreferrer" hidden>Ouvrir la fiche dans un nouvel onglet</a>
+                  <a id="lcdp-ficheparc-ouvrir" class="lcdp-button lcdp-button-secondary" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le lien public</a>
                 </div>
+                <p id="lcdp-ficheparc-apercu-statut" role="status" aria-live="polite"></p>
                 <div id="lcdp-ficheparc-contenu"></div>
+                <div id="lcdp-lightbox-slot"></div>
+                <button type="button" id="lcdp-ficheparc-retour-bas" class="lcdp-button lcdp-button-secondary">Retour à la liste</button>
               </section>
             </div>
           </div>

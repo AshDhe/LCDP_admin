@@ -422,8 +422,8 @@
       function lienFichePublique(parc){
         const lien=document.createElement("a");
         lien.className="lcdp-button lcdp-button-secondary lcdp-button-mini";
-        lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(parc.idparc));
-        lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Fiche publique du parc";
+        lien.href=urlAdmin("/ESPACE-ADMIN/B_PARCS/FicheParc.html?idparc="+encodeURIComponent(parc.idparc));
+        lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche parc";
         return lien;
       }
       function photoParc(parc){

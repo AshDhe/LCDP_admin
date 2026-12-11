@@ -26,7 +26,7 @@
           b.setAttribute("aria-label","Ouvrir la fiche administrative du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
         }else if(k==="ficheparc"){
           const lien=document.createElement("a");lien.className="lcdp-ui-badge--action";
-          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche";lien.title="Ouvrir la fiche publique du parc";lien.setAttribute("aria-label","Voir la fiche publique du parc "+texte(row,"nom"));
+          lien.href=window.LCDP_urlAdmin("/ESPACE-ADMIN/B_PARCS/FicheParc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche";lien.title="Ouvrir l’aperçu administratif du parc";lien.setAttribute("aria-label","Voir la fiche du parc "+texte(row,"nom"));
           td.append(lien);
         }else if(k==="emailresp"&&identitesAutorisees&&row.emailresp===null){
           const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";
