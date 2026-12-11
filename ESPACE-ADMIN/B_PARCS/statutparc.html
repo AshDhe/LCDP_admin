@@ -101,24 +101,8 @@
 
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
-  <style>
-    #lcdp-parc-edition-form #lcdp-parc-edition-enregistrer,
-    #lcdp-parc-edition-form #lcdp-parc-edition-retour {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-sizing: border-box;
-      width: 154px;
-      max-width: 100%;
-      height: 48px;
-      min-height: 48px;
-      padding: 0 12px;
-      margin: 0;
-      line-height: 1.2;
-    }
-  </style>
 </head>
-<body class="lcdp-page-admin-interieure lcdp-page-statutparc">
+<body class="lcdp-page-admin-interieure lcdp-page-statutparc lcdp-formulaire-unifie">
   <div class="lcdp-site-page">
 
     <div id="lcdp-bandeau-slot"></div>
@@ -176,6 +160,8 @@
       ];
 
       let parcEditionCourant = null;
+      let responsableCourant = null;
+      const valeursInitialesFormulaire = new WeakMap();
 
       function urlAdmin(path) {
         return typeof window.LCDP_urlAdmin === "function"
@@ -380,6 +366,7 @@
           }
 
           parcEditionCourant = data.parc;
+          responsableCourant = {autorise: window.LCDP_ADMIN_AUTORISATION?.admin?.type === "root",emailresp:row.emailresp,nomresp:row.nomresp,prenomresp:row.prenomresp};
           await rendreFormulaireEdition(data.parc);
         } catch (error) {
           editionSlot.innerHTML = "";
@@ -399,83 +386,92 @@
         }
       }
 
-      async function rendreFormulaireEdition(parc, message = "", etat = "") {
-        await chargerScriptObjetUneFois(
-          "/JSBASE/03-formulaire.js"
-        );
-
-        if (typeof window.LCDP_creerFormulaire !== "function") {
-          throw new Error("Objet formulaire indisponible.");
+      const RUBRIQUES_PARC = [
+        { titre: "Identité et statut", champs: ["nom","dptmt","arrdmt","localite","statut","gpeprio"] },
+        { titre: "Responsable maître", lecture: true, champs: ["resparc_nom","resparc_prenom","resparc_email"] },
+        { titre: "Adresse et accès", champs: ["adresse1","adresse2","adresse3","entreeparc"] },
+        { titre: "Qualification", champs: ["parcprive","parcpleinair","pleinairexception","notoriete","qualifmotif","validcarte","tiktok"] },
+        { titre: "Présentation", champs: ["prez"] },
+        { titre: "Coordonnées géographiques", champs: ["latparc","lngparc","latloc","lngloc"] },
+        { titre: "Informations techniques et ouverture", lecture: true, champs: ["idparc","datestatut","imageparc","datecreationparc","horaire","datemajhoraire"] }
+      ];
+      function valeurLecture(champ) {
+        if(champ.type==="checkbox")return champ.checked?"Oui":"Non";
+        const option=champ.options?.find(o=>String(o.value??"")===String(champ.value??""));
+        const v=option?option.label:champ.value;
+        return v===null||v===undefined||v===""?"Non renseigné":String(v);
+      }
+      function organiserRubriques(form,champs,edition) {
+        const fields=form.querySelector("[data-lcdp-formulaire-fields]");
+        const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
+        const fragment=document.createDocumentFragment();
+        for(const [index,r] of RUBRIQUES_PARC.entries()){
+          const rubrique=document.createElement("section");
+          rubrique.className="lcdp-box-formulaire__fields";
+          const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+index;
+          titre.className="lcdp-boxtext__title";titre.textContent=r.titre+(r.lecture?" — lecture seule":edition?" — saisie":" — modifiable");
+          rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
+          for(const nom of r.champs){const node=parNom.get(nom);if(!node)throw Error("Champ absent : "+nom);rubrique.append(node);parNom.delete(nom);}
+          fragment.append(rubrique);
         }
-
-        const form = await window.LCDP_creerFormulaire(
-          EDITION_SLOT_ID,
-          {
-            id: "lcdp-parc-edition-form",
-            ariaLabel: "Modification du parc " + String(parc.nom || ""),
-            titre: "Modifier le parc",
-            sousTitre: String(parc.nom || ""),
-            introHtml:
-              "<p>Les champs techniques sont affichés en lecture seule. " +
-              "La date du statut est actualisée automatiquement lorsque le statut change.</p>",
-            validationNative: true,
-            champs: construireChampsEdition(parc),
-            boutons: [
-              {
-                id: "lcdp-parc-edition-enregistrer",
-                type: "submit",
-                style: "lcdp-button-orange",
-                label: "Enregistrer"
-              },
-              {
-                id: "lcdp-parc-edition-retour",
-                type: "button",
-                style: "lcdp-button-secondary",
-                label: "Retour à la liste"
-              }
-            ],
-            noteHtml: message || ""
-          }
-        );
-
-        if (!form) {
-          throw new Error("Formulaire du parc non créé.");
+        if(parNom.size)throw Error("Champ sans rubrique.");
+        fields.replaceChildren(fragment);
+      }
+      async function rendreFormulaireEdition(parc,message="",etat="",edition=false) {
+        await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
+        if(typeof window.LCDP_creerFormulaire!=="function")throw Error("Objet formulaire indisponible.");
+        const resp=responsableCourant;
+        const valeurResp=k=>!resp?.autorise?"Accès réservé à l’administrateur principal":resp[k]||"Non renseigné";
+        const definition=[...construireChampsEdition(parc),
+          champLectureSeule("resparc_nom","Nom RESPARC",valeurResp("nomresp")),
+          champLectureSeule("resparc_prenom","Prénom RESPARC",valeurResp("prenomresp")),
+          champLectureSeule("resparc_email","E-mail RESPARC",valeurResp("emailresp"))];
+        const champs=definition.map(c=>edition&&c.mode!=="lecture"?{...c,mode:"saisie"}:{...c,mode:"lecture",type:"text",required:false,value:valeurLecture(c)});
+        const form=await window.LCDP_creerFormulaire(EDITION_SLOT_ID,{
+          id:"lcdp-parc-edition-form",ariaLabel:(edition?"Modification":"Consultation")+" du parc "+String(parc.nom||""),
+          titre:String(parc.nom||"Fiche parc"),sousTitre:edition?"Fiche parc — modification":"Fiche parc — consultation",
+          mode:edition?"saisie":"lecture",formClassName:edition?"":"lcdp-box-formulaire--lecture-compacte",
+          reutiliserModeleChamp:true,validationNative:edition,champs,
+          boutons:edition?[
+            {id:"lcdp-parc-edition-enregistrer",type:"submit",style:"lcdp-button-orange",label:"Enregistrer"},
+            {id:"lcdp-parc-edition-retour",type:"button",style:"lcdp-button-secondary",label:"Annuler"}
+          ]:[
+            {id:"lcdp-parc-edition-modifier",type:"button",style:"lcdp-button-orange",label:"Modifier la fiche"},
+            {id:"lcdp-parc-edition-retour",type:"button",style:"lcdp-button-secondary",label:"Retour à la liste"}
+          ]
+        });
+        if(!form)throw Error("Formulaire du parc non créé.");
+        const note=form.querySelector("[data-lcdp-formulaire-note]");afficherNote(note,message,etat);
+        organiserRubriques(form,champs,edition);
+        // Une seule logique, deux accès aux commandes. Les boutons du haut
+        // déclenchent les boutons officiels du bas (validation native incluse).
+        const actions=form.querySelector("[data-lcdp-formulaire-actions]");
+        const haut=actions.cloneNode(true);haut.removeAttribute("data-lcdp-formulaire-actions");
+        for(const bouton of haut.querySelectorAll("button")){
+          const original=form.querySelector("#"+bouton.id);
+          bouton.id=bouton.id+"-haut";bouton.type="button";
+          bouton.addEventListener("click",()=>{if(!original.disabled)original.click();});
         }
-
-        const note = form.querySelector("[data-lcdp-formulaire-note]");
-
-        if (note) {
-          note.hidden = !message;
-          note.dataset.state = etat;
+        form.insertBefore(haut,form.querySelector("[data-lcdp-formulaire-fields]"));
+        if(edition){
+          const nomParc=form.elements.namedItem("nom");
+          nomParc?.addEventListener("input",()=>{
+            const debut=nomParc.selectionStart,fin=nomParc.selectionEnd,v=nomParc.value,maj=v.toLocaleUpperCase("fr-FR");
+            if(v===maj)return;nomParc.value=maj;
+            if(debut!==null&&fin!==null)nomParc.setSelectionRange(v.slice(0,debut).toLocaleUpperCase("fr-FR").length,v.slice(0,fin).toLocaleUpperCase("fr-FR").length);
+          });
+          valeursInitialesFormulaire.set(form,new Map(CHAMPS_MODIFIABLES.map(n=>[n,lireValeurChamp(form.elements.namedItem(n),n)])));
+          form.addEventListener("submit",enregistrerEditionParc);
+          form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",()=>{
+            if(Object.keys(construireModifications(form,parcEditionCourant)).length&&!window.confirm("Abandonner les modifications non enregistrées ?"))return;
+            void rendreFormulaireEdition(parcEditionCourant);
+          });
+        }else{
+          form.addEventListener("submit",event=>event.preventDefault());
+          form.querySelector("#lcdp-parc-edition-modifier").addEventListener("click",()=>void rendreFormulaireEdition(parcEditionCourant,"","",true));
+          form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",fermerEditionParc);
         }
-
-        const nomParc = form.elements.namedItem("nom");
-        if (nomParc) {
-          const convertirNomEnMajuscules = () => {
-            const debut = nomParc.selectionStart;
-            const fin = nomParc.selectionEnd;
-            const valeur = nomParc.value;
-            const nouvelleValeur = valeur.toLocaleUpperCase("fr-FR");
-            if (valeur === nouvelleValeur) return;
-            nomParc.value = nouvelleValeur;
-            if (debut !== null && fin !== null) {
-              nomParc.setSelectionRange(
-                valeur.slice(0, debut).toLocaleUpperCase("fr-FR").length,
-                valeur.slice(0, fin).toLocaleUpperCase("fr-FR").length
-              );
-            }
-          };
-          convertirNomEnMajuscules();
-          nomParc.addEventListener("input", convertirNomEnMajuscules);
-        }
-
-        form.addEventListener("submit", enregistrerEditionParc);
-
-        form.querySelector("#lcdp-parc-edition-retour")
-          ?.addEventListener("click", fermerEditionParc);
-
-        document.getElementById(EDITION_SLOT_ID)
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById(EDITION_SLOT_ID)?.scrollIntoView({behavior:"smooth",block:"start"});
       }
 
       function construireChampsEdition(parc) {
@@ -610,14 +606,13 @@
           {
             name: "tiktok",
             label: "TikTok",
-            type: "text",
-            value: parc.tiktok === true ? "true" : "false",
-            required: true,
-            validationNative: true,
-            autocomplete: "off",
-            autocapitalize: "none",
-            spellcheck: "false",
-            description: "Saisir exactement true ou false."
+            type: "select",
+            value: parc.tiktok === true ? "true" : parc.tiktok === false ? "false" : "",
+            options: [
+              { value: "", label: "Non renseigné" },
+              { value: "true", label: "Oui" },
+              { value: "false", label: "Non" }
+            ]
           },
           champLectureSeule("imageparc", "Image du parc", parc.imageparc),
           champLectureSeule(
@@ -679,6 +674,7 @@
           label,
           type,
           value,
+          mode: "lecture",
           readonly: true,
           className
         };
@@ -698,8 +694,6 @@
           "[data-lcdp-formulaire-note]"
         );
 
-        const nomParc = form.elements.namedItem("nom");
-        if (nomParc) nomParc.value = nomParc.value.toLocaleUpperCase("fr-FR");
         validerChampTikTok(form);
 
         if (!form.reportValidity()) return;
@@ -714,8 +708,10 @@
           return;
         }
 
+        const boutonsHaut=[form.querySelector("#lcdp-parc-edition-enregistrer-haut"),form.querySelector("#lcdp-parc-edition-retour-haut")];
         boutonEnregistrer.disabled = true;
         boutonRetour.disabled = true;
+        boutonsHaut.forEach(b=>{if(b)b.disabled=true;});
         afficherNote(note, "Enregistrement en cours…", "");
 
         const original = {};
@@ -760,6 +756,7 @@
           if (data.modifie === false) {
             boutonEnregistrer.disabled = false;
             boutonRetour.disabled = false;
+          boutonsHaut.forEach(b=>{if(b)b.disabled=false;});
             await afficherAlerteEditionParc(
               "Aucune modification à enregistrer."
             );
@@ -774,6 +771,7 @@
         } catch (error) {
           boutonEnregistrer.disabled = false;
           boutonRetour.disabled = false;
+          boutonsHaut.forEach(b=>{if(b)b.disabled=false;});
 
           const messageErreur = String(
             error?.message ||
@@ -786,52 +784,30 @@
         }
       }
 
-      function construireModifications(form, parc) {
-        const changes = {};
-
-        CHAMPS_MODIFIABLES.forEach((nomChamp) => {
-          const controle = form.elements.namedItem(nomChamp);
-
-          if (!controle) return;
-
-          let valeur;
-
-          if (controle.type === "checkbox") {
-            valeur = controle.checked;
-          } else if (nomChamp === "tiktok") {
-            valeur = controle.value.trim().toLowerCase() === "true";
-          } else if (controle.type === "number") {
-            valeur = controle.value.trim() === ""
-              ? null
-              : Number(controle.value);
-          } else {
-            valeur = controle.value.trim() === ""
-              ? null
-              : controle.value.trim();
-          }
-
-          if (!valeursClientEgales(parc?.[nomChamp], valeur)) {
-            changes[nomChamp] = valeur;
-          }
-        });
-
+      function lireValeurChamp(controle,nomChamp) {
+        if(!controle)return undefined;
+        if(controle.type==="checkbox")return controle.checked;
+        const v=String(controle.value??"").trim();
+        if(nomChamp==="tiktok")return v===""?null:v.toLowerCase()==="true";
+        if(controle.type==="number")return v===""?null:Number(v);
+        return v===""?null:v;
+      }
+      function construireModifications(form,parc) {
+        const changes={},initiales=valeursInitialesFormulaire.get(form);
+        for(const nomChamp of CHAMPS_MODIFIABLES){
+          const controle=form.elements.namedItem(nomChamp);
+          if(!controle)continue;
+          const valeur=lireValeurChamp(controle,nomChamp);
+          if(initiales?.has(nomChamp)&&valeursClientEgales(initiales.get(nomChamp),valeur))continue;
+          if(!valeursClientEgales(parc?.[nomChamp],valeur))changes[nomChamp]=valeur;
+        }
         return changes;
       }
-
       function validerChampTikTok(form) {
-        const controle = form.elements.namedItem("tiktok");
-
-        if (!controle) return;
-
-        const valeur = String(controle.value || "")
-          .trim()
-          .toLowerCase();
-
-        controle.setCustomValidity(
-          valeur === "true" || valeur === "false"
-            ? ""
-            : "Saisir exactement true ou false."
-        );
+        const controle=form.elements.namedItem("tiktok");
+        if(!controle)return;
+        const valeur=String(controle.value||"").trim();
+        controle.setCustomValidity(["","true","false"].includes(valeur)?"":"Choisir Oui ou Non.");
       }
 
       function valeursClientEgales(a, b) {
@@ -933,6 +909,7 @@
         const editionSlot = document.getElementById(EDITION_SLOT_ID);
 
         parcEditionCourant = null;
+        responsableCourant = null;
         editionSlot.innerHTML = "";
         editionSlot.hidden = true;
         tableSlot.hidden = false;
