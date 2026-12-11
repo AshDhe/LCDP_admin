@@ -39,10 +39,10 @@
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
             <div id="lcdp-menu-gauche-admin-slot"></div>
-            <div class="lcdp-admin-page-content">
-              <section id="lcdp-signature-detail" hidden aria-labelledby="lcdp-signature-detail-titre">
+            <div>
+              <section class="lcdp-admin-page-content" id="lcdp-signature-detail" hidden aria-labelledby="lcdp-signature-detail-titre">
                 <header class="lcdp-box-formulaire__header">
-                  <div><h2 id="lcdp-signature-detail-titre"></h2><p id="lcdp-signature-detail-identite"></p></div>
+                  <div><h2 class="lcdp-box-formulaire__title" id="lcdp-signature-detail-titre"></h2><p class="lcdp-box-formulaire__subtitle" id="lcdp-signature-detail-identite"></p></div>
                   <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-retour">Retour à la liste</button>
                 </header>
                 <p id="lcdp-signature-detail-etat" role="status" aria-live="polite"></p>
@@ -54,7 +54,7 @@
                 </div>
                 <section id="lcdp-signature-archive" hidden aria-labelledby="lcdp-signature-archive-titre">
                   <header class="lcdp-box-formulaire__header">
-                    <h2 id="lcdp-signature-archive-titre"></h2>
+                    <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact" id="lcdp-signature-archive-titre"></h2>
                     <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-pdf" disabled>PDF archivé</button>
                   </header>
                   <div id="lcdp-signature-archive-contenu"></div>
