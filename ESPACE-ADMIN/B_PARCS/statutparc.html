@@ -427,7 +427,7 @@
 
       const COLONNES_PARC = [
         [
-          {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc","idparc","datecreationparc","imageparc"]},
+          {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc","idparc","datecreationparc"]},
           {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]}
         ],
         [
@@ -460,14 +460,31 @@
       function photoPrincipaleParc(parc, inventaire) {
         const figure=document.createElement("figure");figure.className="lcdp-image-figure";
         const img=document.createElement("img");img.className="lcdp-image-figure__image";
-        const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";
+        const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";legende.setAttribute("role","status");
         const defaut=urlObjet("/IMAG/PARC/cardlogo.webp");
-        const secours=()=>{img.onerror=null;img.src=defaut;img.alt="Logo La Clé du Parc";legende.textContent="Photo du parc indisponible.";legende.hidden=false;};
-        secours();figure.append(img,legende);
+        const secours=message=>{
+          img.onload=null;img.onerror=null;img.src=defaut;img.alt="Illustration La Clé du Parc — aucune photo principale affichée";
+          legende.textContent=message;legende.hidden=false;
+        };
+        secours("Vérification de la photo principale…");figure.append(img,legende);
         inventaire.then(cartes=>{
-          if(!figure.isConnected||!cartes.length)return;
-          img.alt="Photo du parc "+String(parc.nom||"");img.onerror=secours;legende.hidden=true;img.src=cartes[0].imageSrc;
-        }).catch(()=>{});
+          if(!figure.isConnected)return;
+          // Le recto et la fiche publique utilisent exclusivement card1.webp à la racine du dossier.
+          const principale=cartes.find(c=>{
+            const segments=String(c.imageSrc).split("/");
+            return c.titre==="card1.webp"&&segments.at(-5)==="IMAG"&&segments.at(-4)==="PARC"&&segments.at(-1)==="card1.webp";
+          });
+          if(!principale){
+            secours(cartes.length?"Photo principale (card1.webp) absente ; autres images disponibles dans la galerie.":"Aucune photo principale publiée.");
+            return;
+          }
+          legende.textContent="Chargement de la photo principale…";
+          img.onload=()=>{legende.textContent="Photo principale : card1.webp";};
+          img.onerror=()=>secours("Photo principale référencée dans le dépôt, mais chargement impossible.");
+          img.alt="Photo principale du parc "+String(parc.nom||"");img.src=principale.imageSrc;
+        }).catch(()=>{
+          if(figure.isConnected)secours("Inventaire des photographies indisponible.");
+        });
         return figure;
       }
       function galerieParc(parc, titre, inventaire) {
@@ -497,7 +514,7 @@
             });
           }
         };
-        inventaire.then(rendre).catch(error=>{statut.textContent=String(error?.message||error);});
+        inventaire.then(rendre).catch(error=>{if(bloc.isConnected){statut.hidden=false;statut.textContent=String(error?.message||error);}});
         return bloc;
       }
       function boutonAjout(){
@@ -897,7 +914,6 @@
               { value: "false", label: "Non" }
             ]
           },
-          champLectureSeule("imageparc", "Image du parc", parc.imageparc),
           champLectureSeule(
             "datecreationparc",
             "Date de création du parc",
