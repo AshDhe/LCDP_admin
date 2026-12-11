@@ -145,10 +145,10 @@
         <p class="lcdp-listadmin__lightbox-description">Un email sera envoyé à cette adresse pour permettre au destinataire de définir son mot de passe.</p>
         <form id="lcdp-listadmin-form" class="lcdp-listadmin__formulaire">
           <label class="lcdp-listadmin__champ">Nom
-            <input name="nomadmin" type="text" maxlength="120" autocomplete="family-name" required>
+            <input name="nomadmin" type="text" maxlength="120" autocomplete="family-name" pattern="[^\p{N}]+" title="Les chiffres ne sont pas autorisés." required>
           </label>
           <label class="lcdp-listadmin__champ">Prénom
-            <input name="prenomadmin" type="text" maxlength="120" autocomplete="given-name" required>
+            <input name="prenomadmin" type="text" maxlength="120" autocomplete="given-name" pattern="[^\p{N}]+" title="Les chiffres ne sont pas autorisés." required>
           </label>
           <label class="lcdp-listadmin__champ">Email
             <input name="adminemail" type="email" maxlength="254" autocomplete="email" required>
