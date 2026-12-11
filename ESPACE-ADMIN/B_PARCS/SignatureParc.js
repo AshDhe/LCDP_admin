@@ -13,7 +13,9 @@
     if(!api)throw Error("Service administrateur non configuré.");
     const url=new URL(api+"/parcs/signatures"+path);
     if(cp)url.searchParams.set("document",documentCode);
-    const r=await fetch(url.href,{method:body?"POST":"GET",credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(body?60000:15000)});
+    let r;
+    try { r=await fetch(url.href,{method:body?"POST":"GET",credentials:"include",cache:"no-store",headers:{Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(body?60000:15000)}); }
+    catch(e) { throw Error(body?"Envoi non confirmé. Actualisez la liste avant de réessayer.":"Impossible de joindre le service des signatures Parc.",{cause:e}); }
     const d=await r.json().catch(()=>null);
     if(r.status===401){location.replace(window.LCDP_urlAdmin("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
     if(!r.ok||d?.success!==true)throw Error(d?.message||"Service Signature parc indisponible.");
@@ -21,8 +23,10 @@
     return d;
   }
   async function fragment(url) {
-    const r=await fetch(url,{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(10000)});
-    if(!r.ok)throw Error("Composant indisponible.");
+    let r;
+    try { r=await fetch(url,{credentials:"same-origin",cache:"no-cache",signal:AbortSignal.timeout(10000)}); }
+    catch (e) { throw Error("Impossible de charger le composant "+new URL(url,location.href).pathname+".",{cause:e}); }
+    if(!r.ok)throw Error("Composant indisponible : "+new URL(url,location.href).pathname+" (HTTP "+r.status+").");
     const t=document.createElement("template");t.innerHTML=(await r.text()).trim();return t.content.cloneNode(true);
   }
   async function confirmer(item,v) {
@@ -140,14 +144,42 @@
     catch(e){statut(e.message,true);try{await charger();}catch{}}
     finally{occupe=false;el("actualiser").disabled=false;afficher();}
   }
-  async function demarrer(){
-    if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
-    if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")throw Error("Accès réservé à l’administrateur principal.");
+  async function chargerBandeau(){
     const slot=document.getElementById("lcdp-bandeau-slot");
     slot.replaceChildren(await fragment(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html")));
     slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?window.LCDP_urlAdmin(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
-    slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(n.dataset.siteSrc.replace(/^\/?OBJET\//,"/")));
-    await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"});
+    slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(String(n.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
+  }
+  async function chargerTable(){
+    const slot=document.getElementById("lcdp-table-lecture-admin-slot");
+    slot.replaceChildren(await fragment(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
+    const table=slot.querySelector("[data-lcdp-table-lecture-admin]");
+    const head=slot.querySelector("[data-lcdp-table-lecture-admin-head]");
+    const tbody=slot.querySelector("[data-lcdp-table-lecture-admin-body]");
+    const scroll=slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
+    if(!table||!head||!tbody||!scroll)throw Error("Structure de la table ADMIN incomplète.");
+    table.setAttribute("aria-label","Signatures des conventions Parc");
+    for(const label of ["Responsable","Parc","CG","CP","Annexes"]){
+      const th=elem("th",label);th.scope="col";head.append(th);
+    }
+    tbody.id="lcdp-signature-lignes";
+    // Le contrôleur générique /read ne gère pas les invitations et historiques imbriqués.
+    // On réutilise son fragment et son CSS, en conservant le rendu métier des cellules.
+    for(const selector of ["[data-lcdp-table-lecture-admin-sorts]","[data-lcdp-table-lecture-admin-filters]"]){
+      const row=slot.querySelector(selector);if(row)row.hidden=true;
+    }
+    scroll.hidden=false;
+  }
+  async function demarrer(){
+    if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
+    if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")throw Error("Accès réservé à l’administrateur principal.");
+    // Comme StatutParc, le contenu ne s’affiche qu’après chargement du contexte commun.
+    await Promise.all([
+      chargerBandeau(),
+      window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"}),
+      chargerTable()
+    ]);
+    document.getElementById("lcdp-signature-initialisation").hidden=true;
     document.getElementById("lcdp-main-admin").hidden=false;
     el("actualiser").addEventListener("click",actualiser);await actualiser();
   }
@@ -165,5 +197,10 @@
     montrer("membres");
   }
   if(cp)window.LCDP_SIGNATURE_PARC=Object.freeze({initialiserCP});
-  else demarrer().catch(e=>{document.getElementById("lcdp-main-admin").hidden=false;statut(e.message||"Signature parc indisponible.",true);});
+  else demarrer().catch(e=>{
+    console.error("Initialisation SignatureParc",e);
+    const note=document.getElementById("lcdp-signature-initialisation");
+    note.hidden=false;note.setAttribute("role","alert");
+    note.textContent=e.message||"Signature parc indisponible. Rechargez la page.";
+  });
 })();
