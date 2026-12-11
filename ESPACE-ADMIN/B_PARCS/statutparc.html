@@ -551,26 +551,31 @@
         table.hidden=true;slot.hidden=false;
         await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
         const form=await window.LCDP_creerFormulaire(EDITION_SLOT_ID,{
-          id:"lcdp-attribution-resparc",titre:"Attribuer un responsable maître",sousTitre:String(row.nom||""),
-          introHtml:"<p>Sélectionnez un compte maître existant. Le nom déclaré sert uniquement au rapprochement ; le parc conserve son identité officielle.</p>",
+          id:"lcdp-attribution-resparc",titre:"Attribuer un responsable maître — "+String(row.nom||"Parc"),
+          ariaLabel:"Attribution du responsable maître du parc "+String(row.nom||""),
           reutiliserModeleChamp:true,validationNative:true,
           champs:[
-            {name:"recherche",label:"Rechercher par nom, prénom ou e-mail",type:"text",maxlength:150,autocomplete:"off"},
+            {name:"recherche",label:"Rechercher un responsable",type:"text",maxlength:150,autocomplete:"off",placeholder:"Nom, prénom, e-mail ou parc déclaré"},
             {name:"idresp",label:"Responsable maître",type:"select",options:[{value:"",label:"Sélectionner un responsable"}]}
           ],
           boutons:[
-            {id:"lcdp-attribution-chercher",label:"Rechercher",type:"submit",style:"lcdp-button-secondary"},
-            {id:"lcdp-attribution-valider",label:"Attribuer",type:"button",style:"lcdp-button-orange",disabled:true},
-            {id:"lcdp-attribution-retour",label:"Retour",type:"button",style:"lcdp-button-secondary"}
+            {id:"lcdp-attribution-retour",label:"Annuler",type:"button",style:"lcdp-button--compact lcdp-button--neutre"},
+            {id:"lcdp-attribution-valider",label:"Attribuer le parc",type:"button",style:"lcdp-button--compact lcdp-button--foret",disabled:true}
           ]
         });
         if(!form)throw Error("Formulaire d’attribution indisponible.");
-        form.querySelector("[data-lcdp-formulaire-intro]")?.classList.add("lcdp-box-formulaire__intro--consigne");
+        // Le conteneur Admin porte déjà l’encadrement ; les objets de champ restent ceux du formulaire partagé.
+        form.classList.replace("lcdp-box-formulaire","lcdp-stack");
+        const actions=form.querySelector("[data-lcdp-formulaire-actions]");
+        actions.className="lcdp-box-formulaire__options";
         const recherche=form.elements.namedItem("recherche"),select=form.elements.namedItem("idresp");
-        const chercher=form.querySelector("#lcdp-attribution-chercher"),valider=form.querySelector("#lcdp-attribution-valider"),retour=form.querySelector("#lcdp-attribution-retour");
+        const valider=form.querySelector("#lcdp-attribution-valider"),retour=form.querySelector("#lcdp-attribution-retour");
         const note=form.querySelector("[data-lcdp-formulaire-note]");
-        let occupe=false,choix=[];
-        function etat(b){occupe=b;chercher.disabled=b;retour.disabled=b;recherche.disabled=b;select.disabled=b;valider.disabled=b||!choix.some(r=>r.idresp===select.value);}
+        note.className="lcdp-text-muted";note.setAttribute("role","status");note.setAttribute("aria-live","polite");
+        actions.before(note);
+        let occupe=false,enRecherche=false,choix=[],generation=0,minuterie=null;
+        function etat(b){occupe=b;retour.disabled=b;recherche.disabled=b;select.disabled=b||enRecherche||!choix.length;valider.disabled=b||enRecherche||!choix.some(r=>r.idresp===select.value);}
+        function invaliderRecherche(){generation++;clearTimeout(minuterie);choix=[];enRecherche=true;select.replaceChildren(new Option("Sélectionner un responsable",""));afficherNote(note,"","");etat(false);return generation;}
         async function appel(body){
           const endpoint=endpointAdminData();if(!endpoint)throw Error("Service d’attribution non configuré.");
           const r=await fetch(endpoint+"/parcs/base/resparc",{method:"POST",credentials:"include",cache:"no-store",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({idparc:row.idparc,...body}),signal:AbortSignal.timeout(20000)});
@@ -579,25 +584,30 @@
           if(!r.ok||d?.success!==true||d.idparc!==row.idparc)throw Error(d?.message||(r.status===404?"Déploiement du worker w-admin-data nécessaire.":"Attribution non confirmée."));
           return d;
         }
-        async function rechercher(){
-          if(occupe)return;choix=[];select.replaceChildren(new Option("Sélectionner un responsable",""));etat(true);
-          afficherNote(note,"Recherche…","");
+        async function rechercher(numero){
+          if(occupe||!form.isConnected||numero!==generation)return;
+          const terme=recherche.value.trim();
+          afficherNote(note,"Recherche en cours…","");
           try{
-            const d=await appel({action:"rechercher",recherche:recherche.value.trim()});if(!Array.isArray(d.choix))throw Error("Liste non confirmée.");
+            const d=await appel({action:"rechercher",recherche:terme});
+            if(!form.isConnected||numero!==generation)return;
+            if(!Array.isArray(d.choix))throw Error("Liste non confirmée.");
             choix=d.choix;
             for(const r of choix){
-              const libelle=[r.prenomresp,r.nomresp].filter(Boolean).join(" ")+" — "+r.emailresp+(r.nomparccontact?" · Déclaré : "+r.nomparccontact:"")+" · "+r.statut;
+              const identite=[r.nomresp,r.prenomresp].filter(Boolean).join(" ");
+              const libelle=[identite,r.emailresp,r.nomparccontact?"Parc déclaré : "+r.nomparccontact:""].filter(Boolean).join(" — ");
               select.append(new Option(libelle,r.idresp));
             }
-            afficherNote(note,choix.length===0?"Aucun compte maître correspondant.":choix.length===50?"50 résultats au maximum : affinez la recherche.":choix.length+" compte(s) maître(s).","");
-          }catch(e){afficherNote(note,e.message,"error");}
-          finally{etat(false);}
+            afficherNote(note,choix.length===0?"Aucun responsable correspondant.":choix.length===50?"Affinez votre recherche pour afficher les autres responsables.":"","");
+          }catch(e){if(form.isConnected&&numero===generation)afficherNote(note,e.message,"error");}
+          finally{if(form.isConnected&&numero===generation){enRecherche=false;etat(false);}}
         }
+        recherche.addEventListener("input",()=>{if(occupe)return;const numero=invaliderRecherche();minuterie=setTimeout(()=>void rechercher(numero),350);});
         select.addEventListener("change",()=>etat(false));
-        form.addEventListener("submit",e=>{e.preventDefault();void rechercher();});
-        retour.addEventListener("click",()=>{if(occupe)return;if(depuisFiche)void ouvrirEditionParc(row);else fermerEditionParc();});
+        form.addEventListener("submit",e=>{e.preventDefault();if(!occupe)void rechercher(invaliderRecherche());});
+        retour.addEventListener("click",()=>{if(occupe)return;generation++;clearTimeout(minuterie);if(depuisFiche)void ouvrirEditionParc(row);else fermerEditionParc();});
         valider.addEventListener("click",async()=>{
-          if(occupe)return;const r=choix.find(x=>x.idresp===select.value);if(!r)return;
+          if(occupe||enRecherche)return;const r=choix.find(x=>x.idresp===select.value);if(!r)return;
           if(!window.confirm("Attribuer "+r.emailresp+" au parc "+row.nom+" ?"))return;
           etat(true);afficherNote(note,"Attribution en cours…","");
           try{
@@ -607,7 +617,7 @@
             if(depuisFiche){await ouvrirEditionParc(actualise);}else{fermerEditionParc();}
           }catch(e){afficherNote(note,e.message,"error");etat(false);}
         });
-        slot.scrollIntoView({block:"start"});await rechercher();
+        slot.scrollIntoView({block:"start"});await rechercher(invaliderRecherche());
       }
 
       function construireChampsEdition(parc) {
