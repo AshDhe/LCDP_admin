@@ -113,3 +113,23 @@
     min-width: 0;
   }
 }
+
+/* Largeurs demandées pour le slot 17 uniquement, indépendantes de l'ordre des colonnes. */
+#lcdp-responsablesparc-table [data-resparc-col="parc"] {
+  min-width: 260px;
+  width: 300px;
+}
+#lcdp-responsablesparc-table [data-resparc-col="emailresp"] {
+  width: 180px;
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+#lcdp-responsablesparc-table [data-resparc-col="activation"] {
+  width: 140px;
+  max-width: 150px;
+}
+#lcdp-responsablesparc-table td[data-resparc-col="activation"] button {
+  min-width: 0;
+  width: auto;
+  white-space: normal;
+}
