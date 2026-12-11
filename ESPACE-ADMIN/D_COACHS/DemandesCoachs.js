@@ -14,7 +14,7 @@
   const parId = nom => document.getElementById("lcdp-responsablesparc-" + nom);
 
   const colonnes = [
-    ["dptmt","Dptmt"], ["metiercoach","Activité(s)"], ["nomcoach","Nom"],
+    ["dptmt","Dptmt"], ["metiercoach","Activité"], ["specialites","Spécialités"], ["nomcoach","Nom"],
     ["prenomcoach","Prénom"], ["emailcoach","Email"], ["telcoach","Téléphone"],
     ["origine","Origine"], ["email_valide","Email validé"],
     ["statut","Statut"],
@@ -234,7 +234,7 @@
       (!dpt || String(r.dptmt || "") === dpt)
       && (!saisie || normaliser([
         r.nomcoach, r.prenomcoach, r.emailcoach,
-        r.metiercoach, r.origine, r.statut
+        r.metiercoach, r.specialites, r.origine, r.statut
       ].join(" ")).includes(saisie))
     );
     const fragment = document.createDocumentFragment();
