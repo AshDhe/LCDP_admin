@@ -310,12 +310,26 @@
         slot.appendChild(await chargerFragmentAdmin(
           "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"
         ));
-        await chargerScriptAdminUneFois(
-          "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js"
-        );
-        await chargerScriptAdminUneFois(
+        const scriptsTableau = [
+          "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js",
           "/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"
-        );
+        ];
+        // Actualise le cache HTTP avant le chargement des scripts dynamiques.
+        // URL canoniques inchangées ; aucune exécution de texte ni paramètre de version.
+        await Promise.all(scriptsTableau.map(async (path) => {
+          const src = new URL(urlAdmin(path), window.location.href);
+          if (src.origin !== window.location.origin) return;
+          const response = await fetch(src.href, {
+            cache: "reload",
+            credentials: "same-origin",
+            signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw new Error("Script de tableau indisponible : " + path);
+          await response.arrayBuffer();
+        }));
+        for (const path of scriptsTableau) {
+          await chargerScriptAdminUneFois(path);
+        }
         await window.LCDP_BASE_PARC_TABLEAU.initialiser({
           slot, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
         });
