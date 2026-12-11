@@ -706,6 +706,12 @@
         grid.dataset.lcdpCategorie = categorie.id;
         grid.innerHTML = "";
 
+        // Le menu filtré par le serveur constitue la liste des permissions affichables.
+        const estRoot = window.LCDP_ADMIN_AUTORISATION?.admin?.type === "root";
+        const permissionsMenu = new Set(boutonsConfigures
+          .map(bouton => String(bouton.permission_code || ""))
+          .filter(Boolean));
+
         for (
           let position = 1;
           position <= (categorie.id === "admin" ? NOMBRE_BOUTONS_ADMIN :
@@ -828,7 +834,22 @@
             lien.dataset.lcdpGroupeOrange = "true";
           }
 
-          grid.appendChild(lien);
+          if (!estRoot && (
+            lien.getAttribute("aria-disabled") === "true" ||
+            !permissionsMenu.has(lien.dataset.permissionCode || "")
+          )) {
+            // Le clone retire également les gestionnaires des actions locales.
+            const inactif = lien.cloneNode(true);
+            inactif.removeAttribute("href");
+            inactif.removeAttribute("data-lcdp-emplacement-reserve");
+            inactif.setAttribute("aria-disabled", "true");
+            inactif.setAttribute("tabindex", "-1");
+            inactif.setAttribute("aria-label", inactif.textContent.trim() + " — accès indisponible");
+            inactif.addEventListener("click", event => event.preventDefault());
+            grid.appendChild(inactif);
+          } else {
+            grid.appendChild(lien);
+          }
         }
 
         const url = new URL(window.location.href);
