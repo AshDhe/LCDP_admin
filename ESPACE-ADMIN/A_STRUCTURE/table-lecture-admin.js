@@ -1228,7 +1228,7 @@
     const cle="lcdp-admin-columns:"+resource;
     const scroll=options.scrollTop===true?head.closest("table")?.closest(".lcdp-table-lecture-admin__scroll"):null;
     const defilement=scroll?initialiserDefilementHorizontal(scroll):null;
-    const source=options.columns.map(c=>({...c,filterable:true,sortable:true}));
+    const source=options.columns.map(c=>({...c,filterable:c.filterable!==false,sortable:c.sortable!==false}));
     let ordre=[];
     try{const x=JSON.parse(window.localStorage.getItem(cle)||"[]");if(Array.isArray(x))ordre=[...new Set(x.filter(k=>source.some(c=>c.key===k)))];}catch(_){}
     const pagination=options.pagination===true?head.closest("[data-lcdp-table-lecture-admin]"):null;
@@ -1239,7 +1239,7 @@
     const suivant=pagination?.querySelector("[data-lcdp-table-lecture-admin-next]");
     const paginer=!!(nav&&info&&page&&precedent&&suivant);
     let columns=[], etat={filters:{},sortKey:"",sortDirection:"asc",offset:0,filtreTimer:null,limit:normaliserTaillePage(options.pageSize),total:0};
-    const multi=new Set(source.map(c=>c.key));
+    const multi=new Set(source.filter(c=>c.filterable).map(c=>c.key));
     const compte=window.LCDP_ADMIN_AUTORISATION?.admin;
     const identite=String(compte?.id||compte?.idadmin||window.LCDP_ADMIN_AUTORISATION?.sessionId||"");
     const cleFiltres=options.rememberFilters===true&&identite?"lcdp-admin-table-filtres:"+encodeURIComponent(identite)+":"+resource:"";
@@ -1247,8 +1247,8 @@
       try{
         const saved=JSON.parse(window.localStorage.getItem(cleFiltres)||"null");
         if(saved&&typeof saved==="object"){
-          for(const c of source)if(typeof saved.filters?.[c.key]==="string"&&saved.filters[c.key].length<=500000)etat.filters[c.key]=saved.filters[c.key];
-          if(source.some(c=>c.key===saved.sortKey)){etat.sortKey=saved.sortKey;etat.sortDirection=saved.sortDirection==="desc"?"desc":"asc";}
+          for(const c of source)if(c.filterable&&typeof saved.filters?.[c.key]==="string"&&saved.filters[c.key].length<=500000)etat.filters[c.key]=saved.filters[c.key];
+          if(source.some(c=>c.sortable&&c.key===saved.sortKey)){etat.sortKey=saved.sortKey;etat.sortDirection=saved.sortDirection==="desc"?"desc":"asc";}
         }
       }catch(_){}
     }
@@ -1283,7 +1283,7 @@
         const ia=ordre.indexOf(a.key),ib=ordre.indexOf(b.key);
         return (ia<0?Infinity:ia)-(ib<0?Infinity:ib);
       });
-      const choix=new Map(columns.map(c=>[c.key,new Set(getRows().map(r=>cleValeur(r,c)))]));
+      const choix=new Map(columns.filter(c=>c.filterable).map(c=>[c.key,new Set(getRows().map(r=>cleValeur(r,c)))]));
       rendreEntete(head,columns,(key,pos)=>{
         const cles=columns.map(c=>c.key),index=cles.indexOf(key);
         if(index<0||!Number.isInteger(pos)||pos<0||pos>=cles.length)return;
@@ -1293,7 +1293,7 @@
       });
       rendreTris(sortsRow,columns,etat,rendre,new Set(),memoriser);
       rendreFiltres(filtersRow,columns,etat,rendre,new Map(),{lazyMulti:paginer,floatingMulti:options.floatingMulti===true},multi,choix,memoriser);
-      for(const row of [head,sortsRow,filtersRow])Array.from(row.children).forEach((cell,i)=>{cell.dataset.resparcCol=columns[i].key;});
+      for(const row of [head,sortsRow,filtersRow])Array.from(row.children).forEach((cell,i)=>{cell.dataset.resparcCol=columns[i].layoutKey||columns[i].key;});
       rendre();
     }
     if(paginer){

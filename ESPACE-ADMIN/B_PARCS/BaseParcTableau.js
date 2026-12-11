@@ -1,9 +1,12 @@
 (() => {
   "use strict";
   const schema=[
-    ["dptmt","Département"],["nom","Nom du parc"],["arrdmt","Arrondissement"],["statut","Statut"],["datestatut","Date du statut"],
+    ["dptmt","Département"],["nom","Nom du parc"],["ficheparc","Fiche parc"],["arrdmt","Arrondissement"],["statut","Statut"],["datestatut","Date du statut"],
     ["emailresp","E-mail RESPARC"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["tiktok","TikTok"],["abbaye","Abbaye"]
-  ].map(([key,label])=>({key,label}));
+  ].map(([key,label])=>key==="ficheparc"
+    // Réutilise le gabarit de largeur de la colonne d'action existante (88 px).
+    ?{key,label,layoutKey:"parc_attribue",sortable:false,filterable:false}
+    :{key,label});
   let lignes=[],controleur=null,config=null,chargement=false,identitesAutorisees=false;
   const texte=(row,key)=>{
     const v=row[key];
@@ -16,14 +19,15 @@
     const body=config.slot.querySelector("[data-lcdp-table-lecture-admin-body]"),f=document.createDocumentFragment();
     for(const row of rows){
       const tr=document.createElement("tr");
-      for(const {key:k} of cols){
-        const td=document.createElement("td");td.dataset.resparcCol=k;
+      for(const {key:k,layoutKey} of cols){
+        const td=document.createElement("td");td.dataset.resparcCol=layoutKey||k;
         if(k==="nom"){
           const b=document.createElement("button");b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=texte(row,k);
           b.setAttribute("aria-label","Ouvrir la fiche administrative du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
+        }else if(k==="ficheparc"){
           const lien=document.createElement("a");lien.className="lcdp-ui-badge--action";
-          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche";lien.title="Ouvrir la fiche publique du parc";lien.setAttribute("aria-label","Voir la fiche publique du parc "+texte(row,k));
-          td.append(document.createElement("br"),lien);
+          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche";lien.title="Ouvrir la fiche publique du parc";lien.setAttribute("aria-label","Voir la fiche publique du parc "+texte(row,"nom"));
+          td.append(lien);
         }else if(k==="emailresp"&&identitesAutorisees&&row.emailresp===null){
           const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";
           b.setAttribute("aria-label","Attribuer un responsable au parc "+texte(row,"nom"));b.addEventListener("click",()=>config.attribuer(row));td.append(b);
@@ -49,6 +53,17 @@
       lignes=d.rows;identitesAutorisees=d.identites_autorisees===true;
       config.slot.querySelector("[data-lcdp-table-lecture-admin-scroll]").hidden=false;
       if(!controleur){
+        // Insère la nouvelle colonne après le nom sans réinitialiser l'ordre personnalisé.
+        try{
+          const cle="lcdp-admin-columns:parcs-base";
+          const sauvegarde=JSON.parse(window.localStorage.getItem(cle)||"null");
+          if(Array.isArray(sauvegarde)&&sauvegarde.length&&!sauvegarde.includes("ficheparc")){
+            const ordre=[...new Set(sauvegarde.filter(k=>schema.some(c=>c.key===k)))];
+            for(const c of schema)if(c.key!=="ficheparc"&&!ordre.includes(c.key))ordre.push(c.key);
+            ordre.splice(ordre.indexOf("nom")+1,0,"ficheparc");
+            window.localStorage.setItem(cle,JSON.stringify(ordre));
+          }
+        }catch(_){}
         controleur=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({
           resource:"parcs-base",columns:schema,head:config.slot.querySelector("[data-lcdp-table-lecture-admin-head]"),
           sortsRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
