@@ -281,16 +281,13 @@
 /* Signature Parc : même gabarit compact, colonnes spécifiques au suivi contractuel. */
 #lcdp-signature-table {
   --col-parc: 180px;
-  --col-region: 125px;
   --col-signataire: 175px;
   --col-valide: 112px;
   --col-encours: 132px;
   --col-envoyer: 90px;
   --premiere-colonne: var(--col-parc);
-  width: calc(var(--col-parc) + var(--col-region) + var(--col-nomresp) + var(--col-prenomresp) + var(--col-emailresp) + var(--col-signataire) + var(--col-valide) + var(--col-encours) + var(--col-envoyer));
+  width: calc(var(--col-parc) + var(--col-dptmt) + var(--col-nomresp) + var(--col-prenomresp) + var(--col-emailresp) + var(--col-signataire) + var(--col-valide) + var(--col-encours) + var(--col-envoyer));
 }
-#lcdp-signature-table :is(th,td)[data-resparc-col="region"] { width: var(--col-region); }
-#lcdp-signature-table:has(thead tr:first-child > [data-resparc-col="region"]:first-child) { --premiere-colonne: var(--col-region); }
 #lcdp-signature-table :is(th,td)[data-resparc-col="signataire"] { width: var(--col-signataire); }
 #lcdp-signature-table:has(thead tr:first-child > [data-resparc-col="signataire"]:first-child) { --premiere-colonne: var(--col-signataire); }
 #lcdp-signature-table :is(th,td)[data-resparc-col="valide"] { width: var(--col-valide); }
@@ -309,7 +306,6 @@
 @media (max-width: 540px) {
   #lcdp-signature-table {
     --col-parc: 120px;
-    --col-region: 95px;
     --col-emailresp: 170px;
   }
 }

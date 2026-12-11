@@ -9,22 +9,8 @@
   const statut=(t,err=false)=>{el("statut").textContent=t;el("statut").setAttribute("role",err?"alert":"status");};
   const note=(t,err=false)=>{el("detail-etat").textContent=t;el("detail-etat").setAttribute("role",err?"alert":"status");};
   const date=v=>v?new Intl.DateTimeFormat("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"}).format(new Date(v)):"";
-  // Nomenclature des régions et départements : COG INSEE 2026.
-  const regions=[
-    ["Auvergne-Rhône-Alpes","01 03 07 15 26 38 42 43 63 69 73 74"],
-    ["Bourgogne-Franche-Comté","21 25 39 58 70 71 89 90"],
-    ["Bretagne","22 29 35 56"],["Centre-Val de Loire","18 28 36 37 41 45"],
-    ["Corse","2A 2B"],["Grand Est","08 10 51 52 54 55 57 67 68 88"],
-    ["Hauts-de-France","02 59 60 62 80"],["Île-de-France","75 77 78 91 92 93 94 95"],
-    ["Normandie","14 27 50 61 76"],["Nouvelle-Aquitaine","16 17 19 23 24 33 40 47 64 79 86 87"],
-    ["Occitanie","09 11 12 30 31 32 34 46 48 65 66 81 82"],
-    ["Pays de la Loire","44 49 53 72 85"],["Provence-Alpes-Côte d’Azur","04 05 06 13 83 84"],
-    ["Guadeloupe","971"],["Martinique","972"],["Guyane","973"],["La Réunion","974"],["Mayotte","976"]
-  ];
-  const regionMap=new Map(regions.flatMap(([n,ds])=>ds.split(" ").map(d=>[d,n])));
-  const region=d=>regionMap.get(String(d||"").trim().toUpperCase().padStart(2,"0"))||"Région non renseignée";
   const schema=[
-    ["parc","Parc"],["region","Région"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["emailresp","E-mail RESPARC"],
+    ["parc","Parc"],["dptmt","Département"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["emailresp","E-mail RESPARC"],
     ["signataire","Signataire"],["valide","Convention valide"],["encours","Convention en cours"],["envoyer","Envoi"]
   ].map(([key,label])=>({key,label}));
   let lignes=[],tableau=null,occupe=false,parcChoisi=null,retourFocus=null,ticket=0,archive=null;
@@ -32,7 +18,6 @@
   function nomSignataire(s){return !s?"Non renseigné":s.nature==="morale"?texte(s.raison_sociale)+" — "+[s.prenom,s.nom].filter(Boolean).join(" "):[s.prenom,s.nom].filter(Boolean).join(" ");}
   function enCours(p){return p.composants?.some(c=>c.proposition||c.acceptee||c.brouillon)?"En cours":"À constituer";}
   function valeur(p,k){
-    if(k==="region")return region(p.dptmt);
     if(["nomresp","prenomresp","emailresp"].includes(k))return responsables(p).map(r=>texte(r[k])).join(" / ")||"—";
     if(k==="signataire")return nomSignataire(p.signataire);
     if(k==="valide")return p.convention_valide?"V"+p.convention_valide.version:"Aucune";
@@ -102,7 +87,7 @@
   }
   function afficherDetail(p){
     el("detail-titre").textContent=p.parc+" — Suivi de la convention";
-    el("detail-identite").textContent=region(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
+    el("detail-identite").textContent="Département : "+texte(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
     note((p.signataire?"":"Signataire non renseigné. ")+"La convention complète ne peut pas être déclarée valide avant le raccordement des CG, CP et annexes.");
     const body=el("documents");body.replaceChildren();
     for(const c of p.composants||[]){
