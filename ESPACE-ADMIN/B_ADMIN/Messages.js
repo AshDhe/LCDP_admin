@@ -83,8 +83,33 @@
         const td=row.insertCell(), b=document.createElement("button");
         b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=m.objet||"(Sans objet)";
         b.addEventListener("click",()=>detail(m.uid,data.validite,b,m.lu));td.append(b);
-        const etat=cellule(row,m.lu===true?"Lu":m.lu===false?"":"État indisponible");
-        if(m.lu===false){
+        const etat=cellule(row,m.lu===true?"Lu":m.lu===false?"Non lu":"État indisponible");
+        const boite=choisir();
+        const modifiable=boite.lectureModifiable===true&&typeof m.lu==="boolean"&&Number.isSafeInteger(m.uid)&&m.uid>0&&Number.isSafeInteger(data.validite)&&data.validite>0;
+        if(modifiable){
+          const boutonEtat=document.createElement("button");
+          boutonEtat.type="button";
+          boutonEtat.className="lcdp-ui-badge lcdp-ui-badge--action lcdp-ui-badge--compact "+(m.lu?"lcdp-ui-badge--neutral":"lcdp-ui-badge--amber");
+          boutonEtat.textContent=m.lu?"Lu":"Non lu";
+          boutonEtat.title=m.lu?"Marquer comme non lu":"Marquer comme lu";
+          boutonEtat.setAttribute("aria-label",boutonEtat.title+" : "+(m.objet||"(Sans objet)"));
+          boutonEtat.dataset.messagesEtatUid=String(m.uid);
+          boutonEtat.addEventListener("click",async()=>{
+            if(g!==generation||boutonEtat.disabled)return;
+            const boutons=Array.from($("messages-rows").querySelectorAll("button[data-messages-etat-uid]"));
+            boutons.forEach(el=>{el.disabled=true;});
+            statut("Mise à jour de l’état du message…");
+            try{
+              const reponse=await api({action:"etat",boite:boite.id},{uid:m.uid,validite:data.validite,lu:!m.lu});
+              if(reponse.lu!==!m.lu)throw Error("État du message non confirmé.");
+              if(g===generation){
+                await actualiser(true);
+                if(active===boite.id)$("messages-rows").querySelector('button[data-messages-etat-uid="'+m.uid+'"]')?.focus();
+              }
+            }catch(e){if(g===generation){statut(e.message||"État du message non confirmé.",true);boutons.forEach(el=>{el.disabled=false;});}}
+          });
+          etat.replaceChildren(boutonEtat);
+        }else if(m.lu===false){
           const badge=document.createElement("span");
           badge.className="lcdp-ui-badge lcdp-ui-badge--amber";
           badge.textContent="Non lu";
@@ -134,7 +159,8 @@
       $("messages-close").focus();statut("");
     }catch(e){if(g===generation)statut(e.message||"Message indisponible.",true);}
   }
-  async function actualiser(){
+  async function actualiser(conserverPage=false){
+    const boiteInitiale=active,offsetInitial=offset;
     const g=++generation;valide=false;vider();statut("Connexion à la messagerie…");
     try{
       const data=await api({action:"boites"});
@@ -151,7 +177,7 @@
       const autresLignes = restantes.map(b=>({...b,ligne:Number.isInteger(b.ligne)&&b.ligne>=1&&b.ligne<=5?b.ligne:1}));
       boites=[{...premiere,ligne:1,configure:p.configure!==false,nonLu:p.nonLu,lectureModifiable:p.lectureModifiable===true},...autresLignes.filter(b=>b.ligne===1),...contactsServeur,...autresLignes.filter(b=>b.ligne!==1)];
       if(!boites.some(b=>b.id===active))active=premiere.id;
-      valide=true;offset=0;onglets();await liste();
+      valide=true;offset=conserverPage===true&&active===boiteInitiale?offsetInitial:0;onglets();await liste();
     }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
   }
   async function bandeau(){
