@@ -4,22 +4,6 @@
 /* CSS ADMIN CENTRALISE - LA CLE DU PARC */
 /* Charge apres cssbase.css et les CSS generiques des objets utilises. */
 
-/* MENU GAUCHE ADMIN */
-
-
-
-
-
-
-
-
-
-
-
-@media (max-width: 899px) {
-  
-}
-
 /* STRUCTURE DES PAGES ADMIN */
 
 /* Paramètres de densité du gabarit Admin, consommés par les objets génériques. */
@@ -75,48 +59,11 @@ body.lcdp-page-admin-interieure {
   align-items: start;
 }
 
-
-
-
-
 @media (max-width: 899px) {
   .lcdp-admin-accueil-layout,
   .lcdp-admin-page-layout {
     grid-template-columns: 1fr;
   }
-}
-
-/* MINI-GALERIE DE L'ACCUEIL ADMIN */
-
-
-
-
-
-
-
-
-
-/* Admin conserve la rangée orange 17 à 24.
-   Parcs utilise 1 à 24 verts, puis 25 à 48 orange ; Membres est indépendant. */
-
-
-
-
-/* Parcs : les slots 17 à 24 appartiennent à la troisième rangée verte.
-   Priorité explicite sur la couleur orange historique de cette rangée. */
-
-
-
-@media (max-width: 1100px) {
-  
-}
-
-@media (max-width: 899px) {
-  
-}
-
-@media (max-width: 620px) {
-  
 }
 
 .lcdp-admin-page-content {
@@ -258,7 +205,6 @@ body.lcdp-page-admin-interieure {
   text-align: center;
 }
 
-
 .lcdp-table-lecture-admin__status--error {
   color: var(--lcdp-color-text);
   font-weight: 700;
@@ -317,7 +263,6 @@ body.lcdp-page-admin-interieure {
     text-align: left;
   }
 }
-
 
 /* RUBRIQUES : ALIGNER LES COLONNES DES DEUX TABLEAUX (VERT / ORANGE) */
 
@@ -411,56 +356,7 @@ body.lcdp-page-admin-interieure {
   }
 }
 
-
-/* LISTADMIN : onglets, ajout contextuel et actions discrètes. */
-.lcdp-page-listadmin .lcdp-listadmin__barre {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--lcdp-space-2);
-}
-
-.lcdp-page-listadmin .lcdp-listadmin__barre > .lcdp-wraper-onglets__navigation {
-  flex: 0 1 520px;
-  width: min(100%, 520px);
-  margin-inline: 0;
-}
-
-.lcdp-page-listadmin button.lcdp-listadmin__ajouter {
-  flex: 0 0 auto;
-  min-width: 110px;
-  min-height: 40px;
-  margin: 0;
-  padding: 8px 18px;
-}
-
-.lcdp-page-listadmin [hidden] {
-  display: none !important;
-}
-
-.lcdp-page-listadmin .lcdp-listadmin__formulaire {
-  margin: 0;
-}
-
-.lcdp-page-listadmin .lcdp-listadmin__type-fixe {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.lcdp-page-listadmin .lcdp-listadmin__formulaire-actions {
-  display: flex;
-  gap: var(--lcdp-space-3);
-  flex-wrap: wrap;
-  margin-top: var(--lcdp-space-2);
-}
-
-.lcdp-page-listadmin .lcdp-listadmin__formulaire-actions > .lcdp-button {
-  margin: 0;
-  width: auto;
-  max-width: 100%;
-}
-
+/* LISTADMIN : commandes, tableau et dialogue. */
 .lcdp-page-listadmin .lcdp-table-lecture-admin__table td.lcdp-listadmin__actions {
   white-space: nowrap;
 }
@@ -509,23 +405,12 @@ body.lcdp-page-admin-interieure {
   cursor: not-allowed;
 }
 
-@media (max-width: 599px) {
-  .lcdp-page-listadmin .lcdp-listadmin__barre > .lcdp-wraper-onglets__navigation {
-    flex: 1 1 100%;
-    width: 100%;
-  }
-  .lcdp-page-listadmin .lcdp-listadmin__barre > .lcdp-listadmin__ajouter {
-    margin-left: auto;
-  }
-}
-
 /* Liste admin : Ajouter reste sur la même ligne que les trois onglets. */
 .lcdp-page-listadmin .lcdp-listadmin__barre {
   display: grid;
   grid-template-columns: minmax(0,420px) max-content;
   align-items: center;
   justify-content: start;
-  flex-wrap: nowrap;
   gap: 12px;
   width: 100%;
 }
@@ -534,7 +419,6 @@ body.lcdp-page-admin-interieure {
   max-width: none;
   min-width: 0;
   margin: 0;
-  flex: initial;
 }
 .lcdp-page-listadmin .lcdp-listadmin__barre > button.lcdp-listadmin__ajouter {
   display: inline-flex;
@@ -578,7 +462,7 @@ body.lcdp-page-admin-interieure {
   margin: 0 0 16px;
   font-size: 0.85rem; line-height: 1.45; color: var(--lcdp-color-text-muted);
 }
-.lcdp-page-listadmin .lcdp-listadmin__formulaire { display: grid; gap: 12px; }
+.lcdp-page-listadmin .lcdp-listadmin__formulaire { display: grid; gap: 12px; margin: 0; }
 .lcdp-page-listadmin .lcdp-listadmin__champ {
   display: grid; gap: 5px;
   font-size: 0.86rem;
@@ -612,7 +496,7 @@ body.lcdp-page-admin-interieure {
   margin-top: 8px;
 }
 .lcdp-page-listadmin .lcdp-listadmin__formulaire-actions > .lcdp-button {
-  width: auto; min-width: 125px; min-height: 38px;
+  width: auto; min-width: 125px; min-height: 38px; max-width: 100%;
   margin: 0; padding: 8px 14px;
 }
 @media (max-width: 650px) {
@@ -626,33 +510,4 @@ body.lcdp-page-admin-interieure {
     padding: 7px 3px; min-height: 38px; font-size: .77rem;
   }
   .lcdp-page-listadmin .lcdp-listadmin__lightbox-card { padding: 20px 16px; }
-}
-
-
-/* Accueil Membres : trois rangées vertes (1–24), trois rangées orange (25–48).
-   Les positions et les intitulés des fonctionnalités existantes ne changent pas. */
-
-
-
-
-
-@media (max-width: 899px) {
-  
-}
-@media (max-width: 620px) {
-  
-}
-
-/* Accueil Coachs : trois rangées vertes (1–24), trois rangées orange (25–48).
-   Les positions et les intitulés des fonctionnalités existantes ne changent pas. */
-
-
-
-
-
-@media (max-width: 899px) {
-  
-}
-@media (max-width: 620px) {
-  
 }
