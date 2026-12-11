@@ -311,8 +311,7 @@
     boutonVersion.type = "button";
     boutonVersion.className = "lcdp-button lcdp-button-orange";
     boutonVersion.setAttribute("data-cgv-creer-version","");
-    boutonVersion.textContent = CG_PARC ? "Enregistrer et envoyer pour validation" : "Créer une version";
-    if(CG_REFERENCE)barreVersion.hidden=true;
+    boutonVersion.textContent = CG_PARC ? "Enregistrer et envoyer pour validation" : CG_REFERENCE ? "Archiver une version du référentiel" : "Créer une version";
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
     racine.prepend(barreVersion);
@@ -534,10 +533,10 @@
     const liste=parCgv("[data-cgv-versions-liste]");
     liste.replaceChildren();
     const etat=parCgv("[data-cgv-versions-etat]");
-    etat.textContent=data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
+    etat.textContent=CG_REFERENCE?(data.versions.length?"Archives du référentiel commun — aucune ne constitue une convention signée.":"Aucune version du référentiel archivée."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
-      const actif=v.id===data.applicable;
+      const actif=!CG_REFERENCE&&v.id===data.applicable;
       card.append(elementCgv("h2","lcdp-boxtext__title",v.nom),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(actif?" — Version applicable":"")));
       const label=elementCgv("label","lcdp-editeur-contenu__titre-zone");
       label.append(elementCgv("span","lcdp-editeur-contenu__label","Nom de la version"));
@@ -554,11 +553,11 @@
         if (!blob.size) throw new Error("PDF vide.");
         const url = URL.createObjectURL(blob);
         const lien = document.createElement("a");
-        lien.href=url; lien.download=CONVENTION_CP ? "convention-parc-cp.pdf" : "conditions-utilisation-parc.pdf";
+        lien.href=url; lien.download=CONVENTION_CP ? "convention-parc-cp.pdf" : CONVENTION_CG ? "convention-parc-cg.pdf" : "conditions-utilisation-parc.pdf";
         document.body.append(lien); lien.click(); lien.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
       })));
-      if(!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
+      if(!CG_REFERENCE&&!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
         if(!await demanderConfirmationVersion("Rendre cette version applicable ?",CONVENTION_CP ? "Cette version devient le cadre type de référence interne à l’administration." : "Cette version devient celle consultable sur le site."))return;
         await appelerJson(cgvBase+"/"+v.id+"/activer",{method:"POST",body:{}});
         await actualiserVersionsCgv();
@@ -603,13 +602,14 @@
     verrouillerActions(true);
     try{
       lireDocumentLocal();
-      if(!await demanderConfirmationVersion("Créer une version de ce document ?","Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
+      if(!await demanderConfirmationVersion(CG_REFERENCE?"Archiver le référentiel commun ?":"Créer une version de ce document ?",CG_REFERENCE?"Le brouillon est archivé sans envoyer de demande de signature et sans modifier les conventions des parcs.":"Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
       if(!await synchroniserBrouillon())return;
       const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version}});
       if(!d.id)throw new Error("Création de la version non confirmée.");
       await actualiserVersionsCgv();
-      afficherStatus("Version officielle créée.","saved");
-      await afficherAlerte("Version officielle créée.");
+      const message=CG_REFERENCE?"Version du référentiel archivée.":"Version officielle créée.";
+      afficherStatus(message,"saved");
+      await afficherAlerte(message);
     }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
     finally{verrouillerActions(false);}
   }
@@ -701,7 +701,7 @@
       }
       slotChoix.replaceChildren();
       try {
-        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-reference-choix.html'));
+        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-question-choix.html'));
         const dialogue = slotChoix.querySelector('[data-lcdp-dialogue-reference="choix"]');
         const heading = slotChoix.querySelector('[data-lcdp-dialogue-titre]');
         const texte = slotChoix.querySelector('[data-lcdp-dialogue-message]');
@@ -964,7 +964,8 @@
         document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des révisions propres au parc. Une révision CG est acceptée lorsque tous les articles présentés sont validés.";
       }else{
         contexte.textContent="Référentiel commun de rédaction — aucune demande de signature n’est déclenchée ici.";
-        document.querySelector(".lcdp-page-faq-admin").hidden=true;
+        document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Archives du référentiel commun. Elles ne constituent ni une convention signée ni une version applicable à un parc.";
+        document.querySelector('[data-cgv-onglet="versions"]').textContent="Versions archivées";
         document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="Ce brouillon commun sert de base à la première ouverture de l’éditeur de chaque parc. Sa modification n’écrase pas les brouillons individualisés.";
       }
     }
@@ -999,7 +1000,7 @@
 
     document.querySelector("[data-cgv-creer-version]")?.addEventListener("click", creerVersionCgv);
     document.querySelectorAll("[data-cgv-onglet]").forEach(b=>b.addEventListener("click",()=>montrerOngletCgv(b.dataset.cgvOnglet)));
-    if(!CG_REFERENCE)void actualiserVersionsCgv();
+    void actualiserVersionsCgv();
 
     actualiserMeta();
     afficherEtatBrouillonLocal();
