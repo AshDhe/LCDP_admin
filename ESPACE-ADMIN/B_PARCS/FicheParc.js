@@ -84,9 +84,12 @@
       if(operation!==operationApercu)return;
       if(!r.ok||d?.success!==true||d.parc?.idparc!==idparc)throw Error(d?.message||"Accès à la fiche administrative refusé.");
       const p=d.parc;
-      $("lcdp-ficheparc-apercu-nom").textContent=p.nom||"Parc";
       $("lcdp-ficheparc-apercu-meta").textContent="Département : "+(p.dptmt||"—")+" · Statut : "+(p.statut||"non renseigné")+" · Prévisualisation privée";
       window.SITE_BASE=String(config.publicBaseUrl||config.PUBLIC_BASE||"").replace(/\/+$/,"");
+      // Le moteur public ne doit pas démarrer sa propre page dans l’espace ADMIN.
+      // Le slot générique est monté uniquement après son chargement et DOMContentLoaded.
+      if(document.readyState==="loading")await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));
+      if(operation!==operationApercu)return;
       await chargerScript(urlObjet("/JSBASE/03-galerie.js"),"galerie-officielle");
       await chargerScript(urlPublic("/ESPACE-PUBLIC/fiche-parc.js"),"fiche-commune");
       if(operation!==operationApercu)return;
@@ -94,7 +97,17 @@
       if(typeof module?.rendreDansConteneur!=="function")throw Error("Moteur de fiche indisponible.");
       // Transmission des seuls champs éditoriaux utiles à la présentation.
       const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,espacereserve:p.espacereserve,entreeparc:p.entreeparc,texteOuvertureMois:p.horaire,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:p.photoseditorial,accesfiche:p.accesfiche};
-      const hote=document.createElement("div");hote.className="lcdp-box-shift-detail-parc lcdp-box-shift-detail-parc--page";contenu.append(hote);
+      const fragmentShift=await chargerFragment(urlObjet("/HTMLBASE/04-shift-detail-parc.html"),"Enveloppe fiche parc");
+      if(operation!==operationApercu)return;
+      const shift=fragmentShift.querySelector("[data-lcdp-box-shift-detail-parc]");
+      const hote=fragmentShift.querySelector("[data-lcdp-shift-detail-parc-content]");
+      if(!shift||!hote)throw Error("Enveloppe de fiche parc incomplète.");
+      shift.classList.add("lcdp-box-shift-detail-parc--page");
+      shift.dataset.lcdpShiftVue="fiche";
+      shift.removeAttribute("role");shift.removeAttribute("aria-modal");
+      shift.querySelector("[data-lcdp-shift-detail-parc-close]")?.remove();
+      const slot=document.createElement("div");slot.id="lcdp-fiche-parc-slot";
+      slot.append(shift);contenu.replaceChildren(slot);
       await module.rendreDansConteneur(hote,parc,{modeUsage:"consultation-admin",construireUrlObjet:urlObjet,chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),masquerBoutonFermer:true,onPartager:()=>{}});
       if(operation!==operationApercu)return;
       hote.querySelectorAll("[data-lcdp-fiche-parc-action-partager],[data-lcdp-fiche-parc-action-planning],[data-lcdp-fiche-parc-action-planifier]").forEach(n=>n.remove());
@@ -108,18 +121,16 @@
   function installerPictogrammes(tableSlot) {
     const tbody = tableSlot.querySelector("[data-lcdp-table-lecture-admin-body]");
     if (!tbody) return;
-    const namespace = "http://www.w3.org/2000/svg";
     const dessiner = () => {
       tbody.querySelectorAll(".lcdp-table-lecture-admin__cell-action").forEach(bouton => {
         if (bouton.dataset.ficheparcIcone === "oui") return;
         const nom = bouton.closest("tr")?.cells?.[1]?.textContent?.trim() || "sélectionné";
-        const svg = document.createElementNS(namespace, "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("aria-hidden", "true");
-        const corps = document.createElementNS(namespace, "path");
-        corps.setAttribute("d", "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8");
-        svg.appendChild(corps);
-        bouton.replaceChildren(svg);
+        const icone = document.createElement("img");
+        icone.src = urlObjet("/IMAG/PICTO/picto-presentation.svg");
+        icone.alt = "";
+        icone.width = 24;
+        icone.height = 24;
+        bouton.replaceChildren(icone);
         bouton.dataset.ficheparcIcone = "oui";
         bouton.setAttribute("data-lcdp-tooltip", "Afficher la fiche du parc " + nom);
         bouton.setAttribute("aria-label", bouton.getAttribute("data-lcdp-tooltip"));
