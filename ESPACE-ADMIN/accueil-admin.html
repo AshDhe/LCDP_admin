@@ -408,53 +408,14 @@
           const alerte = await ouvrirAlerteLocalisation(message);
           if (alerte) alerte.afficherOk();
         } catch (_) {
-          window.alert(message);
+          await window.LCDP_DIALOGUES_ADMIN.informer(message);
         }
       }
 
       async function confirmerDeconnexion() {
-        const message = "Confirmez-vous votre déconnexion de l’espace ADMIN ?";
-        const slot = document.getElementById("lcdp-lightbox-slot");
-        if (!slot) return window.confirm(message);
-        try {
-          const fragment = await chargerFragmentObjet("/HTMLBASE/02-alerte.html");
-          slot.replaceChildren(fragment);
-          const texte = slot.querySelector("[data-lcdp-alerte-message]");
-          const confirmer = slot.querySelector("[data-lcdp-alerte-ok]");
-          const fermer = slot.querySelector("[data-lcdp-alerte-close]");
-          if (!texte || !confirmer || !fermer) {
-            slot.replaceChildren();
-            return window.confirm(message);
-          }
-          texte.textContent = message;
-          confirmer.textContent = "Déconnexion";
-          const annuler = document.createElement("button");
-          annuler.type = "button";
-          annuler.className = "lcdp-button lcdp-button-secondary";
-          annuler.textContent = "Annuler";
-          confirmer.before(annuler);
-          return await new Promise(resolve => {
-            const focusAvant = document.activeElement;
-            const onKey = event => {
-              if (event.key === "Escape") { event.preventDefault(); terminer(false); }
-            };
-            function terminer(valeur) {
-              document.removeEventListener("keydown", onKey);
-              slot.replaceChildren();
-              if (focusAvant?.isConnected) focusAvant.focus();
-              resolve(valeur);
-            }
-            confirmer.addEventListener("click", () => terminer(true), {once:true});
-            annuler.addEventListener("click", () => terminer(false), {once:true});
-            fermer.addEventListener("click", () => terminer(false), {once:true});
-            document.addEventListener("keydown", onKey);
-            annuler.focus();
-          });
-        } catch (_) {
-          slot.replaceChildren();
-          return window.confirm(message);
-        }
+        return window.LCDP_DIALOGUES_ADMIN.confirmer("Confirmez-vous votre déconnexion de l’espace ADMIN ?", {titre:"Déconnexion"});
       }
+
 
       async function deconnecterAdmin(bouton) {
         if (bouton.dataset.enCours === "true") return;
@@ -486,7 +447,7 @@
         const slot = document.getElementById("lcdp-lightbox-slot");
 
         if (!slot) {
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return null;
         }
 
@@ -503,7 +464,7 @@
 
         if (!alerte || !texte || !boutonOk) {
           slot.innerHTML = "";
-          window.alert(message || "");
+          await window.LCDP_DIALOGUES_ADMIN.informer(message || "");
           return null;
         }
 
@@ -714,8 +675,8 @@
         element.hidden = !message;
       }
 
-      function demanderDepartementCardParcFallback() {
-        const dptmtSaisi = window.prompt(
+      async function demanderDepartementCardParcFallback() {
+        const dptmtSaisi = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Département à afficher :",
           ""
         );
@@ -871,8 +832,8 @@
         );
       }
 
-      function demanderParametresLocalisationFallback() {
-        const dptmtSaisi = window.prompt(
+      async function demanderParametresLocalisationFallback() {
+        const dptmtSaisi = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Département à vérifier :",
           ""
         );
@@ -885,10 +846,11 @@
           return null;
         }
 
-        const limiteSaisie = window.prompt(
+        const limiteSaisie = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Nombre maximum de parcs à traiter (1 à 50) :",
           "10"
         );
+        if(limiteSaisie===null)return null;
 
         const limite = normaliserLimiteLocalisationFront(
           limiteSaisie || "10"
@@ -1068,8 +1030,8 @@
         });
       }
 
-      function demanderParametresQualificationFallback() {
-        const dptmtSaisi = window.prompt(
+      async function demanderParametresQualificationFallback() {
+        const dptmtSaisi = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Département à qualifier :",
           ""
         );
@@ -1082,10 +1044,11 @@
           return null;
         }
 
-        const limiteSaisie = window.prompt(
+        const limiteSaisie = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Nombre maximum de parcs à qualifier (1 à 50) :",
           "10"
         );
+        if(limiteSaisie===null)return null;
 
         const limite = normaliserLimiteLocalisationFront(
           limiteSaisie || "10"
@@ -2189,8 +2152,8 @@
         }
       }
 
-      function demanderParametresCard1Fallback() {
-        const dptmtSaisi = window.prompt(
+      async function demanderParametresCard1Fallback() {
+        const dptmtSaisi = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Département Card1 :",
           ""
         );
@@ -2203,10 +2166,11 @@
           return null;
         }
 
-        const limiteSaisie = window.prompt(
+        const limiteSaisie = await window.LCDP_DIALOGUES_ADMIN.saisir(
           "Nombre maximum de parcs à traiter (1 à 50) :",
           "10"
         );
+        if(limiteSaisie===null)return null;
 
         const limite = normaliserLimiteLocalisationFront(
           limiteSaisie || "10"

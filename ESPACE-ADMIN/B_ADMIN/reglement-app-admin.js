@@ -289,7 +289,7 @@
             }
           ];
 
-    controleurEditeur = moduleEditeur.initialiser({
+    controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: blocsInitiaux,
       brouillon: { code: "reglement-app", version: data.version, sauvegardeAuto: true },

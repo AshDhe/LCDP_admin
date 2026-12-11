@@ -298,7 +298,7 @@
       throw new Error("Objet éditeur de contenu indisponible.");
     }
 
-    controleurEditeur = moduleEditeur.initialiser({
+    controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs,
       brouillon: { code: "cgv", version: data.version, sauvegardeAuto: true },

@@ -378,7 +378,7 @@
       throw new Error("Objet éditeur de contenu indisponible.");
     }
 
-    controleurEditeur = moduleEditeur.initialiser({
+    controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs?.length ? data.brouillon.blocs : [{ id: "question-1", titre: "", html: "<p><br></p>" }],
       brouillon: { code: espace === "membre" ? "faq-membre" : "faq", version: data.version, sauvegardeAuto: true },
