@@ -71,7 +71,7 @@
     const zone=document.createElement("section");zone.id="lcdp-garde-admin-message";zone.className="lcdp-page-container";
     const p=document.createElement("p");p.setAttribute("role","alert");p.textContent=message;
     const retour=document.createElement("button");retour.type="button";retour.className="lcdp-button lcdp-button-secondary";retour.textContent="Retour";
-    retour.addEventListener("click",()=>window.LCDP_NAVIGATION_RETOUR?.retourner());
+    retour.addEventListener("click",()=>{const destination=construireUrlAdmin("/ESPACE-ADMIN/accueil-admin.html");if(!window.LCDP_NAVIGATION_RETOUR?.retourner(destination))window.location.assign(destination);});
     const retry=document.createElement("button");retry.type="button";retry.className="lcdp-button lcdp-button-secondary";retry.textContent="Réessayer";retry.addEventListener("click",()=>window.location.reload());
     zone.append(p,retour,retry);
     if(main)main.before(zone);else document.body.append(zone);

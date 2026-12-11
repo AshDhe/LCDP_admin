@@ -1242,6 +1242,12 @@
     const paginer=!!(nav&&info&&page&&precedent&&suivant);
     let columns=[], etat={filters:{},sortKey:"",sortDirection:"asc",offset:0,filtreTimer:null,limit:normaliserTaillePage(options.pageSize),total:0};
     const multi=new Set(source.filter(c=>c.filterable).map(c=>c.key));
+    const cleVue="lcdpTableVue:"+resource;
+    const vue=window.history.state?.[cleVue];
+    if(paginer&&Number.isSafeInteger(vue?.offset)&&vue.offset>=0)etat.offset=vue.offset;
+    function memoriserVue(){
+      try{window.history.replaceState({...window.history.state,[cleVue]:{offset:etat.offset,scrollLeft:scroll?.scrollLeft||0}},"");}catch(_){}
+    }
     const compte=window.LCDP_ADMIN_AUTORISATION?.admin;
     const identite=String(compte?.id||compte?.idadmin||window.LCDP_ADMIN_AUTORISATION?.sessionId||"");
     const cleFiltres=options.rememberFilters===true&&identite?"lcdp-admin-table-filtres:"+encodeURIComponent(identite)+":"+resource:"";
@@ -1279,6 +1285,7 @@
       actualiserEtatTris(sortsRow,etat);renderRows(visibles,columns);
       if(paginer)actualiserPagination(nav,info,page,precedent,suivant,etat,visibles.length);
       defilement?.actualiser();
+      memoriserVue();
     }
     function actualiser(){
       columns=[...source].sort((a,b)=>{
@@ -1303,6 +1310,11 @@
       suivant.addEventListener("click",()=>{if(etat.offset+etat.limit<etat.total){etat.offset+=etat.limit;rendre();}});
     }
     actualiser();
+    if(scroll){
+      if(Number.isFinite(vue?.scrollLeft))scroll.scrollLeft=Math.max(0,vue.scrollLeft);
+      scroll.addEventListener("scroll",memoriserVue,{passive:true});
+    }
+    memoriserVue();
     return {actualiser,rendre};
   }
   window.LCDP_TABLE_LECTURE_ADMIN = Object.freeze({

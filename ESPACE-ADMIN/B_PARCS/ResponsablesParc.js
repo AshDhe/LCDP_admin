@@ -285,7 +285,7 @@
     statutFiche("Enregistrement…");
     try{
       const d=await appelFiche({idresp:fiche.idresp,action:"enregistrer",email_attendu:fiche.emailresp,tel_attendu:fiche.telresp??null,telephone:parId("fiche-tel").value});
-      afficherFiche(d,true);statutFiche("Téléphone enregistré.");
+      if(history.state?.lcdpResparc===d.idresp&&!parId("fiche").hidden){afficherFiche(d,true);statutFiche("Téléphone enregistré.");}
       for(const r of toutes)if(r.idresp===d.idresp)r.telresp=d.telresp;
       tableau?.actualiser();
     }catch(error){statutFiche(error.message||"Enregistrement non confirmé.",true);}

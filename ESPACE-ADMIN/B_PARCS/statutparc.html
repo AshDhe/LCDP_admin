@@ -922,6 +922,7 @@
             );
           }
 
+          if(!form.isConnected){void window.LCDP_BASE_PARC_TABLEAU?.actualiser();return;}
           parcEditionCourant = data.parc;
 
           if (data.modifie === false) {
@@ -1089,7 +1090,7 @@
         editionSlot.hidden = true;
         tableSlot.hidden = false;
         void window.LCDP_BASE_PARC_TABLEAU?.actualiser();
-        tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
+        if(restauration!==true)tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
       function formaterDateHeure(value) {
