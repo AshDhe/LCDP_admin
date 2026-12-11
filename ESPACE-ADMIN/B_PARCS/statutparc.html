@@ -602,6 +602,7 @@
           const form=await window.LCDP_creerFormulaire(preparation,{
             id:"lcdp-attribution-resparc",titre:"Attribuer un responsable maître — "+String(row.nom||"Parc"),
             ariaLabel:"Attribution du responsable maître du parc "+String(row.nom||""),
+            introHtml:"<p>Saisissez tout ou partie du nom, du prénom, de l’adresse e-mail ou du nom du parc déclaré. La recherche ignore les majuscules et minuscules, mais distingue les accents.</p><p>Seuls les comptes maîtres au statut contact ou actif, avec une adresse e-mail renseignée, sont proposés. Sélectionnez une suggestion, puis cliquez sur Attribuer le parc.</p>",
             formClassName:"lcdp-box-formulaire--integre",
             actionsClassName:"lcdp-box-formulaire__actions--horizontales",
             reutiliserModeleChamp:true,validationNative:true,
@@ -616,6 +617,8 @@
           if(ticketVue!==generationFiche)return;
           if(!form)throw Error("Formulaire d’attribution indisponible.");
           const recherche=form.elements.namedItem("recherche");
+          const consigne=form.querySelector("[data-lcdp-formulaire-intro]");
+          if(consigne){consigne.classList.add("lcdp-box-formulaire__intro--consigne");consigne.id="lcdp-attribution-consigne";recherche.setAttribute("aria-describedby",consigne.id);}
           const actions=form.querySelector("[data-lcdp-formulaire-actions]");
           const valider=form.querySelector("#lcdp-attribution-valider"),retour=form.querySelector("#lcdp-attribution-retour");
           const note=form.querySelector("[data-lcdp-formulaire-note]");
