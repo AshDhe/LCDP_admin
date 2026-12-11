@@ -70,7 +70,7 @@
     scroll.querySelector("table").id="lcdp-signature-table";
     tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource:"parcs-signatures-suivi",columns:schema,
       head:slot.querySelector("[data-lcdp-table-lecture-admin-head]"),sortsRow:slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
-      getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true});
+      getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true,floatingMulti:true,rememberFilters:true});
   }
   async function actualiser(){
     if(occupe)return;occupe=true;el("actualiser").disabled=true;

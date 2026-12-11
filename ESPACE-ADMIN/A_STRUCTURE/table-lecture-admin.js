@@ -676,7 +676,11 @@
 
       const label = String(column.label || column.key || "");
       if (multiSelectFilters.has(column.key)) {
-        cellule.appendChild(creerFiltreMultiselection(column, etat, chargerDonnees, choixMulti.get(column.key) || new Set(), memoriserEtat, options.lazyMulti===true));
+        const valeurs = choixMulti.get(column.key) || new Set();
+        const flottant = options.floatingMulti === true && typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
+        cellule.appendChild(flottant
+          ? creerFiltreFlottant(column, etat, chargerDonnees, valeurs, memoriserEtat)
+          : creerFiltreMultiselection(column, etat, chargerDonnees, valeurs, memoriserEtat, options.lazyMulti===true));
         filtersRow.appendChild(cellule);
         return;
       }
@@ -775,6 +779,71 @@
       cellule.appendChild(controle);
       filtersRow.appendChild(cellule);
     });
+  }
+
+
+  // Popover natif : couche supérieure, hors découpage des conteneurs défilants.
+  // Les modifications sont provisoires jusqu'à Valider ; un clic extérieur les annule.
+  function creerFiltreFlottant(column, etat, chargerDonnees, valeurs, memoriserEtat) {
+    const conteneur=document.createElement("div");
+    conteneur.className="lcdp-table-lecture-admin__multi";
+    const bouton=document.createElement("button");
+    bouton.type="button";bouton.className="lcdp-table-lecture-admin__multi-resume lcdp-table-lecture-admin__floating-trigger";
+    const nom=String(column.label||column.key);
+    bouton.setAttribute("aria-label","Filtrer "+nom);
+    bouton.setAttribute("aria-expanded","false");
+    const panneau=document.createElement("div");
+    panneau.className="lcdp-table-lecture-admin__floating-panel";
+    panneau.setAttribute("popover","auto");
+    panneau.setAttribute("role","dialog");
+    panneau.setAttribute("aria-label","Filtrer par "+nom);
+    bouton.popoverTargetElement=panneau;
+    const titre=document.createElement("h3");titre.className="lcdp-table-lecture-admin__floating-title";titre.textContent="Filtrer par "+nom;
+    const chercher=document.createElement("input");chercher.type="search";chercher.placeholder="Rechercher…";chercher.className="lcdp-table-lecture-admin__floating-search";chercher.setAttribute("aria-label","Rechercher dans "+nom);
+    const liste=document.createElement("div");liste.className="lcdp-table-lecture-admin__floating-options";
+    const info=document.createElement("p");info.className="lcdp-table-lecture-admin__floating-info";info.setAttribute("aria-live","polite");
+    const actions=document.createElement("div");actions.className="lcdp-table-lecture-admin__floating-actions";
+    const effacer=document.createElement("button");effacer.type="button";effacer.className="lcdp-table-lecture-admin__floating-clear";effacer.textContent="Tout effacer";
+    const valider=document.createElement("button");valider.type="button";valider.className="lcdp-button lcdp-button-primary lcdp-table-lecture-admin__floating-apply";valider.textContent="Valider";
+    const selection=()=>Array.from(new Set(String(etat.filters[column.key]||"").split("|").filter(Boolean)));
+    let provisoire=new Set();
+    function actualiserBouton(){
+      const n=selection().length;
+      bouton.textContent=n?n+" choix":"Sélectionner";
+      bouton.title=n?selection().join(", "):"Choisir plusieurs valeurs";
+      bouton.dataset.filtreActif=String(n>0);
+      bouton.setAttribute("aria-label","Filtrer "+nom+" — "+(n?n+" valeurs sélectionnées":"aucune sélection"));
+    }
+    const normaliser=v=>String(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr");
+    function actualiserInfo(){const n=provisoire.size;info.textContent=n+" valeur"+(n===1?"":"s")+" sélectionnée"+(n===1?"":"s");effacer.disabled=n===0;}
+    function afficher(){
+      liste.replaceChildren();const q=normaliser(chercher.value.trim());
+      const choix=[...new Set([...valeurs,...provisoire])].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true,sensitivity:"base"}));
+      const f=document.createDocumentFragment();let n=0;
+      for(const v of choix){
+        const libelle=v==="null"?"— (vide)":v;
+        if(q&&!normaliser(libelle).includes(q))continue;
+        const ligne=document.createElement("label");ligne.className="lcdp-table-lecture-admin__floating-choice";
+        const box=document.createElement("input");box.type="checkbox";box.checked=provisoire.has(v);
+        const texte=document.createElement("span");texte.textContent=libelle;
+        box.addEventListener("change",()=>{if(box.checked)provisoire.add(v);else provisoire.delete(v);actualiserInfo();});
+        ligne.append(box,texte);f.append(ligne);n++;
+      }
+      if(!n){const p=document.createElement("p");p.textContent="Aucune valeur.";f.append(p);}
+      liste.append(f);actualiserInfo();
+    }
+    panneau.addEventListener("beforetoggle",e=>{
+      const ouvert=e.newState==="open";bouton.setAttribute("aria-expanded",String(ouvert));
+      if(ouvert){provisoire=new Set(selection());chercher.value="";afficher();}
+    });
+    panneau.addEventListener("toggle",e=>{if(e.newState==="open")chercher.focus({preventScroll:true});});
+    chercher.addEventListener("input",afficher);
+    effacer.addEventListener("click",()=>{provisoire.clear();afficher();});
+    valider.addEventListener("click",()=>{
+      etat.filters[column.key]=[...provisoire].join("|");etat.offset=0;
+      memoriserEtat();actualiserBouton();panneau.hidePopover();bouton.focus({preventScroll:true});chargerDonnees();
+    });
+    actions.append(effacer,valider);panneau.append(titre,chercher,liste,info,actions);conteneur.append(bouton,panneau);actualiserBouton();return conteneur;
   }
 
   function creerFiltreMultiselection(column, etat, chargerDonnees, valeurs, memoriserEtat = () => {}, lazy = false) {
@@ -1171,6 +1240,22 @@
     const paginer=!!(nav&&info&&page&&precedent&&suivant);
     let columns=[], etat={filters:{},sortKey:"",sortDirection:"asc",offset:0,filtreTimer:null,limit:normaliserTaillePage(options.pageSize),total:0};
     const multi=new Set(source.map(c=>c.key));
+    const compte=window.LCDP_ADMIN_AUTORISATION?.admin;
+    const identite=String(compte?.id||compte?.idadmin||window.LCDP_ADMIN_AUTORISATION?.sessionId||"");
+    const cleFiltres=options.rememberFilters===true&&identite?"lcdp-admin-table-filtres:"+encodeURIComponent(identite)+":"+resource:"";
+    if(cleFiltres){
+      try{
+        const saved=JSON.parse(window.localStorage.getItem(cleFiltres)||"null");
+        if(saved&&typeof saved==="object"){
+          for(const c of source)if(typeof saved.filters?.[c.key]==="string"&&saved.filters[c.key].length<=500000)etat.filters[c.key]=saved.filters[c.key];
+          if(source.some(c=>c.key===saved.sortKey)){etat.sortKey=saved.sortKey;etat.sortDirection=saved.sortDirection==="desc"?"desc":"asc";}
+        }
+      }catch(_){}
+    }
+    function memoriser(){
+      if(!cleFiltres)return;
+      try{window.localStorage.setItem(cleFiltres,JSON.stringify({filters:etat.filters,sortKey:etat.sortKey,sortDirection:etat.sortDirection}));}catch(_){}
+    }
     const cleValeur=(row,col)=>{const v=getValue(row,col.key);return v===null||v===undefined||v===""||v==="—"?"null":String(v);};
     const comparer=(a,b)=>a.localeCompare(b,"fr",{numeric:true,sensitivity:"base"});
     function rendre(){
@@ -1206,8 +1291,8 @@
         try{window.localStorage.setItem(cle,JSON.stringify(ordre));}catch(_){}
         actualiser();
       });
-      rendreTris(sortsRow,columns,etat,rendre,new Set(),()=>{});
-      rendreFiltres(filtersRow,columns,etat,rendre,new Map(),{lazyMulti:paginer},multi,choix,()=>{});
+      rendreTris(sortsRow,columns,etat,rendre,new Set(),memoriser);
+      rendreFiltres(filtersRow,columns,etat,rendre,new Map(),{lazyMulti:paginer,floatingMulti:options.floatingMulti===true},multi,choix,memoriser);
       for(const row of [head,sortsRow,filtersRow])Array.from(row.children).forEach((cell,i)=>{cell.dataset.resparcCol=columns[i].key;});
       rendre();
     }

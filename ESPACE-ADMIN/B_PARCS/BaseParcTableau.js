@@ -47,7 +47,7 @@
           resource:"parcs-base",columns:schema,head:config.slot.querySelector("[data-lcdp-table-lecture-admin-head]"),
           sortsRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
           getRows:()=>lignes,getValue:texte,renderRows:afficher,sortValue:(row,key)=>key==="datestatut"?(Date.parse(row[key])||0):texte(row,key),
-          scrollTop:true,pagination:true,pageSize:100
+          scrollTop:true,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true
         });
       }else controleur.actualiser();
       if(d.identites_autorisees!==true){error.textContent="Identités RESPARC réservées à l’administrateur principal.";error.hidden=false;}
