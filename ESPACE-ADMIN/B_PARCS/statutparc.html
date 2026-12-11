@@ -427,15 +427,15 @@
 
       const COLONNES_PARC = [
         [
-          {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc"]},
+          {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc","idparc","datecreationparc","imageparc"]},
           {titre:"Qualification",champs:["qualifmotif","parcprive","pleinairexception","parcpleinair","notoriete"]},
-          {titre:"Responsable maître",champs:["resparc_nom","resparc_prenom","resparc_email"],lecture:true}
+          {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]}
         ],
         [
-          {titre:"Le parc",photo:true,champs:["prez","horaire","datemajhoraire","entreeparc"]},
+          {titre:"Galerie",galerie:true,champs:[]},
+          {titre:"Le parc",champs:["prez","horaire","datemajhoraire","entreeparc"]},
           {titre:"Adresse du parc",champs:["adresse1","adresse2","adresse3"]},
-          {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]},
-          {titre:"Informations techniques",champs:["idparc","datecreationparc","imageparc"],lecture:true}
+          {titre:"Responsable maître",champs:["resparc_nom","resparc_prenom","resparc_email"],lecture:true}
         ]
       ];
       function valeurLecture(champ) {
@@ -451,17 +451,39 @@
         lien.textContent="Voir fiche parc";
         return lien;
       }
-      function photoParc(parc){
-        const dpt=String(parc.dptmt||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^[1-9]$/,v=>"0"+v);
-        const nom=String(parc.nom||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").replace(/_+/g,"_");
-        const defaut=urlObjet("/IMAG/PARC/cardlogo.webp");
-        const figure=document.createElement("figure");figure.className="lcdp-image-figure";
-        const img=document.createElement("img");img.className="lcdp-image-figure__image";img.alt="Photo du parc "+String(parc.nom||"");
-        const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";legende.hidden=true;
-        const secours=()=>{img.alt="Logo La Clé du Parc";legende.textContent="Photo du parc indisponible.";legende.hidden=false;img.onerror=null;img.src=defaut;};
-        img.onerror=secours;
-        if(dpt&&nom)img.src=urlObjet("/IMAG/PARC/"+encodeURIComponent(dpt)+"/"+encodeURIComponent(nom)+"/card1.webp");else secours();
-        figure.append(img,legende);return figure;
+      function galerieParc(parc, titre) {
+        const details=document.createElement("details");
+        const resume=document.createElement("summary");
+        resume.textContent=titre;
+        resume.className="lcdp-boxtext__title lcdp-boxtext__title--compact";
+        const statut=document.createElement("p");
+        statut.className="lcdp-text-muted";
+        statut.setAttribute("role","status");
+        const slot=document.createElement("div");
+        let charge=false,chargement=false;
+        details.append(resume,statut,slot);
+        details.addEventListener("toggle",async()=>{
+          if(!details.open||charge||chargement)return;
+          chargement=true;
+          statut.textContent="Chargement des images…";
+          try{
+            await chargerScriptObjetUneFois("/JSBASE/03-galerie.js");
+            if(typeof window.LCDP_inventorierImagesParc!=="function"||typeof window.LCDP_ajouterGalerie!=="function")throw Error("Objet galerie indisponible.");
+            const cartes=await window.LCDP_inventorierImagesParc(parc.dptmt,parc.nom,urlObjet);
+            if(!details.isConnected)return;
+            resume.textContent=titre+" ("+cartes.length+")";
+            if(cartes.length){
+              await window.LCDP_ajouterGalerie(slot,{titre:"",masquerTitre:true,ariaLabel:"Images du parc "+String(parc.nom||""),cartes});
+              statut.textContent=cartes.length+" fichier(s) image.";
+            }else{
+              statut.textContent="Aucune image recensée dans le dossier du parc.";
+            }
+            charge=true;
+          }catch(error){
+            statut.textContent=String(error?.message||error)+" Fermer puis rouvrir pour réessayer.";
+          }finally{chargement=false;}
+        });
+        return details;
       }
       function boutonAjout(){
         const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";return b;
@@ -475,10 +497,10 @@
           const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
           for(const [index,r] of groupes.entries()){
             const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
+            if(r.galerie){colonne.append(galerieParc(parc,r.titre));continue;}
             const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
             titre.className="lcdp-boxtext__title lcdp-boxtext__title--compact";titre.textContent=r.titre;
             rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
-            if(r.photo)rubrique.append(photoParc(parc));
             for(const nom of r.champs){
               const node=parNom.get(nom);if(!node)throw Error("Champ absent : "+nom);
               const output=node.querySelector("output");
