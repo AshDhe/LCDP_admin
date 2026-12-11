@@ -451,70 +451,80 @@
         lien.textContent="Voir fiche parc";
         return lien;
       }
-      function galerieParc(parc, titre) {
-        const details=document.createElement("details");
-        const resume=document.createElement("summary");
-        resume.textContent=titre;
-        resume.className="lcdp-boxtext__title lcdp-boxtext__title--compact";
-        const statut=document.createElement("p");
-        statut.className="lcdp-text-muted";
-        statut.setAttribute("role","status");
-        const slot=document.createElement("div");
-        let charge=false,chargement=false;
-        details.append(resume,statut,slot);
-        details.addEventListener("toggle",async()=>{
-          if(!details.open||charge||chargement)return;
-          chargement=true;
-          statut.textContent="Chargement des images…";
-          try{
-            await chargerScriptObjetUneFois("/JSBASE/03-galerie.js");
-            if(typeof window.LCDP_inventorierImagesParc!=="function"||typeof window.LCDP_ajouterGalerie!=="function")throw Error("Objet galerie indisponible.");
-            const cartes=await window.LCDP_inventorierImagesParc(parc.dptmt,parc.nom,urlObjet);
-            if(!details.isConnected)return;
-            resume.textContent=titre+" ("+cartes.length+")";
-            if(cartes.length){
-              await window.LCDP_ajouterGalerie(slot,{titre:"",masquerTitre:true,ariaLabel:"Images du parc "+String(parc.nom||""),cartes});
-              statut.textContent=cartes.length+" fichier(s) image.";
-            }else{
-              statut.textContent="Aucune image recensée dans le dossier du parc.";
-            }
-            charge=true;
-          }catch(error){
-            statut.textContent=String(error?.message||error)+" Fermer puis rouvrir pour réessayer.";
-          }finally{chargement=false;}
+      function inventorierGalerieParc(parc) {
+        return chargerScriptObjetUneFois("/JSBASE/03-galerie.js").then(()=>{
+          if(typeof window.LCDP_inventorierImagesParc!=="function"||typeof window.LCDP_ajouterGalerie!=="function")throw Error("Objet galerie indisponible.");
+          return window.LCDP_inventorierImagesParc(parc.dptmt,parc.nom,urlObjet);
         });
-        return details;
+      }
+      function photoPrincipaleParc(parc, inventaire) {
+        const figure=document.createElement("figure");figure.className="lcdp-image-figure";
+        const img=document.createElement("img");img.className="lcdp-image-figure__image";
+        const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";
+        const defaut=urlObjet("/IMAG/PARC/cardlogo.webp");
+        const secours=()=>{img.onerror=null;img.src=defaut;img.alt="Logo La Clé du Parc";legende.textContent="Photo du parc indisponible.";legende.hidden=false;};
+        secours();figure.append(img,legende);
+        inventaire.then(cartes=>{
+          if(!figure.isConnected||!cartes.length)return;
+          img.alt="Photo du parc "+String(parc.nom||"");img.onerror=secours;legende.hidden=true;img.src=cartes[0].imageSrc;
+        }).catch(()=>{});
+        return figure;
+      }
+      function galerieParc(parc, titre, inventaire) {
+        const bloc=document.createElement("section");bloc.className="lcdp-box-formulaire__fields";
+        const heading=document.createElement("h2");heading.className="lcdp-boxtext__title lcdp-boxtext__title--compact";heading.textContent=titre;
+        const statut=document.createElement("p");statut.className="lcdp-text-muted";statut.setAttribute("role","status");statut.textContent="Chargement des images…";
+        const slot=document.createElement("div");
+        bloc.append(heading,statut,slot);
+        const rendre=async(cartes)=>{
+          if(!bloc.isConnected)return;
+          heading.textContent=titre+" ("+cartes.length+")";
+          if(!cartes.length){statut.textContent="Aucune image disponible dans le dossier du parc.";return;}
+          const options={titre:"",masquerTitre:true,ariaLabel:"Images du parc "+String(parc.nom||"")};
+          await window.LCDP_ajouterGalerie(slot,{...options,cartes:cartes.slice(0,3)});
+          statut.hidden=true;
+          if(cartes.length>3){
+            const details=document.createElement("details"),resume=document.createElement("summary"),suite=document.createElement("div");
+            resume.textContent="Afficher les "+(cartes.length-3)+" autres images";
+            details.append(resume,suite);bloc.append(details);
+            let charge=false,chargement=false;
+            details.addEventListener("toggle",async()=>{
+              if(!details.open||charge||chargement)return;
+              chargement=true;
+              try{await window.LCDP_ajouterGalerie(suite,{...options,cartes:cartes.slice(3)});charge=true;}
+              catch(error){suite.textContent=String(error?.message||error)+" Fermer puis rouvrir pour réessayer.";}
+              finally{chargement=false;}
+            });
+          }
+        };
+        inventaire.then(rendre).catch(error=>{statut.textContent=String(error?.message||error);});
+        return bloc;
       }
       function boutonAjout(){
-        const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";return b;
+        const b=document.createElement("button");b.type="button";b.className="lcdp-button lcdp-button-secondary";b.textContent="+ Ajouter";return b;
       }
       function organiserRubriques(form,champs,edition,parc) {
         const fields=form.querySelector("[data-lcdp-formulaire-fields]");
         const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
         const grille=document.createDocumentFragment();
-        const coordonnees=new Set(["latparc","lngparc","latloc","lngloc"]);
+        const inventaire=inventorierGalerieParc(parc);
         for(const [col,groupes] of COLONNES_PARC.entries()){
           const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
+          if(col===0)colonne.append(photoPrincipaleParc(parc,inventaire));
           for(const [index,r] of groupes.entries()){
             const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
-            if(r.galerie){colonne.append(galerieParc(parc,r.titre));continue;}
+            if(r.galerie){colonne.append(galerieParc(parc,r.titre,inventaire));continue;}
             const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
             titre.className="lcdp-boxtext__title lcdp-boxtext__title--compact";titre.textContent=r.titre;
             rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
             for(const nom of r.champs){
               const node=parNom.get(nom);if(!node)throw Error("Champ absent : "+nom);
               const output=node.querySelector("output");
-              if(output&&coordonnees.has(nom)){
-                // En consultation, une seule ligne discrète par coordonnée, sous l'identité correspondante.
-                const p=document.createElement("p");p.className="lcdp-text-muted";
-                const petit=document.createElement("small");petit.textContent=champs.find(c=>c.name===nom).label+" : "+output.value;p.append(petit);rubrique.append(p);
-              }else{
-                if(output&&["prez","horaire","entreeparc","qualifmotif"].includes(nom)){
-                  const lignes=String(output.value||"").split(/\r?\n/);
-                  if(lignes.length>1){const bloc=document.createElement("span");lignes.forEach((v,i)=>{if(i)bloc.append(document.createElement("br"));bloc.append(document.createTextNode(v));});output.replaceChildren(bloc);}
-                }
-                rubrique.append(node);
+              if(output&&["prez","horaire","entreeparc","qualifmotif"].includes(nom)){
+                const lignes=String(output.value||"").split(/\r?\n/);
+                if(lignes.length>1){const bloc=document.createElement("span");lignes.forEach((v,i)=>{if(i)bloc.append(document.createElement("br"));bloc.append(document.createTextNode(v));});output.replaceChildren(bloc);}
               }
+              rubrique.append(node);
               parNom.delete(nom);
             }
             if(r.lecture&&r.titre==="Responsable maître"&&!edition&&responsableCourant?.autorise&&!responsableCourant.emailresp){
@@ -548,10 +558,10 @@
           actionsClassName:"lcdp-box-formulaire__actions--horizontales",
           reutiliserModeleChamp:true,validationNative:edition,champs,
           boutons:edition?[
-            {id:"lcdp-parc-edition-enregistrer",type:"submit",style:"lcdp-button-orange",label:"Enregistrer"},
+            {id:"lcdp-parc-edition-enregistrer",type:"submit",style:"lcdp-button-primary",label:"Enregistrer"},
             {id:"lcdp-parc-edition-retour",type:"button",style:"lcdp-button-secondary",label:"Annuler"}
           ]:[
-            {id:"lcdp-parc-edition-modifier",type:"button",style:"lcdp-button-orange",label:"Modifier la fiche"},
+            {id:"lcdp-parc-edition-modifier",type:"button",style:"lcdp-button-primary",label:"Modifier la fiche"},
             {id:"lcdp-parc-edition-retour",type:"button",style:"lcdp-button-secondary",label:"Retour à la liste"}
           ]
         });
