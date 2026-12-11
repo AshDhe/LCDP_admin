@@ -317,7 +317,7 @@
           "/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"
         );
         await window.LCDP_BASE_PARC_TABLEAU.initialiser({
-          slot, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc
+          slot, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
         });
       }
 
@@ -386,14 +386,18 @@
         }
       }
 
-      const RUBRIQUES_PARC = [
-        { titre: "Identité et statut", champs: ["nom","dptmt","arrdmt","localite","statut","gpeprio"] },
-        { titre: "Responsable maître", lecture: true, champs: ["resparc_nom","resparc_prenom","resparc_email"] },
-        { titre: "Adresse et accès", champs: ["adresse1","adresse2","adresse3","entreeparc"] },
-        { titre: "Qualification", champs: ["parcprive","parcpleinair","pleinairexception","notoriete","qualifmotif","validcarte","tiktok"] },
-        { titre: "Présentation", champs: ["prez"] },
-        { titre: "Coordonnées géographiques", champs: ["latparc","lngparc","latloc","lngloc"] },
-        { titre: "Informations techniques et ouverture", lecture: true, champs: ["idparc","datestatut","imageparc","datecreationparc","horaire","datemajhoraire"] }
+      const COLONNES_PARC = [
+        [
+          {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc"]},
+          {titre:"Qualification",champs:["qualifmotif","parcprive","pleinairexception","parcpleinair","notoriete"]},
+          {titre:"Responsable maître",champs:["resparc_nom","resparc_prenom","resparc_email"],lecture:true},
+          {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]},
+          {titre:"Informations techniques",champs:["idparc","datecreationparc","imageparc"],lecture:true}
+        ],
+        [
+          {titre:"Le parc",photo:true,champs:["prez","horaire","datemajhoraire","entreeparc"]},
+          {titre:"Adresse du parc",champs:["adresse1","adresse2","adresse3"]}
+        ]
       ];
       function valeurLecture(champ) {
         if(champ.type==="checkbox")return champ.checked?"Oui":"Non";
@@ -401,22 +405,70 @@
         const v=option?option.label:champ.value;
         return v===null||v===undefined||v===""?"Non renseigné":String(v);
       }
-      function organiserRubriques(form,champs,edition) {
+      function lienFichePublique(parc){
+        const lien=document.createElement("a");
+        lien.className="lcdp-button lcdp-button-secondary lcdp-button-mini";
+        lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(parc.idparc));
+        lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Fiche publique du parc";
+        return lien;
+      }
+      function photoParc(parc){
+        const dpt=String(parc.dptmt||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^[1-9]$/,v=>"0"+v);
+        const nom=String(parc.nom||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").replace(/_+/g,"_");
+        const defaut=urlObjet("/IMAG/PARC/cardlogo.webp");
+        const figure=document.createElement("figure");figure.className="lcdp-box-card-parc__media";
+        const img=document.createElement("img");img.className="lcdp-box-card-parc__image";img.alt="Photo du parc "+String(parc.nom||"");
+        const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";legende.hidden=true;
+        const secours=()=>{img.alt="Logo La Clé du Parc";legende.textContent="Photo du parc indisponible.";legende.hidden=false;img.onerror=null;img.src=defaut;};
+        img.onerror=secours;
+        if(dpt&&nom)img.src=urlObjet("/IMAG/PARC/"+encodeURIComponent(dpt)+"/"+encodeURIComponent(nom)+"/card1.webp");else secours();
+        figure.append(img,legende);return figure;
+      }
+      function boutonAjout(){
+        const b=document.createElement("button");b.type="button";b.className="lcdp-button lcdp-button-secondary lcdp-button-mini";b.textContent="+ Ajouter";return b;
+      }
+      function organiserRubriques(form,champs,edition,parc) {
         const fields=form.querySelector("[data-lcdp-formulaire-fields]");
         const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
-        const fragment=document.createDocumentFragment();
-        for(const [index,r] of RUBRIQUES_PARC.entries()){
-          const rubrique=document.createElement("section");
-          rubrique.className="lcdp-box-formulaire__fields";
-          const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+index;
-          titre.className="lcdp-boxtext__title";titre.textContent=r.titre+(r.lecture?" — lecture seule":edition?" — saisie":" — modifiable");
-          rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
-          for(const nom of r.champs){const node=parNom.get(nom);if(!node)throw Error("Champ absent : "+nom);rubrique.append(node);parNom.delete(nom);}
-          fragment.append(rubrique);
+        const grille=document.createElement("div");grille.className="lcdp-admin-page-layout";
+        const coordonnees=new Set(["latparc","lngparc","latloc","lngloc"]);
+        for(const [col,groupes] of COLONNES_PARC.entries()){
+          const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
+          for(const [index,r] of groupes.entries()){
+            const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
+            const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
+            titre.className="lcdp-boxtext__title";titre.textContent=r.titre;
+            rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
+            if(r.photo)rubrique.append(photoParc(parc));
+            for(const nom of r.champs){
+              const node=parNom.get(nom);if(!node)throw Error("Champ absent : "+nom);
+              const output=node.querySelector("output");
+              if(output&&coordonnees.has(nom)){
+                // En consultation, une seule ligne discrète par coordonnée, sous l'identité correspondante.
+                const p=document.createElement("p");p.className="lcdp-text-muted";
+                const petit=document.createElement("small");petit.textContent=champs.find(c=>c.name===nom).label+" : "+output.value;p.append(petit);rubrique.append(p);
+              }else{
+                if(output&&["prez","horaire","entreeparc","qualifmotif"].includes(nom)){
+                  const lignes=String(output.value||"").split(/\r?\n/);
+                  if(lignes.length>1){const bloc=document.createElement("span");lignes.forEach((v,i)=>{if(i)bloc.append(document.createElement("br"));bloc.append(document.createTextNode(v));});output.replaceChildren(bloc);}
+                }
+                rubrique.append(node);
+              }
+              parNom.delete(nom);
+            }
+            if(r.lecture&&r.titre==="Responsable maître"&&!edition&&responsableCourant?.autorise&&!responsableCourant.emailresp){
+              const ajout=boutonAjout();
+              ajout.addEventListener("click",()=>void ouvrirAttribution({...parc,emailresp:null},true));
+              rubrique.append(ajout);
+            }
+            colonne.append(rubrique);
+          }
+          grille.append(colonne);
         }
         if(parNom.size)throw Error("Champ sans rubrique.");
-        fields.replaceChildren(fragment);
+        fields.replaceChildren(grille);
       }
+
       async function rendreFormulaireEdition(parc,message="",etat="",edition=false) {
         await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
         if(typeof window.LCDP_creerFormulaire!=="function")throw Error("Objet formulaire indisponible.");
@@ -442,10 +494,11 @@
         });
         if(!form)throw Error("Formulaire du parc non créé.");
         const note=form.querySelector("[data-lcdp-formulaire-note]");afficherNote(note,message,etat);
-        organiserRubriques(form,champs,edition);
+        organiserRubriques(form,champs,edition,parc);
         // Une seule logique, deux accès aux commandes. Les boutons du haut
         // déclenchent les boutons officiels du bas (validation native incluse).
         const actions=form.querySelector("[data-lcdp-formulaire-actions]");
+        actions.append(lienFichePublique(parc));
         const haut=actions.cloneNode(true);haut.removeAttribute("data-lcdp-formulaire-actions");
         for(const bouton of haut.querySelectorAll("button")){
           const original=form.querySelector("#"+bouton.id);
@@ -472,6 +525,70 @@
           form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",fermerEditionParc);
         }
         document.getElementById(EDITION_SLOT_ID)?.scrollIntoView({behavior:"smooth",block:"start"});
+      }
+
+      async function ouvrirAttribution(row,depuisFiche=false){
+        if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root"||!row?.idparc)return;
+        const slot=document.getElementById(EDITION_SLOT_ID),table=document.getElementById(TABLE_SLOT_ID);
+        table.hidden=true;slot.hidden=false;
+        await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
+        const form=await window.LCDP_creerFormulaire(EDITION_SLOT_ID,{
+          id:"lcdp-attribution-resparc",titre:"Attribuer un responsable maître",sousTitre:String(row.nom||""),
+          introHtml:"<p>Sélectionnez un compte maître existant. Le nom déclaré sert uniquement au rapprochement ; le parc conserve son identité officielle.</p>",
+          reutiliserModeleChamp:true,validationNative:true,
+          champs:[
+            {name:"recherche",label:"Rechercher par nom, prénom ou e-mail",type:"search",maxlength:150},
+            {name:"idresp",label:"Responsable maître",type:"select",options:[{value:"",label:"Sélectionner un responsable"}]}
+          ],
+          boutons:[
+            {id:"lcdp-attribution-chercher",label:"Rechercher",type:"submit",style:"lcdp-button-secondary"},
+            {id:"lcdp-attribution-valider",label:"Attribuer",type:"button",style:"lcdp-button-orange",disabled:true},
+            {id:"lcdp-attribution-retour",label:"Retour",type:"button",style:"lcdp-button-secondary"}
+          ]
+        });
+        if(!form)throw Error("Formulaire d’attribution indisponible.");
+        const recherche=form.elements.namedItem("recherche"),select=form.elements.namedItem("idresp");
+        const chercher=form.querySelector("#lcdp-attribution-chercher"),valider=form.querySelector("#lcdp-attribution-valider"),retour=form.querySelector("#lcdp-attribution-retour");
+        const note=form.querySelector("[data-lcdp-formulaire-note]");
+        let occupe=false,choix=[];
+        function etat(b){occupe=b;chercher.disabled=b;retour.disabled=b;recherche.disabled=b;select.disabled=b;valider.disabled=b||!choix.some(r=>r.idresp===select.value);}
+        async function appel(body){
+          const endpoint=endpointAdminData();if(!endpoint)throw Error("Service d’attribution non configuré.");
+          const r=await fetch(endpoint+"/parcs/base/resparc",{method:"POST",credentials:"include",cache:"no-store",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({idparc:row.idparc,...body}),signal:AbortSignal.timeout(20000)});
+          const d=await r.json().catch(()=>null);
+          if(r.status===401){redirigerConnexion();throw Error("Session expirée.");}
+          if(!r.ok||d?.success!==true||d.idparc!==row.idparc)throw Error(d?.message||(r.status===404?"Déploiement du worker w-admin-data nécessaire.":"Attribution non confirmée."));
+          return d;
+        }
+        async function rechercher(){
+          if(occupe)return;choix=[];select.replaceChildren(new Option("Sélectionner un responsable",""));etat(true);
+          afficherNote(note,"Recherche…","");
+          try{
+            const d=await appel({action:"rechercher",recherche:recherche.value.trim()});if(!Array.isArray(d.choix))throw Error("Liste non confirmée.");
+            choix=d.choix;
+            for(const r of choix){
+              const libelle=[r.prenomresp,r.nomresp].filter(Boolean).join(" ")+" — "+r.emailresp+(r.nomparccontact?" · Déclaré : "+r.nomparccontact:"")+" · "+r.statut;
+              select.append(new Option(libelle,r.idresp));
+            }
+            afficherNote(note,choix.length===0?"Aucun compte maître correspondant.":choix.length===50?"50 résultats au maximum : affinez la recherche.":choix.length+" compte(s) maître(s).","");
+          }catch(e){afficherNote(note,e.message,"error");}
+          finally{etat(false);}
+        }
+        select.addEventListener("change",()=>etat(false));
+        form.addEventListener("submit",e=>{e.preventDefault();void rechercher();});
+        retour.addEventListener("click",()=>{if(occupe)return;if(depuisFiche)void ouvrirEditionParc(row);else fermerEditionParc();});
+        valider.addEventListener("click",async()=>{
+          if(occupe)return;const r=choix.find(x=>x.idresp===select.value);if(!r)return;
+          if(!window.confirm("Attribuer "+r.emailresp+" au parc "+row.nom+" ?"))return;
+          etat(true);afficherNote(note,"Attribution en cours…","");
+          try{
+            const d=await appel({action:"attribuer",idresp:r.idresp,confirmation:true});
+            if(d.idresp!==r.idresp)throw Error("Attribution non confirmée.");
+            const actualise={...row,emailresp:d.emailresp,nomresp:d.nomresp,prenomresp:d.prenomresp};
+            if(depuisFiche){await ouvrirEditionParc(actualise);}else{fermerEditionParc();}
+          }catch(e){afficherNote(note,e.message,"error");etat(false);}
+        });
+        slot.scrollIntoView({block:"start"});await rechercher();
       }
 
       function construireChampsEdition(parc) {

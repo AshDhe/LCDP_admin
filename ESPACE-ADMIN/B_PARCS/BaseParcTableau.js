@@ -4,7 +4,7 @@
     ["dptmt","Département"],["nom","Nom du parc"],["arrdmt","Arrondissement"],["statut","Statut"],["datestatut","Date du statut"],
     ["emailresp","E-mail RESPARC"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["tiktok","TikTok"],["abbaye","Abbaye"]
   ].map(([key,label])=>({key,label}));
-  let lignes=[],controleur=null,config=null,chargement=false;
+  let lignes=[],controleur=null,config=null,chargement=false,identitesAutorisees=false;
   const texte=(row,key)=>{
     const v=row[key];
     if(v===null||v===undefined||v==="")return "—";
@@ -20,7 +20,13 @@
         const td=document.createElement("td");td.dataset.resparcCol=k;
         if(k==="nom"){
           const b=document.createElement("button");b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=texte(row,k);
-          b.setAttribute("aria-label","Ouvrir la fiche du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
+          b.setAttribute("aria-label","Ouvrir la fiche administrative du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
+          const lien=document.createElement("a");lien.className="lcdp-button lcdp-button-secondary lcdp-button-mini";
+          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Fiche publique";
+          td.append(document.createElement("br"),lien);
+        }else if(k==="emailresp"&&identitesAutorisees&&row.emailresp===null){
+          const b=document.createElement("button");b.type="button";b.className="lcdp-button lcdp-button-secondary lcdp-button-mini";b.textContent="+ Ajouter";
+          b.setAttribute("aria-label","Attribuer un responsable au parc "+texte(row,"nom"));b.addEventListener("click",()=>config.attribuer(row));td.append(b);
         }else td.textContent=texte(row,k);
         tr.append(td);
       }
@@ -40,7 +46,7 @@
       if(r.status===401){location.replace(window.LCDP_urlAdmin("/ESPACE-ADMIN/connexion-admin.html"));return;}
       if(!r.ok||d?.success!==true||!Array.isArray(d.rows)||d.rows.length!==d.total)throw Error(r.status===404?"Base Parc : déploiement du worker w-admin-data nécessaire.":d?.message||"Base Parc indisponible.");
       const ids=new Set(d.rows.map(row=>row.idparc));if(ids.size!==d.total||ids.has(undefined)||ids.has(null))throw Error("Référentiel non confirmé.");
-      lignes=d.rows;
+      lignes=d.rows;identitesAutorisees=d.identites_autorisees===true;
       config.slot.querySelector("[data-lcdp-table-lecture-admin-scroll]").hidden=false;
       if(!controleur){
         controleur=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({
