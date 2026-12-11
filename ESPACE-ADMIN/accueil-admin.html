@@ -131,25 +131,6 @@
       "use strict";
 
       const config = window.SITE_CONFIG || {};
-      const NOMBRE_BOUTONS_PAR_MENU = 31;
-      const NOMBRE_BOUTONS_MEMBRES = 48;
-      const NOMBRE_BOUTONS_COACHS = 48;
-      const NOMBRE_BOUTONS_PARCS = 48;
-      const NOMBRE_BOUTONS_ADMIN = 48;
-      const SLOT_CARTE_PARC = 1;
-      const SLOT_CARD_PARC = 8;
-      const SLOT_INVITATIONS_MENSUELLES_PARC = 11;
-      const SLOT_LOCALISATION_PARC = 26;
-      const SLOT_QUALIFICATION_PARC = -1;
-      const SLOT_CARD1_PARC = -1;
-      const SLOT_UPLOAD_IMG_PARC = -1;
-      const SLOT_HORIZON_PLANNING = -1;
-      const SLOT_PLANNING_PARC = 33;
-      const SLOT_INSERT_FAMILLE = 34;
-      const SLOT_AJUST_FAMILLE = -1;
-      const SLOT_AJUST_COACH = -1;
-      const SLOT_AJUST_DUO = -1;
-      const SLOT_PRIVATISATION = -1;
       const CHEMIN_BOX_UPLOAD_IMG =
         "/OBJET/HTMLBASE/04-dialogue-upload-img.html";
 
@@ -162,7 +143,8 @@
         { id: "coachs", label: "Coach", cat: "Coachs", fallback: "Coach" }
       ];
 
-      let boutonsConfigures = [];
+      let slotsServeur = [];
+      let menuIndisponible = false;
       let localisationEnCours = false;
       let qualificationEnCours = false;
       let card1EnCours = false;
@@ -331,341 +313,10 @@
           );
         }
 
-        return Array.isArray(data.buttons) ? data.buttons : [];
-      }
-
-      function estSlotCarteParc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_CARTE_PARC;
-      }
-
-      function configurerBoutonCarteParc(lien) {
-        lien.textContent = "CarteParc";
-        lien.href = urlAdmin("/ESPACE-ADMIN/B_PARCS/CarteParc.html");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.carte";
-        lien.setAttribute("aria-label", "Ouvrir CarteParc");
-      }
-
-      function estSlotInvitationsMensuellesParc(categorie, position) {
-        return categorie.id === "parcs" &&
-          Number(position) === SLOT_INVITATIONS_MENSUELLES_PARC;
-      }
-
-      function configurerBoutonInvitationsMensuelles(lien) {
-        lien.textContent = "Invitations/mois";
-        lien.href = urlAdmin("/ESPACE-ADMIN/B_PARCS/InvitationsMensuelles.html");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "membres.invitations";
-        lien.setAttribute("aria-label", "Consulter les invitations envoyées par membre et par mois");
-      }
-
-      function estSlotCardParc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_CARD_PARC;
-      }
-
-      function configurerBoutonCardParc(lien) {
-        lien.textContent = "CardParc";
-        lien.href = "#cardparc";
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.cardparc";
-        lien.setAttribute(
-          "aria-label",
-          "Afficher les Card Parc d’un département"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-
-          ouvrirCardParcDepuisAccueil().catch(async (error) => {
-            const alerte = await ouvrirAlerteLocalisation(
-              "CardParc indisponible : " +
-              String(error?.message || error || "")
-            );
-
-            if (alerte) {
-              alerte.afficherOk();
-            }
-          });
-        });
-      }
-
-      function estSlotLocalisationParc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_LOCALISATION_PARC;
-      }
-
-      function configurerBoutonLocalisation(lien) {
-        lien.textContent = "Localisation";
-        lien.href = "#";
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.localisation";
-        lien.setAttribute("aria-label", "Mettre à jour la localisation des parcs");
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-          demanderEtLancerLocalisationParcs();
-        });
-      }
-
-      function estSlotQualificationParc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_QUALIFICATION_PARC;
-      }
-
-      function configurerBoutonQualification(lien) {
-        lien.textContent = "Qualification";
-        lien.href = "#qualification";
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.qualification";
-        lien.setAttribute("aria-label", "Préqualifier les parcs en recherche");
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-          demanderEtLancerQualificationParcs();
-        });
-      }
-
-      function estSlotCard1Parc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_CARD1_PARC;
-      }
-
-      function configurerBoutonCard1(lien) {
-        lien.textContent = "Card1";
-        lien.href = "#card1";
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.card1";
-        lien.setAttribute("aria-label", "Récolter un brouillon Card1 pour les parcs prépa sans card1.webp");
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-          demanderEtLancerCard1Parcs();
-        });
-      }
-
-      function estSlotUploadIMGParc(categorie, position) {
-        return categorie.id === "parcs" && Number(position) === SLOT_UPLOAD_IMG_PARC;
-      }
-
-      function configurerBoutonUploadIMG(lien) {
-        lien.textContent = "UploadIMG";
-        lien.href = "#uploadimg";
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.uploadimg";
-        lien.setAttribute(
-          "aria-label",
-          "Uploader de une à six images dans le répertoire GitHub d’un parc"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-          demanderEtLancerUploadIMGParc();
-        });
-      }
-
-      function estSlotHorizonPlanning(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_HORIZON_PLANNING
-        );
-      }
-
-      function configurerBoutonHorizonPlanning(lien) {
-        lien.textContent = "HorizonPlanning";
-        lien.href = urlAdmin(
-          "/ESPACE-ADMIN/B_PARCS/Horizon-Planning.html"
-        );
-        lien.classList.remove(
-          "lcdp-button-primary",
-          "lcdp-button-secondary"
-        );
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.setAttribute(
-          "aria-label",
-          "Ouvrir HorizonPlanning"
-        );
-      }
-
-      function estSlotPlanningParc(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_PLANNING_PARC
-        );
-      }
-
-      function configurerBoutonPlanningParc(lien) {
-        lien.textContent = "Planning parc";
-        lien.href = urlAdmin("/ESPACE-ADMIN/B_PARCS/planning-parc.html");
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute("aria-label", "Programmer le planning d’un parc");
-      }
-
-      function estSlotInsertFamille(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_INSERT_FAMILLE
-        );
-      }
-
-      function configurerBoutonInsertFamille(lien) {
-        lien.textContent = "Accueil IA";
-        lien.href = urlAdmin("/ESPACE-ADMIN/B_PARCS/accueil-ia.html");
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute("aria-label", "Dicter un boost de capacité ou une privatisation");
-      }
-
-      function estSlotAjustFamille(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_AJUST_FAMILLE
-        );
-      }
-
-      function configurerBoutonAjustFamille(lien) {
-        lien.textContent = "AjustFamille";
-        lien.href = "#ajustfamille";
-        lien.classList.remove(
-          "lcdp-button-primary",
-          "lcdp-button-secondary"
-        );
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute(
-          "aria-label",
-          "Ajuster le planning FAMILLE d’un parc"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-
-          ouvrirAjustFamilleDepuisAccueil().catch(async (error) => {
-            const alerte = await ouvrirAlerteLocalisation(
-              "AjustFamille indisponible : " +
-              String(error?.message || error || "")
-            );
-
-            if (alerte) {
-              alerte.afficherOk();
-            }
-          });
-        });
-      }
-
-      function estSlotAjustCoach(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_AJUST_COACH
-        );
-      }
-
-      function configurerBoutonAjustCoach(lien) {
-        lien.textContent = "AjustCoach";
-        lien.href = "#ajustcoach";
-        lien.classList.remove(
-          "lcdp-button-primary",
-          "lcdp-button-secondary"
-        );
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute(
-          "aria-label",
-          "Ajuster le planning COACH d’un parc"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-
-          ouvrirAjustCoachDepuisAccueil().catch(async (error) => {
-            const alerte = await ouvrirAlerteLocalisation(
-              "AjustCoach indisponible : " +
-              String(error?.message || error || "")
-            );
-
-            if (alerte) {
-              alerte.afficherOk();
-            }
-          });
-        });
-      }
-
-      function estSlotAjustDuo(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_AJUST_DUO
-        );
-      }
-
-      function configurerBoutonAjustDuo(lien) {
-        lien.textContent = "AjustDuo";
-        lien.href = "#ajustduo";
-        lien.classList.remove(
-          "lcdp-button-primary",
-          "lcdp-button-secondary"
-        );
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute(
-          "aria-label",
-          "Ajuster le planning DUO d’un parc"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-
-          ouvrirAjustDuoDepuisAccueil().catch(async (error) => {
-            const alerte = await ouvrirAlerteLocalisation(
-              "AjustDuo indisponible : " +
-              String(error?.message || error || "")
-            );
-
-            if (alerte) {
-              alerte.afficherOk();
-            }
-          });
-        });
-      }
-
-      function estSlotPrivatisation(categorie, position) {
-        return (
-          categorie.id === "parcs" &&
-          Number(position) === SLOT_PRIVATISATION
-        );
-      }
-
-      function configurerBoutonPrivatisation(lien) {
-        lien.textContent = "privatisation";
-        lien.href = "#privatisation";
-        lien.classList.remove(
-          "lcdp-button-primary",
-          "lcdp-button-secondary"
-        );
-        lien.classList.add("lcdp-button-orange");
-        lien.removeAttribute("aria-disabled");
-        lien.dataset.permissionCode = "parcs.planning";
-        lien.setAttribute(
-          "aria-label",
-          "Privatiser un parc sur une période précise"
-        );
-
-        lien.addEventListener("click", (event) => {
-          event.preventDefault();
-
-          ouvrirPrivatisationDepuisAccueil().catch(async (error) => {
-            const alerte = await ouvrirAlerteLocalisation(
-              "privatisation indisponible : " +
-              String(error?.message || error || "")
-            );
-
-            if (alerte) {
-              alerte.afficherOk();
-            }
-          });
-        });
+        if (!Array.isArray(data.slots) || data.slots.length !== 192) {
+          throw new Error("Le catalogue du menu ADMIN est indisponible.");
+        }
+        return data.slots;
       }
 
       function estSlotOrange(categorie, position) {
@@ -706,134 +357,129 @@
         grid.dataset.lcdpCategorie = categorie.id;
         grid.innerHTML = "";
 
-        for (
-          let position = 1;
-          position <= (categorie.id === "admin" ? NOMBRE_BOUTONS_ADMIN :
-            (categorie.id === "parcs" ? NOMBRE_BOUTONS_PARCS :
-              (categorie.id === "membres" ? NOMBRE_BOUTONS_MEMBRES :
-                (categorie.id === "coachs" ? NOMBRE_BOUTONS_COACHS : NOMBRE_BOUTONS_PAR_MENU))));
-          position += 1
-        ) {
-          // Parcs : 1 à 24 verts, 25 à 48 orange ; les emplacements libres restent visibles.
+        for (let position = 1; position <= 48; position += 1) {
           const lien = template.content.firstElementChild.cloneNode(true);
           lien.dataset.lcdpPosition = String(position);
+          const slot = slotsServeur.find(item => item.cat === categorie.cat && item.position === position);
+          const libelle = Array.isArray(slot?.label) && slot.label.length
+            ? slot.label : [categorie.fallback + " " + position];
+          libelle.forEach((ligne, index) => {
+            if (index) lien.append(document.createElement("br"));
+            lien.append(document.createTextNode(String(ligne)));
+          });
 
-          // Les anciens emplacements orange sont décalés de huit positions.
-          // Les exceptions de réorganisation déjà en place sont conservées.
-          const originesParc = {
-            1: 3, 2: 1, 7: 2, 8: 4, 9: 12, 10: 9,
-            27: 31, 33: 35, 34: 32
-          };
-          const positionsLiberees = new Set([12, 30, 31, 35]);
-          // Membres : Majorité au slot 8, VT Abo au slot 9, VT Abo € au slot 10,
-          // Suivi des paiements au slot 11, sans modifier leurs liens ni permissions.
-          const originesMembres = { 8: 11, 9: 8, 10: 9, 11: 4 };
-          const positionSource = categorie.id === "parcs"
-            ? (originesParc[position] || position)
-            : (categorie.id === "membres" ? (originesMembres[position] || position)
-              : position);
-          const configuration = (
-            (categorie.id === "parcs" && positionsLiberees.has(position)) ||
-            (categorie.id === "membres" && position === 4) ||
-            (categorie.id === "coachs" && position === 7)
-              ? null
-              : boutonsConfigures.find((bouton) => (
-                  bouton.cat === categorie.cat &&
-                  Number(bouton.position) === positionSource
-                ))
-          );
-
-          if (categorie.id === "parcs" && [3, 4, 5].includes(position)) {
-            const vues = {
-              3: ["TexteParc", "parcs.statut.read"],
-              4: ["ImagParc", "parcs.statut.read"],
-              5: ["AccesParc", "parcs.statut.read"]
-            };
-            const [nom, permission] = vues[position];
-            lien.textContent = nom;
-            lien.href = urlAdmin("/ESPACE-ADMIN/B_PARCS/" + nom + ".html");
-            lien.dataset.permissionCode = permission;
-            lien.removeAttribute("aria-disabled");
-            lien.setAttribute("aria-label", "Ouvrir " + nom);
-          } else if (estSlotCarteParc(categorie, position)) {
-            configurerBoutonCarteParc(lien);
-          } else if (estSlotInvitationsMensuellesParc(categorie, position)) {
-            configurerBoutonInvitationsMensuelles(lien);
-          } else if (estSlotCardParc(categorie, position)) {
-            configurerBoutonCardParc(lien);
-          } else if (estSlotQualificationParc(categorie, position)) {
-            configurerBoutonQualification(lien);
-          } else if (estSlotCard1Parc(categorie, position)) {
-            configurerBoutonCard1(lien);
-          } else if (estSlotUploadIMGParc(categorie, position)) {
-            configurerBoutonUploadIMG(lien);
-          } else if (estSlotHorizonPlanning(categorie, position)) {
-            configurerBoutonHorizonPlanning(lien);
-          } else if (estSlotPlanningParc(categorie, position)) {
-            configurerBoutonPlanningParc(lien);
-          } else if (estSlotInsertFamille(categorie, position)) {
-            configurerBoutonInsertFamille(lien);
-          } else if (estSlotAjustFamille(categorie, position)) {
-            configurerBoutonAjustFamille(lien);
-          } else if (estSlotAjustCoach(categorie, position)) {
-            configurerBoutonAjustCoach(lien);
-          } else if (estSlotAjustDuo(categorie, position)) {
-            configurerBoutonAjustDuo(lien);
-          } else if (estSlotPrivatisation(categorie, position)) {
-            configurerBoutonPrivatisation(lien);
-          } else if (categorie.id === "membres" && position === 4) {
-            // Même vert que les slots actifs ; accès toujours inactif tant qu'aucune page n'est définie.
-            lien.textContent = "Invité et invitant";
-            lien.href = "#";
-            lien.removeAttribute("aria-disabled");
-            lien.setAttribute("aria-label", "Invité et invitant");
-            lien.addEventListener("click", (event) => event.preventDefault());
-          } else if (configuration) {
-            lien.textContent = configuration.label;
-            if (categorie.id === "parcs" && position === 41 && configuration.permission_code === "parcs.convention.cg") {
-              lien.replaceChildren(document.createTextNode("Convention"), document.createElement("br"), document.createTextNode("CG"));
+          // La décision d'activation vient exclusivement du serveur.
+          if (slot?.disponible === true && typeof slot.href === "string" && slot.href.startsWith("/ESPACE-ADMIN/")) {
+            lien.href = urlAdmin(slot.href);
+            lien.setAttribute("aria-label", "Ouvrir " + libelle.join(" "));
+            if (slot.action === "cardparc") {
+              lien.addEventListener("click", event => {
+                event.preventDefault();
+                ouvrirCardParcDepuisAccueil().catch(error =>
+                  informerSlot("CardParc indisponible : " + String(error?.message || error || ""))
+                );
+              });
             }
-            lien.href = urlAdmin(configuration.href);
-            lien.dataset.permissionCode =
-              configuration.permission_code || "";
-            lien.setAttribute(
-              "aria-label",
-              "Ouvrir " + configuration.label
-            );
           } else {
-            const libellesParcReserves = { 18: "Signature parc", 41: "Convention", 42: "Convention", 43: "Convention", 44: "Bénévolat" };
-            const sousLibellesParc = { 41: "CG", 42: "CP", 43: "Annexes" };
-            lien.textContent = categorie.id === "parcs" && libellesParcReserves[position]
-              ? libellesParcReserves[position]
-              : categorie.fallback + " " + position;
-            if (categorie.id === "parcs" && sousLibellesParc[position]) {
-              lien.append(document.createElement("br"), document.createTextNode(sousLibellesParc[position]));
-            }
             lien.href = "#";
             lien.setAttribute("aria-disabled", "true");
-            // Emplacements réservés à la convention et au bénévolat, sans destination tant que les fonctions ne sont pas raccordées.
-            if (categorie.id === "parcs" && [41, 42, 43, 44].includes(position)) {
-              lien.dataset.lcdpEmplacementReserve = "true";
-            }
-
-            lien.addEventListener("click", (event) => {
+            lien.setAttribute("aria-label", libelle.join(" ") + " — indisponible");
+            lien.addEventListener("click", event => {
               event.preventDefault();
+              informerSlot(slot?.message || (menuIndisponible
+                ? "Le menu ADMIN est momentanément indisponible. Actualisez la page."
+                : "Cette fonction n’est pas encore disponible."));
             });
           }
-
           const orange = estSlotOrange(categorie, position);
           lien.classList.remove("lcdp-button-primary", "lcdp-button-secondary", "lcdp-button-orange");
           lien.classList.add(orange ? "lcdp-button-orange" : "lcdp-button-primary");
-          if (categorie.id === "parcs" && orange) {
-            lien.dataset.lcdpGroupeOrange = "true";
-          }
-
+          if (categorie.id === "parcs" && orange) lien.dataset.lcdpGroupeOrange = "true";
           grid.appendChild(lien);
         }
 
         const url = new URL(window.location.href);
         url.searchParams.set("categorie", categorie.id);
         window.history.replaceState(null, "", url);
+      }
+
+      async function informerSlot(message) {
+        try {
+          const alerte = await ouvrirAlerteLocalisation(message);
+          if (alerte) alerte.afficherOk();
+        } catch (_) {
+          window.alert(message);
+        }
+      }
+
+      async function confirmerDeconnexion() {
+        const message = "Confirmez-vous votre déconnexion de l’espace ADMIN ?";
+        const slot = document.getElementById("lcdp-lightbox-slot");
+        if (!slot) return window.confirm(message);
+        try {
+          const fragment = await chargerFragmentObjet("/HTMLBASE/02-alerte.html");
+          slot.replaceChildren(fragment);
+          const texte = slot.querySelector("[data-lcdp-alerte-message]");
+          const confirmer = slot.querySelector("[data-lcdp-alerte-ok]");
+          const fermer = slot.querySelector("[data-lcdp-alerte-close]");
+          if (!texte || !confirmer || !fermer) {
+            slot.replaceChildren();
+            return window.confirm(message);
+          }
+          texte.textContent = message;
+          confirmer.textContent = "Déconnexion";
+          const annuler = document.createElement("button");
+          annuler.type = "button";
+          annuler.className = "lcdp-button lcdp-button-secondary";
+          annuler.textContent = "Annuler";
+          confirmer.before(annuler);
+          return await new Promise(resolve => {
+            const focusAvant = document.activeElement;
+            const onKey = event => {
+              if (event.key === "Escape") { event.preventDefault(); terminer(false); }
+            };
+            function terminer(valeur) {
+              document.removeEventListener("keydown", onKey);
+              slot.replaceChildren();
+              if (focusAvant?.isConnected) focusAvant.focus();
+              resolve(valeur);
+            }
+            confirmer.addEventListener("click", () => terminer(true), {once:true});
+            annuler.addEventListener("click", () => terminer(false), {once:true});
+            fermer.addEventListener("click", () => terminer(false), {once:true});
+            document.addEventListener("keydown", onKey);
+            annuler.focus();
+          });
+        } catch (_) {
+          slot.replaceChildren();
+          return window.confirm(message);
+        }
+      }
+
+      async function deconnecterAdmin(bouton) {
+        if (bouton.dataset.enCours === "true") return;
+        bouton.dataset.enCours = "true";
+        try {
+          if (!await confirmerDeconnexion()) return;
+          const endpoint = String(config.workerLogSessAdminUrl ||
+            config.WORKER_LOG_SESS_ADMIN_URL || window.ADMIN_CONFIG?.API_LOG_SESS_AD || "").replace(/\/+$/, "");
+          if (!endpoint) throw new Error("Service de déconnexion non configuré.");
+          bouton.disabled = true;
+          const response = await fetch(endpoint + "/logout", {
+            method: "POST", credentials: "include", cache: "no-store",
+            headers: {Accept: "application/json"}
+          });
+          const data = await response.json().catch(() => null);
+          if (!response.ok || data?.success !== true) throw new Error("Déconnexion non confirmée. Réessayez.");
+          try { localStorage.removeItem("lcdp-statupark-filtres"); } catch (_) {}
+          window.LCDP_ADMIN_AUTORISATION = null;
+          window.location.replace(urlAdmin("/ESPACE-ADMIN/connexion-admin.html"));
+        } catch (error) {
+          await informerSlot(error?.message || "Déconnexion momentanément indisponible.");
+        } finally {
+          bouton.disabled = false;
+          delete bouton.dataset.enCours;
+        }
       }
 
       async function ouvrirAlerteLocalisation(message, options = {}) {
@@ -3162,6 +2808,13 @@
           list.appendChild(button);
         });
 
+        const deconnexion = document.createElement("button");
+        deconnexion.type = "button";
+        deconnexion.className = "lcdp-button lcdp-button-secondary";
+        deconnexion.textContent = "Déconnexion";
+        deconnexion.addEventListener("click", () => deconnecterAdmin(deconnexion));
+        list.appendChild(deconnexion);
+
         afficherCategorie(categorieInitiale());
       }
 
@@ -3185,7 +2838,13 @@
           return;
         }
 
-        boutonsConfigures = await chargerBoutonsAdmin();
+        try {
+          slotsServeur = await chargerBoutonsAdmin();
+        } catch (error) {
+          menuIndisponible = true;
+          slotsServeur = [];
+          console.error(error);
+        }
 
         await Promise.all([
           initialiserBandeau(),
@@ -3196,6 +2855,9 @@
 
         if (main) {
           main.hidden = false;
+        }
+        if (menuIndisponible) {
+          await informerSlot("Le menu ADMIN est momentanément indisponible. Actualisez la page.");
         }
       }
 
