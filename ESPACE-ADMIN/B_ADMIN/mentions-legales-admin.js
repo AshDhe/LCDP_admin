@@ -10,7 +10,7 @@
   const CG_REFERENCE=CONVENTION_CG&&!CG_PARC&&CG_PARAMS.get("referentiel")==="1";
   const CG_LISTE=CONVENTION_CG&&!CG_PARC&&!CG_REFERENCE;
   const CG_UUID=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-  let parcCgChoisi=null, listeCgOccupee=false;
+  let parcCgChoisi=null, listeCgOccupee=false, propositionCg=null;
   function cheminEditing(path){
     if(!CONVENTION_CG||!CG_PARC)return path;
     const base="/admin/convention-parc-cg";
@@ -579,9 +579,11 @@
         if(!Array.isArray(data.versions))throw new Error("Inventaire des versions inexploitable.");
         afficherListeCgv(data);
         if(CG_PARC){
-          const enAttente=data.versions.some(v=>!v.valide_le);
-          const disponible=parcCgChoisi?.eligible===true&&!enAttente;
-          rendreDisponibiliteCgv(disponible,enAttente?"Une proposition reste à valider. Consultez le suivi du parc pour une relance.":disponible?"":"Le responsable maître n’est pas encore éligible à l’envoi.");
+          propositionCg=data.versions.find(v=>!v.valide_le&&!v.remplace_le)||null;
+          const disponible=parcCgChoisi?.eligible===true;
+          const b=parCgv("[data-cgv-creer-version]");
+          if(b)b.textContent=propositionCg?"Remplacer et envoyer pour validation":"Enregistrer et envoyer pour validation";
+          rendreDisponibiliteCgv(disponible,!disponible?"Le responsable maître n’est pas encore éligible à l’envoi.":propositionCg?"Une proposition reste à valider. Enregistrez une rédaction modifiée pour la remplacer, ou relancez le lien depuis la liste des parcs.":"");
         }else rendreDisponibiliteCgv(true);
         return true;
       }catch(e){
@@ -898,7 +900,7 @@
     parCgv("[data-cgv-versions-etat]").textContent=data.versions.length?"Révisions archivées pour "+parcCgChoisi.parc+".":"Aucune révision officielle pour ce parc.";
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
-      card.append(elementCgv("h2","lcdp-boxtext__title","Révision CG "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):" — À valider")));
+      card.append(elementCgv("h2","lcdp-boxtext__title","Révision CG "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?" — Remplacée le "+dateHeureCg(v.remplace_le):" — À valider")));
       const actions=elementCgv("div","lcdp-editeur-contenu__ordre");
       actions.append(boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
       actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
@@ -919,11 +921,13 @@
       lireDocumentLocal();
       const p=parcCgChoisi,m=maitreCg(p);
       if(!m)throw Error("Le responsable maître n’est pas éligible à l’envoi.");
-      if(!await demanderConfirmationVersion("Enregistrer et transmettre les CG ?","Une révision propre au parc "+p.parc+" est archivée puis transmise à "+m.emailresp+". Le lien est valable 48 heures."))return;
+      const precedente=propositionCg;
+      if(!await demanderConfirmationVersion(precedente?"Remplacer la proposition CG ?":"Enregistrer et transmettre les CG ?",precedente?"La révision "+precedente.revision+" de "+p.parc+" est remplacée si son contenu change. L’ancien lien est invalidé. Les acceptations strictement inchangées sont reportées pour le même responsable. Le nouveau lien est valable 48 heures sans prolonger le délai de grâce initial.":"Une révision propre au parc "+p.parc+" est archivée puis transmise à "+m.emailresp+". Le lien est valable 48 heures."))return;
       if(!await synchroniserBrouillon())return;
-      const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version}});
+      const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,...(precedente?{remplacer_id:precedente.id}:{})}});
       if(!CG_UUID(d.id)||d.idparc!==CG_PARC)throw Error("Création non confirmée.");
       id=d.id;
+      if(d.deja_creee){await actualiserVersionsCgv();afficherStatus("Proposition inchangée. Utilisez la liste des parcs pour relancer le lien si nécessaire.","saved");return;}
       const envoi=await envoyerCg(p,id);
       await actualiserVersionsCgv();
       afficherStatus("Révision CG enregistrée et invitation envoyée.","saved");
