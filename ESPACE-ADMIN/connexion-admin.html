@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-lcdp-css="c085 c034 c033 c037 c041 c040 c036 c038">
 <head>
   <meta charset="utf-8">
 
@@ -73,7 +73,7 @@
         return construireUrl(objetBase, path);
       };
 
-      ["/CSSBASE/cssbase.css", "/CSSBASE/lcdp-central-mobile-first.css"].forEach((path) => {
+      ["/CSSBASE/cssbase.css","/CSSBASE/lcdp-bandeau-nav.css","/CSSBASE/lcdp-menu-burger.css","/CSSBASE/lcdp-footer.css","/CSSBASE/lcdp-accueil.css","/CSSBASE/lcdp-planifier-page.css","/CSSBASE/lcdp-admin-layout.css","/CSSBASE/lcdp-ecrans-systeme.css","/CSSBASE/lcdp-wrapper.css","/CSSBASE/lcdp-bouton-lien-picto.css","/CSSBASE/lcdp-boite-dialogue.css","/CSSBASE/lcdp-formulaire.css","/CSSBASE/lcdp-box-texte.css","/CSSBASE/parc.css","/CSSBASE/lcdp-liste-card.css","/CSSBASE/lcdp-card-parc.css","/CSSBASE/lcdp-card-jour.css","/CSSBASE/lcdp-objets-specifiques.css","/CSSBASE/lcdp-image.css","/CSSBASE/lcdp-attente.css"].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
           window.LCDP_urlObjet(path) +
@@ -89,37 +89,115 @@
         );
       });
 
-      [].forEach((path) => {
-        document.write(
-          '<link rel="stylesheet" href="' +
-          window.LCDP_urlAdmin(path) +
-          '">'
-        );
-      });
-
 
     })();
   </script>
 </head>
-<body class="lcdp-page-connexion-admin">
-  <div class="lcdp-site-page">
-
-    <div id="lcdp-bandeau-slot"></div>
-
+<body class="lcdp-page-connexion-admin lcdp-app-page">
+  <div class="lcdp-site-page lcdp-app-wrapper lcdp-app-wriper--sans">
     <main class="lcdp-site-main">
-      <section class="lcdp-page-section" aria-label="Connexion admin">
+      <section class="lcdp-page-section" aria-label="Connexion au compte administrateur">
         <div class="lcdp-page-container">
-          <div class="lcdp-page-content">
+          <section
+            class="lcdp-component lcdp-box-formulaire-page lcdp-box-formulaire-page--compact"
+            data-lcdp-box-formulaire-page
+          >
+            <div class="lcdp-box-formulaire-page__inner">
 
-            <div id="lcdp-formulaire-connexion-admin-slot"></div>
+              <form
+                id="formulaire-connexion-admin"
+                method="post"
+                class="lcdp-box-formulaire"
+                novalidate
+              >
+                <header class="lcdp-box-formulaire__header">
+                  <h1 class="lcdp-box-formulaire__title">
+                    Connexion admin
+                  </h1>
 
-          </div>
+                  <p class="lcdp-box-formulaire__subtitle">
+                    Accédez à votre compte administrateur
+                  </p>
+                </header>
+
+                <div class="lcdp-box-formulaire__fields">
+
+                  <div class="lcdp-box-champ-formulaire">
+                    
+                    <div class="lcdp-box-champ-formulaire__control">
+                      <input
+                        type="email"
+                        id="adminemail"
+                        name="adminemail"
+                        aria-label="Identifiant e-mail de votre compte administrateur"
+                        placeholder="Identifiant e-mail de votre compte administrateur"
+                        autocomplete="username"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required
+                      >
+                    </div>
+                  </div>
+
+                  <div class="lcdp-box-champ-formulaire">
+                    
+                    <div class="lcdp-box-champ-formulaire__control">
+                      <input
+                        type="password"
+                        id="adminpwd"
+                        name="adminpwd"
+                        aria-label="Mot de passe de votre compte administrateur"
+                        placeholder="Mot de passe de votre compte administrateur"
+                        autocomplete="current-password"
+                        required
+                      >
+
+                      <label
+                        class="lcdp-box-champ-formulaire__checkbox-line"
+                        for="afficher-mdp-admin"
+                      >
+                        <input
+                          type="checkbox"
+                          id="afficher-mdp-admin"
+                        >
+                        <span>Afficher le mot de passe</span>
+                      </label>
+                    </div>
+                  </div>
+
+                </div>
+
+                  <div class="lcdp-box-formulaire__actions">
+                    <button
+                      type="submit"
+                      id="bouton-valider-formulaire"
+                      disabled
+                      class="lcdp-button-logo"
+                      aria-label="Connexion"
+                      data-lcdp-tooltip="Connexion"
+                    >
+                    <img
+                      class="lcdp-button-logo__image"
+                      src="https://lacleduparc.fr/OBJET/IMAG/LOGO/logo-bouton-navigation-192.webp"
+                      data-site-src="/OBJET/IMAG/LOGO/logo-bouton-navigation-192.webp"
+                      alt=""
+                      aria-hidden="true"
+                    >
+                      <span class="lcdp-sr-only">Connexion</span>
+                    </button>
+                  </div>
+
+              </form>
+
+            </div>
+          </section>
+
+          <noscript>JavaScript est nécessaire pour se connecter.</noscript>
+          <p id="lcdp-connexion-statut" class="lcdp-box-formulaire__note" role="status">Initialisation de la connexion…</p>
         </div>
       </section>
     </main>
-
     <div id="lcdp-lightbox-slot"></div>
-
   </div>
 
   <script>
@@ -180,82 +258,8 @@
         return template.content.cloneNode(true);
       }
 
-      function chargerFragmentAdmin(path) {
-        return chargerFragment(
-          urlAdmin(path),
-          "Fragment ADMIN " + path
-        );
-      }
-
       function chargerFragmentObjet(path) {
-        return chargerFragment(
-          urlObjet(path),
-          "Fragment OBJET " + path
-        );
-      }
-
-      function chargerScriptAdminUneFois(path) {
-        const src = urlAdmin(path);
-
-        if (
-          document.querySelector(
-            `script[data-lcdp-script-admin="${path}"]`
-          )
-        ) {
-          return Promise.resolve();
-        }
-
-        return new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = src;
-          script.defer = true;
-          script.dataset.lcdpScriptAdmin = path;
-          script.onload = resolve;
-          script.onerror = () => reject(
-            new Error("Script ADMIN introuvable : " + path)
-          );
-          document.body.appendChild(script);
-        });
-      }
-
-      async function initialiserBandeau() {
-        const slot = document.getElementById("lcdp-bandeau-slot");
-
-        if (!slot) {
-          return;
-        }
-
-        slot.innerHTML = "";
-
-        const fragment = await chargerFragmentAdmin(
-          "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-        );
-
-        slot.appendChild(fragment);
-        appliquerRoutes(slot);
-      }
-      function chargerScriptObjetUneFois(path) {
-        const src = urlObjet(path);
-
-        if (
-          document.querySelector(
-            `script[data-lcdp-script-objet="${path}"]`
-          )
-        ) {
-          return Promise.resolve();
-        }
-
-        return new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = src;
-          script.defer = true;
-          script.dataset.lcdpScriptObjet = path;
-          script.onload = resolve;
-          script.onerror = () => reject(
-            new Error("Script OBJET introuvable : " + path)
-          );
-          document.body.appendChild(script);
-        });
+        return chargerFragment(urlObjet(path), "Fragment OBJET " + path);
       }
 
       window.LCDP_afficherAlerte =
@@ -322,73 +326,16 @@
           return true;
         };
 
-      async function initialiserFormulaireConnexion() {
-        await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
-
-        if (typeof window.LCDP_creerFormulaire !== "function") {
-          throw new Error("Créateur de formulaire V3 indisponible.");
+      appliquerRoutes();
+      const formulaire = document.getElementById("formulaire-connexion-admin");
+      formulaire.addEventListener("submit", event => {
+        if (formulaire.dataset.connexionInitialisee !== "true") {
+          event.preventDefault();
+          window.alert("Le formulaire de connexion est indisponible. Rechargez la page.");
         }
-
-        await window.LCDP_creerFormulaire(
-          "lcdp-formulaire-connexion-admin-slot",
-          {
-            id: "formulaire-connexion-admin",
-            ariaLabel: "Connexion admin",
-            titre: "Connexion admin",
-            sousTitre: "Accédez à l’espace d’administration",
-            champs: [
-              {
-                label: "Identifiant admin",
-                type: "email",
-                id: "adminemail",
-                name: "adminemail",
-                placeholder: "Email",
-                autocomplete: "username",
-                required: true
-              },
-              {
-                label: "Mot de passe",
-                type: "password",
-                id: "adminpwd",
-                name: "adminpwd",
-                placeholder: "Mot de passe",
-                autocomplete: "current-password",
-                required: true
-              },
-              {
-                label: "Affichage",
-                type: "checkbox",
-                id: "afficher-mdp-admin",
-                name: "afficher-mdp-admin",
-                checkboxLabel: "Afficher le mot de passe"
-              }
-            ],
-            bouton: {
-              id: "bouton-valider-formulaire",
-              type: "submit",
-              label: "Connexion",
-              style: "lcdp-button-primary"
-            }
-          }
-        );
-      }
-
-      async function initialiserPage() {
-        try {
-          await initialiserBandeau();
-        } catch (error) {
-          console.error("Chargement du bandeau admin impossible :", error);
-        }
-        await initialiserFormulaireConnexion();
-        await chargerScriptAdminUneFois(
-          "/ESPACE-ADMIN/connexion-admin.js"
-        );
-      }
-
-      initialiserPage().catch((error) => {
-        console.error(error);
       });
     })();
   </script>
+  <script src="./connexion-admin.js"></script>
 </body>
 </html>
