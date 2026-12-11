@@ -54,24 +54,21 @@
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
             <div id="lcdp-menu-gauche-admin-slot"></div>
-            <div>
-              <div id="lcdp-ficheparc-liste" class="lcdp-admin-page-content">
+            <div class="lcdp-admin-page-content">
+              <div id="lcdp-ficheparc-liste">
                 <div class="lcdp-stack">
                 <h1>Fiche Parc</h1>
                 <p>Filtrez par département ou recherchez un parc, puis cliquez sur l’icône de fiche pour consulter son aperçu.</p>
                 <div id="lcdp-table-lecture-admin-slot"></div>
                 </div>
               </div>
-              <section id="lcdp-ficheparc-apercu" class="lcdp-page-header lcdp-hidden" aria-label="Aperçu de la fiche parc" hidden>
-                <div class="lcdp-page-header">
-                <h2 class="lcdp-box-formulaire__title" id="lcdp-ficheparc-apercu-nom"></h2>
+              <section id="lcdp-ficheparc-apercu" class="lcdp-page-content lcdp-stack lcdp-hidden" aria-label="Aperçu de la fiche parc" hidden>
                 <div class="lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales">
                   <button type="button" id="lcdp-ficheparc-retour" class="lcdp-button--compact lcdp-button--neutre">Retour à la liste des parcs</button>
                   <a id="lcdp-ficheparc-ouvrir" class="lcdp-button--compact lcdp-button--neutre" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le lien public</a>
                 </div>
-                <p id="lcdp-ficheparc-apercu-statut" role="status" aria-live="polite"></p>
-                </div>
-                <div id="lcdp-ficheparc-contenu" class="lcdp-page-header"></div>
+                <div id="lcdp-ficheparc-contenu"></div>
+                <p id="lcdp-ficheparc-apercu-statut" class="lcdp-text-muted" role="status" aria-live="polite" hidden></p>
                 <div id="lcdp-lightbox-slot"></div>
               </section>
             </div>

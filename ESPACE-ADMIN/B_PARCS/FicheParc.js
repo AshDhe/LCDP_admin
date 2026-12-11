@@ -72,10 +72,12 @@
     const operation=++operationApercu;
     const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
     contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
-    $("lcdp-ficheparc-apercu-nom").textContent="";
-    $("lcdp-ficheparc-apercu-nom").hidden=false;
-    statut.textContent="Chargement…";
-    $(LISTE_ID).hidden=true;$(APERCU_ID).hidden=false;$(APERCU_ID).classList.remove("lcdp-hidden");
+    statut.textContent="";statut.hidden=true;
+    $(APERCU_ID).hidden=true;$(APERCU_ID).classList.add("lcdp-hidden");
+    function afficherApercu(){
+      $(LISTE_ID).hidden=true;
+      $(APERCU_ID).hidden=false;$(APERCU_ID).classList.remove("lcdp-hidden");
+    }
     try{
       const endpoint=String(config.workerParcAdminUrl||config.WORKER_PARC_ADMIN_URL||window.ADMIN_CONFIG?.API_PARC_ADMIN||"").replace(/\/+$/,"");
       if(!endpoint)throw Error("Service administrateur indisponible.");
@@ -94,8 +96,12 @@
       if(operation!==operationApercu)return;
       const module=window.LCDP_FicheParc;
       if(typeof module?.rendreDansConteneur!=="function")throw Error("Moteur de fiche indisponible.");
-      // Transmission des seuls champs éditoriaux utiles à la présentation.
-      const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,espacereserve:p.espacereserve,entreeparc:p.entreeparc,texteOuvertureMois:p.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:p.photoseditorial,accesfiche:p.accesfiche};
+      // L'accès à la fiche administrative reste indépendant du statut.
+      // Les textes éditoriaux ne sont présentés comme une fiche publique que
+      // pour les statuts déjà admis par le parcours public. Aucune donnée n'est supprimée.
+      const fichePubliqueDisponible=["enligne","prepa"].includes(p.statut);
+      const edito=fichePubliqueDisponible?p:{};
+      const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:edito.prez,exterieur:edito.exterieur,espacereserve:edito.espacereserve,entreeparc:edito.entreeparc,texteOuvertureMois:edito.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:edito.photoseditorial,accesfiche:edito.accesfiche};
       const fragmentShift=await chargerFragment(urlObjet("/HTMLBASE/04-shift-detail-parc.html"),"Enveloppe fiche parc");
       if(operation!==operationApercu)return;
       const shift=fragmentShift.querySelector("[data-lcdp-box-shift-detail-parc]");
@@ -105,23 +111,22 @@
       shift.dataset.lcdpShiftVue="fiche";
       shift.removeAttribute("role");shift.removeAttribute("aria-modal");
       shift.querySelector("[data-lcdp-shift-detail-parc-close]")?.remove();
-      // Même enveloppe et même hiérarchie que la fiche dans le parcours Membre/Public.
-      const wrapper=document.createElement("div");wrapper.className="lcdp-app-wrapper";
-      const main=document.createElement("div");main.className="lcdp-site-main";
-      main.setAttribute("role","region");main.setAttribute("aria-label","Fiche du parc");
-      const section=document.createElement("section");section.className="lcdp-page-section";
+      // Réutiliser le Shift commun sans imbriquer un second écran applicatif.
+      // La largeur de lecture est celle de lcdp-page-content, dans le cadre Admin.
       const slot=document.createElement("div");slot.id="lcdp-fiche-parc-slot";
-      slot.append(shift);section.append(slot);main.append(section);wrapper.append(main);
+      slot.append(shift);
       await module.rendreDansConteneur(hote,parc,{modeUsage:"consultation-admin",construireUrlObjet:urlObjet,chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),masquerBoutonFermer:true,onPartager:()=>{}});
       if(operation!==operationApercu)return;
       hote.querySelectorAll("[data-lcdp-fiche-parc-action-partager],[data-lcdp-fiche-parc-action-planning],[data-lcdp-fiche-parc-action-planifier]").forEach(n=>n.remove());
-      contenu.replaceChildren(wrapper);
-      statut.textContent="";
-      $("lcdp-ficheparc-apercu-nom").hidden=true;
-      if(["enligne","prepa"].includes(p.statut)){
+      contenu.replaceChildren(slot);
+      if(fichePubliqueDisponible){
         lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
+      }else{
+        statut.textContent="Statut : "+String(p.statut||"non renseigné")+" — contenu éditorial hors aperçu public.";
+        statut.hidden=false;
       }
-    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger l’aperçu.";}}
+      afficherApercu();
+    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger l’aperçu.";statut.hidden=false;afficherApercu();}}
   }
 
   function installerPictogrammes(tableSlot) {
