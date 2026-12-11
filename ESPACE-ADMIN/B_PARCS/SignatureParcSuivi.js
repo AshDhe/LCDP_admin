@@ -44,13 +44,18 @@
     slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?adm(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
     slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(String(n.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
   }
+  async function footer(){
+    const slot=document.getElementById("lcdp-footer-slot");
+    slot.replaceChildren(await fragment(window.LCDP_urlObjet("/HTMLBASE/02-footer.html")));
+    slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?adm(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
+  }
   function action(t,fn,libelle){const b=elem("button",t,"lcdp-table-lecture-admin__cell-action");b.type="button";if(libelle)b.setAttribute("aria-label",libelle);b.addEventListener("click",fn);return b;}
   function afficherLignes(rows,cols){
     const body=document.querySelector("#lcdp-table-lecture-admin-slot [data-lcdp-table-lecture-admin-body]"),f=document.createDocumentFragment();
     for(const p of rows){
       const tr=elem("tr");
       for(const {key:k} of cols){
-        const td=elem("td");td.dataset.resparcCol=k;
+        const td=elem("td");
         if(k==="parc"||k==="encours"||(k==="valide"&&p.convention_valide)){
           const b=action(valeur(p,k),()=>ouvrir(p,b,k==="valide"?"valide":"encours"),"Consulter "+p.parc+" — "+valeur(p,k));td.append(b);
         }else if(k==="envoyer"){
@@ -67,10 +72,9 @@
     const slot=document.getElementById("lcdp-table-lecture-admin-slot");slot.replaceChildren(await fragment(adm("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
     const scroll=slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
     scroll.hidden=false;scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Conventions par parc, deux premières colonnes figées");
-    scroll.querySelector("table").id="lcdp-signature-table";
     tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource:"parcs-signatures-suivi",columns:schema,
       head:slot.querySelector("[data-lcdp-table-lecture-admin-head]"),sortsRow:slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
-      getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true,floatingMulti:true,rememberFilters:true});
+      getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true});
   }
   async function actualiser(){
     if(occupe)return;occupe=true;el("actualiser").disabled=true;
@@ -147,7 +151,7 @@
   async function demarrer(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
     if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")throw Error("Accès réservé à l’administrateur principal.");
-    await Promise.all([bandeau(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"}),table()]);
+    await Promise.all([bandeau(),footer(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"}),table()]);
     document.getElementById("lcdp-signature-initialisation").hidden=true;document.getElementById("lcdp-main-admin").hidden=false;
     el("actualiser").addEventListener("click",actualiser);el("retour").addEventListener("click",fermer);el("pdf").addEventListener("click",pdf);await actualiser();
   }

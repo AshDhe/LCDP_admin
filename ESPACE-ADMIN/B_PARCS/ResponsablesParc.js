@@ -27,10 +27,6 @@
   function texte(v) {
     return v == null || String(v).trim() === "" ? "—" : String(v).trim();
   }
-  function normaliser(v) {
-    return String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .toLocaleLowerCase("fr").trim();
-  }
   function formaterDate(v) {
     if (!v) return "—";
     const d = new Date(v);
@@ -184,56 +180,34 @@
     throw Error("Liste trop longue : pagination incomplète.");
   }
 
-  function rafraichirDepartements() {
-    const select = parId("departement");
-    const ancien = select.value;
-    select.querySelectorAll("option:not(:first-child)").forEach(el => el.remove());
-    const departements = [...new Set(toutes.map(r => String(r.dptmt || "").trim())
-      .filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr", {numeric:true}));
-    for (const dpt of departements) {
-      const option = document.createElement("option");
-      option.value = dpt; option.textContent = dpt;
-      select.appendChild(option);
-    }
-    if (departements.includes(ancien)) select.value = ancien;
+  const tableSlot = () => document.getElementById("lcdp-table-lecture-admin-slot");
+  const tablePart = nom => tableSlot().querySelector("[data-lcdp-table-lecture-admin-"+nom+"]");
+  async function chargerFragment(url, slot) {
+    const r=await fetch(url,{credentials:"same-origin",cache:"no-cache",signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error("Objet commun indisponible.");
+    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
+    slot.replaceChildren(t.content.cloneNode(true));
   }
-
-  function compte(libelle, nombre) {
-    const el = document.createElement("div");
-    const label = document.createElement("span");
-    const valeur = document.createElement("strong");
-    label.textContent = libelle;
-    valeur.textContent = new Intl.NumberFormat("fr-FR").format(nombre);
-    el.append(label, valeur);
-    return el;
+  async function chargerFooter() {
+    const slot=document.getElementById("lcdp-footer-slot");
+    await chargerFragment(obj("/HTMLBASE/02-footer.html"),slot);
+    slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?adm(n.dataset.siteHref):pub(n.dataset.siteHref));
   }
-
-  function rafraichirChiffres() {
-    const zone = parId("chiffres");
-    const nombre = critere => toutes.filter(critere).length;
-    zone.replaceChildren(
-      compte("Responsables référencés", toutes.length),
-      compte("Avec parc attribué", nombre(r => r.parc_attribue === "Oui")),
-      compte("Sans parc attribué", nombre(r => r.parc_attribue === "Non")),
-      compte("Email validé", nombre(r => r.email_valide === "Oui"))
-    );
-    zone.hidden = false;
-  }
-
-
-  function lignesFiltrees() {
-    const dpt=parId("departement").value;
-    const saisie=normaliser(parId("recherche").value);
-    return toutes.filter(r=>(!dpt||String(r.dptmt||"")===dpt)&&(!saisie||normaliser([r.nomresp,r.prenomresp,r.emailresp,r.parc,r.origine,r.statut,r.telresp].join(" ")).includes(saisie)));
+  async function chargerTable() {
+    await chargerFragment(adm("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"),tableSlot());
+    const scroll=tablePart("scroll");
+    scroll.tabIndex=0;scroll.setAttribute("role","region");
+    scroll.setAttribute("aria-label","Responsables de parc, deux premières colonnes figées");
   }
   function afficherEntetes() {
     if(tableau){tableau.actualiser();return;}
+    tablePart("scroll").hidden=false;
     const schema=(estRoot()?[["activation","Activation"],...colonnes]:colonnes).map(([key,label])=>({key,label}));
     tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({
-      head:parId("entetes"),sortsRow:parId("tris"),filtersRow:parId("filtres-colonnes"),
-      resource:ressource,columns:schema,getRows:()=>toutes,getFilteredRows:lignesFiltrees,getValue:valeur,
+      head:tablePart("head"),sortsRow:tablePart("sorts"),filtersRow:tablePart("filters"),
+      resource:ressource,columns:schema,getRows:()=>toutes,getValue:valeur,
       sortValue:(r,k)=>k==="datecreation"||k==="dateemailvalid"?(Date.parse(r[k])||0):valeur(r,k),
-      scrollTop:true,floatingMulti:true,rememberFilters:true,
+      scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true,
       renderRows:afficherLignes
     });
   }
@@ -243,7 +217,7 @@
     for(const item of lignes){
       const tr=document.createElement("tr");
       for(const {key:cle} of schema){
-        const td=document.createElement("td");td.dataset.resparcCol=cle;
+        const td=document.createElement("td");
         if(cle==="activation"){
           const libelle=valeur(item,cle),renvoi=libelle==="Relancer";
           if(renvoi||libelle==="Activer"){
@@ -262,7 +236,7 @@
       }
       fragment.append(tr);
     }
-    parId("lignes").replaceChildren(fragment);parId("vide").hidden=lignes.length>0;
+    tablePart("body").replaceChildren(fragment);tablePart("empty").hidden=lignes.length>0;
   }
   function statutFiche(message,erreur=false){
     const n=parId("fiche-statut");n.textContent=message;n.setAttribute("role",erreur?"alert":"status");
@@ -327,9 +301,8 @@
         (Date.parse(b.datecreation) || 0) - (Date.parse(a.datecreation) || 0)
         || String(a.nomresp || "").localeCompare(String(b.nomresp || ""), "fr")
       );
-      rafraichirDepartements(); afficherEntetes();
-      rafraichirChiffres(); rendre();
-      afficherStatut(toutes.length + " responsable(s) consultable(s)."+(estRoot()&&!activationDisponible?" Service d’invitation indisponible.":""));
+      afficherEntetes();
+      afficherStatut(toutes.length + " responsable(s) · "+toutes.filter(r=>r.parc_attribue==="Oui").length+" avec parc · "+toutes.filter(r=>r.parc_attribue==="Non").length+" sans parc · "+toutes.filter(r=>r.email_valide==="Oui").length+" e-mails validés."+(estRoot()&&!activationDisponible?" Service d’invitation indisponible.":""));
     } catch (erreur) {
       console.error("Administration ResponsablesParc", erreur);
       afficherStatut(String(erreur?.message || "Lecture impossible."), true);
@@ -341,11 +314,9 @@
     if (!guard || typeof guard.verifierAccesPageAdmin !== "function")
       throw Error("Contrôle d'accès administrateur indisponible.");
     if (!await guard.verifierAccesPageAdmin()) return;
-    await Promise.all([chargerBandeau(), chargerMenu()]);
+    await Promise.all([chargerBandeau(), chargerMenu(), chargerTable(), chargerFooter()]);
     document.getElementById("lcdp-main-admin").hidden = false;
     parId("actualiser").addEventListener("click", actualiser);
-    parId("departement").addEventListener("change", rendre);
-    parId("recherche").addEventListener("input", rendre);
     parId("retour").addEventListener("click",fermerFiche);
     parId("fiche-form").addEventListener("submit",enregistrerFiche);
     await actualiser();
