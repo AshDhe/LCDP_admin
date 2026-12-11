@@ -267,37 +267,13 @@
 
 
 
-/* Source PUBLIC : lcdp-wrapper.css, ligne 1308 */
-:where(html[data-lcdp-css~="c002"]) .lcdp-admin-page-content {
-  width: 100%;
-  min-width: 0;
-  padding: var(--lcdp-space-3);
-  border: 1px solid var(--lcdp-color-border);
-  border-radius: var(--lcdp-radius-medium);
-  background: var(--lcdp-color-surface);
-  box-shadow: var(--lcdp-shadow-soft);
-}
 
-/* Source PUBLIC : lcdp-wrapper.css, ligne 1319 */
-:where(html[data-lcdp-css~="c002"]) .lcdp-admin-page-content {
-  min-width: 0;
-}
 
-/* Source PUBLIC : lcdp-wrapper.css, ligne 1332 */
-:where(html[data-lcdp-css~="c001"]) .lcdp-admin-page-content {
-  width: 100%;
-  min-width: 0;
-  padding: var(--lcdp-space-3);
-  border: 1px solid var(--lcdp-color-border);
-  border-radius: var(--lcdp-radius-medium);
-  background: var(--lcdp-color-surface);
-  box-shadow: var(--lcdp-shadow-soft);
-}
 
-/* Source PUBLIC : lcdp-wrapper.css, ligne 1343 */
-:where(html[data-lcdp-css~="c001"]) .lcdp-admin-page-content {
-  min-width: 0;
-}
+
+
+
+
 
 /* Styles locaux ADMIN : priorité historique conservée sur les variantes précédentes. */
 .lcdp-menu-gauche-admin {
@@ -352,8 +328,7 @@
   }
 }
 
-.lcdp-menu-centre-admin,
-.lcdp-admin-page-content {
+.lcdp-menu-centre-admin {
   width: 100%;
   min-width: 0;
   padding: var(--lcdp-space-3);
@@ -363,8 +338,7 @@
   box-shadow: var(--lcdp-shadow-soft);
 }
 
-.lcdp-menu-centre-admin__contenu,
-.lcdp-admin-page-content {
+.lcdp-menu-centre-admin__contenu {
   min-width: 0;
 }
 

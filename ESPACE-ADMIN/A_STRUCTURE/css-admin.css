@@ -22,6 +22,15 @@
 
 /* STRUCTURE DES PAGES ADMIN */
 
+/* Paramètres de densité du gabarit Admin, consommés par les objets génériques. */
+body.lcdp-page-admin-interieure {
+  --lcdp-button-action-width: auto;
+  --lcdp-button-action-margin: 0;
+  --lcdp-button-action-radius: var(--lcdp-radius-small);
+  --lcdp-form-action-min-height: 32px;
+  --lcdp-form-action-padding: 6px 12px;
+}
+
 .lcdp-page-accueil-admin .lcdp-page-section,
 .lcdp-page-admin-interieure .lcdp-page-section {
   padding-top: var(--lcdp-space-3);
@@ -86,6 +95,16 @@
   
 }
 
+.lcdp-admin-page-content {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
 /* Structure commune des tableaux administratifs */
 .lcdp-table-lecture-admin {
   position: relative;
@@ -94,10 +113,11 @@
   max-width: 100%;
   width: 100%;
   min-height: 72px;
-  padding: var(--lcdp-space-2);
+  padding: var(--lcdp-space-3);
   border: 1px solid var(--lcdp-color-border);
-  border-radius: var(--lcdp-radius-small);
+  border-radius: var(--lcdp-radius-medium);
   background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
 }
 
 .lcdp-table-lecture-admin__scroll {
@@ -198,7 +218,6 @@
   left: var(--lcdp-frozen-first);
   box-shadow: 3px 0 0 var(--lcdp-color-border);
 }
-.lcdp-admin-page-content { min-width: 0; }
 .lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] .lcdp-table-lecture-admin__column-position {
   display: block;
   margin: 3px 0 0;

@@ -37,22 +37,22 @@
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
             <div id="lcdp-menu-gauche-admin-slot"></div>
-            <div class="lcdp-admin-page-content">
-              <section id="lcdp-responsablesparc-fiche" hidden aria-labelledby="lcdp-responsablesparc-fiche-titre">
+            <div>
+              <section class="lcdp-admin-page-content" id="lcdp-responsablesparc-fiche" hidden aria-labelledby="lcdp-responsablesparc-fiche-titre">
                 <header class="lcdp-box-formulaire__header">
-                  <div><h2 id="lcdp-responsablesparc-fiche-titre">Fiche RESPARC</h2><p id="lcdp-responsablesparc-fiche-identite"></p></div>
+                  <div><h2 class="lcdp-box-formulaire__title" id="lcdp-responsablesparc-fiche-titre">Fiche RESPARC</h2><p class="lcdp-box-formulaire__subtitle" id="lcdp-responsablesparc-fiche-identite"></p></div>
                   <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-responsablesparc-retour">Retour à la liste</button>
                 </header>
                 <p id="lcdp-responsablesparc-fiche-parcs"></p>
                 <p id="lcdp-responsablesparc-fiche-statut" role="status" aria-live="polite"></p>
-                <form id="lcdp-responsablesparc-fiche-form" class="lcdp-box-formulaire">
+                <form id="lcdp-responsablesparc-fiche-form" class="lcdp-box-formulaire lcdp-box-formulaire--integre">
                   <div class="lcdp-box-formulaire__fields">
                     <div class="lcdp-box-champ-formulaire">
                       <div class="lcdp-box-champ-formulaire__label-zone"><label for="lcdp-responsablesparc-fiche-tel">Téléphone du responsable</label></div>
                       <div class="lcdp-box-champ-formulaire__control"><input type="tel" id="lcdp-responsablesparc-fiche-tel" maxlength="40" autocomplete="tel"></div>
                     </div>
                   </div>
-                  <div class="lcdp-box-formulaire__actions"><button type="submit" class="lcdp-button lcdp-button-primary" id="lcdp-responsablesparc-fiche-enregistrer" disabled>Enregistrer</button></div>
+                  <div class="lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales"><button type="submit" class="lcdp-button lcdp-button-primary" id="lcdp-responsablesparc-fiche-enregistrer" disabled>Enregistrer</button></div>
                 </form>
               </section>
               <div id="lcdp-responsablesparc-liste">
