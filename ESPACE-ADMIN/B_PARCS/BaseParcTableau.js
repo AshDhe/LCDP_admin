@@ -2,7 +2,7 @@
   "use strict";
   const schema=[
     ["dptmt","Département"],["nom","Nom du parc"],["ficheparc","Fiche parc"],["arrdmt","Arrondissement"],["statut","Statut"],["datestatut","Date du statut"],
-    ["emailresp","E-mail RESPARC"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["tiktok","TikTok"],["abbaye","Abbaye"]
+    ["emailresp","E-mail RESPARC"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["nomparccontact","Nom du parc (RESPARC)"],["tiktok","TikTok"],["abbaye","Abbaye"]
   ].map(([key,label])=>key==="ficheparc"
     // Réutilise le gabarit de largeur de la colonne d'action existante (88 px).
     ?{key,label,layoutKey:"parc_attribue",sortable:false,filterable:false}
@@ -53,14 +53,15 @@
       lignes=d.rows;identitesAutorisees=d.identites_autorisees===true;
       config.slot.querySelector("[data-lcdp-table-lecture-admin-scroll]").hidden=false;
       if(!controleur){
-        // Insère la nouvelle colonne après le nom sans réinitialiser l'ordre personnalisé.
+        // Insère les nouvelles colonnes sans réinitialiser l'ordre personnalisé.
         try{
           const cle="lcdp-admin-columns:parcs-base";
           const sauvegarde=JSON.parse(window.localStorage.getItem(cle)||"null");
-          if(Array.isArray(sauvegarde)&&sauvegarde.length&&!sauvegarde.includes("ficheparc")){
+          if(Array.isArray(sauvegarde)&&sauvegarde.length){
             const ordre=[...new Set(sauvegarde.filter(k=>schema.some(c=>c.key===k)))];
-            for(const c of schema)if(c.key!=="ficheparc"&&!ordre.includes(c.key))ordre.push(c.key);
-            ordre.splice(ordre.indexOf("nom")+1,0,"ficheparc");
+            for(const c of schema)if(c.key!=="ficheparc"&&c.key!=="nomparccontact"&&!ordre.includes(c.key))ordre.push(c.key);
+            if(!ordre.includes("ficheparc"))ordre.splice(ordre.indexOf("nom")+1,0,"ficheparc");
+            if(!ordre.includes("nomparccontact"))ordre.splice(ordre.indexOf("prenomresp")+1,0,"nomparccontact");
             window.localStorage.setItem(cle,JSON.stringify(ordre));
           }
         }catch(_){}
