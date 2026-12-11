@@ -18,12 +18,10 @@
       window.LCDP_urlAdmin=x=>typeof c.adminUrl==="function"?c.adminUrl(x):join(a,x);
       window.LCDP_urlPublic=x=>typeof c.publicUrl==="function"?c.publicUrl(x):join(p,x);
       window.LCDP_urlObjet=x=>typeof c.objetUrl==="function"?c.objetUrl(x):join(o,x);
-      ["/CSSBASE/cssbase.css","/CSSBASE/lcdp-central-mobile-first.css"].forEach(x=>{
+      ["/CSSBASE/lcdp-central-mobile-first.css"].forEach(x=>{
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
       });
-      ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
-       "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
-       "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"].forEach(x=>{
+      ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css"].forEach(x=>{
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin(x)+'">');
       });
     })();
@@ -31,7 +29,7 @@
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
 </head>
-<body class="lcdp-page-admin-interieure lcdp-page-responsablesparc">
+<body class="lcdp-page-admin-interieure">
   <div class="lcdp-site-page">
     <div id="lcdp-bandeau-slot"></div>
     <div id="lcdp-lightbox-slot"></div>
@@ -42,13 +40,8 @@
           <div class="lcdp-admin-page-layout">
             <div id="lcdp-menu-gauche-admin-slot"></div>
             <div class="lcdp-admin-page-content">
-              <header class="lcdp-responsablesparc__entete">
-                <div><h1>Signature parc</h1><p>Suivi contractuel par parc : conventions valides, propositions et validations restantes.</p></div>
-                <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-actualiser">Actualiser</button>
-              </header>
-              <p id="lcdp-signature-statut" class="lcdp-table-lecture-admin__status" role="status" aria-live="polite">Chargement…</p>
               <section id="lcdp-signature-detail" hidden aria-labelledby="lcdp-signature-detail-titre">
-                <header class="lcdp-responsablesparc__entete">
+                <header class="lcdp-box-formulaire__header">
                   <div><h2 id="lcdp-signature-detail-titre"></h2><p id="lcdp-signature-detail-identite"></p></div>
                   <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-retour">Retour à la liste</button>
                 </header>
@@ -60,7 +53,7 @@
                   </table>
                 </div>
                 <section id="lcdp-signature-archive" hidden aria-labelledby="lcdp-signature-archive-titre">
-                  <header class="lcdp-responsablesparc__entete">
+                  <header class="lcdp-box-formulaire__header">
                     <h2 id="lcdp-signature-archive-titre"></h2>
                     <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-pdf" disabled>PDF archivé</button>
                   </header>
@@ -68,7 +61,8 @@
                 </section>
               </section>
               <div id="lcdp-signature-liste">
-                <p class="lcdp-responsablesparc__precision">Un parc par ligne, parmi les parcs rattachés à un responsable. Les deux premières colonnes restent fixes.</p>
+                <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-actualiser">Actualiser</button>
+                <p id="lcdp-signature-statut" class="lcdp-table-lecture-admin__status" role="status" aria-live="polite"></p>
                 <div id="lcdp-table-lecture-admin-slot"></div>
               </div>
             </div>
@@ -76,6 +70,7 @@
         </div>
       </section>
     </main>
+    <div id="lcdp-footer-slot"></div>
   </div>
   <script src="../A_STRUCTURE/table-lecture-admin.js"></script>
   <script src="./SignatureParcSuivi.js"></script>
