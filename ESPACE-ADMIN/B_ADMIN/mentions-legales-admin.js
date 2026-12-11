@@ -944,7 +944,7 @@
         await Promise.all([initialiserBandeau(),initialiserMenuGauche()]);
         document.getElementById("lcdp-cg-liste").hidden=false;
         document.getElementById("lcdp-main-admin").hidden=false;
-        document.getElementById("lcdp-cg-actualiser").addEventListener("click",actualiserListeCg);
+        document.getElementById("lcdp-cg-actualiser").addEventListener("click",()=>actualiserListeCg());
         await actualiserListeCg();
         return;
       }
