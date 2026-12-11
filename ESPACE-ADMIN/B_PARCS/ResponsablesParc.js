@@ -233,6 +233,7 @@
       head:parId("entetes"),sortsRow:parId("tris"),filtersRow:parId("filtres-colonnes"),
       resource:ressource,columns:schema,getRows:()=>toutes,getFilteredRows:lignesFiltrees,getValue:valeur,
       sortValue:(r,k)=>k==="datecreation"||k==="dateemailvalid"?(Date.parse(r[k])||0):valeur(r,k),
+      scrollTop:true,
       renderRows:afficherLignes
     });
   }
