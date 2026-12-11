@@ -539,12 +539,12 @@
         if (!blob.size) throw new Error("PDF vide.");
         const url = URL.createObjectURL(blob);
         const lien = document.createElement("a");
-        lien.href=url; lien.download="conditions-utilisation-parc.pdf";
+        lien.href=url; lien.download=CONVENTION_CP ? "convention-parc-cp.pdf" : "conditions-utilisation-parc.pdf";
         document.body.append(lien); lien.click(); lien.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
       })));
       if(!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
-        if(!await demanderConfirmationVersion("Rendre cette version applicable ?","Cette version devient celle consultable sur le site."))return;
+        if(!await demanderConfirmationVersion("Rendre cette version applicable ?",CONVENTION_CP ? "Cette version devient le cadre type de référence interne à l’administration." : "Cette version devient celle consultable sur le site."))return;
         await appelerJson(cgvBase+"/"+v.id+"/activer",{method:"POST",body:{}});
         await actualiserVersionsCgv();
       }),true));
