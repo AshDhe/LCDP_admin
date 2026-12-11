@@ -22,6 +22,7 @@
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
       });
       ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
+       "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
        "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"].forEach(x=>{
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin(x)+'">');
       });
@@ -34,6 +35,7 @@
   <div class="lcdp-site-page">
     <div id="lcdp-bandeau-slot"></div>
     <div id="lcdp-lightbox-slot"></div>
+    <p id="lcdp-signature-initialisation" class="lcdp-page-container" role="status">Chargement de l’espace ADMIN…</p>
     <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
       <section class="lcdp-page-section" aria-label="Signature parc">
         <div class="lcdp-page-container">
@@ -44,15 +46,8 @@
                 <div><h1>Signature parc</h1><p>Invitations à signer les versions officielles de la convention.</p></div>
                 <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-actualiser">Actualiser</button>
               </header>
-              <p id="lcdp-signature-statut" role="status" aria-live="polite">Chargement…</p>
-              <div class="lcdp-table-lecture-admin">
-                <div class="lcdp-table-lecture-admin__scroll">
-                  <table class="lcdp-table-lecture-admin__table">
-                    <thead><tr><th scope="col">Responsable</th><th scope="col">Parc</th><th scope="col">CG</th><th scope="col">CP</th><th scope="col">Annexes</th></tr></thead>
-                    <tbody id="lcdp-signature-lignes"></tbody>
-                  </table>
-                </div>
-              </div>
+              <p id="lcdp-signature-statut" class="lcdp-table-lecture-admin__status" role="status" aria-live="polite">Chargement…</p>
+              <div id="lcdp-table-lecture-admin-slot"></div>
             </div>
           </div>
         </div>
