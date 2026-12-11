@@ -408,13 +408,13 @@
         [
           {titre:"Identité",champs:["dptmt","nom","latparc","lngparc","arrdmt","localite","latloc","lngloc"]},
           {titre:"Qualification",champs:["qualifmotif","parcprive","pleinairexception","parcpleinair","notoriete"]},
-          {titre:"Responsable maître",champs:["resparc_nom","resparc_prenom","resparc_email"],lecture:true},
-          {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]},
-          {titre:"Informations techniques",champs:["idparc","datecreationparc","imageparc"],lecture:true}
+          {titre:"Responsable maître",champs:["resparc_nom","resparc_prenom","resparc_email"],lecture:true}
         ],
         [
           {titre:"Le parc",photo:true,champs:["prez","horaire","datemajhoraire","entreeparc"]},
-          {titre:"Adresse du parc",champs:["adresse1","adresse2","adresse3"]}
+          {titre:"Adresse du parc",champs:["adresse1","adresse2","adresse3"]},
+          {titre:"Statut et suivi",champs:["statut","datestatut","gpeprio","validcarte","tiktok"]},
+          {titre:"Informations techniques",champs:["idparc","datecreationparc","imageparc"],lecture:true}
         ]
       ];
       function valeurLecture(champ) {
@@ -425,7 +425,7 @@
       }
       function lienFichePublique(parc){
         const lien=document.createElement("a");
-        lien.className="lcdp-button lcdp-button-secondary lcdp-button-mini";
+        lien.className="lcdp-button lcdp-button-secondary";
         lien.href=urlAdmin("/ESPACE-ADMIN/B_PARCS/FicheParc.html?idparc="+encodeURIComponent(parc.idparc));
         lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche parc";
         return lien;
@@ -434,8 +434,8 @@
         const dpt=String(parc.dptmt||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^[1-9]$/,v=>"0"+v);
         const nom=String(parc.nom||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").replace(/_+/g,"_");
         const defaut=urlObjet("/IMAG/PARC/cardlogo.webp");
-        const figure=document.createElement("figure");figure.className="lcdp-box-card-parc__media";
-        const img=document.createElement("img");img.className="lcdp-box-card-parc__image";img.alt="Photo du parc "+String(parc.nom||"");
+        const figure=document.createElement("figure");figure.className="lcdp-image-figure";
+        const img=document.createElement("img");img.className="lcdp-image-figure__image";img.alt="Photo du parc "+String(parc.nom||"");
         const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";legende.hidden=true;
         const secours=()=>{img.alt="Logo La Clé du Parc";legende.textContent="Photo du parc indisponible.";legende.hidden=false;img.onerror=null;img.src=defaut;};
         img.onerror=secours;
@@ -443,19 +443,19 @@
         figure.append(img,legende);return figure;
       }
       function boutonAjout(){
-        const b=document.createElement("button");b.type="button";b.className="lcdp-button lcdp-button-secondary lcdp-button-mini";b.textContent="+ Ajouter";return b;
+        const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";return b;
       }
       function organiserRubriques(form,champs,edition,parc) {
         const fields=form.querySelector("[data-lcdp-formulaire-fields]");
         const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
-        const grille=document.createElement("div");grille.className="lcdp-admin-page-layout";
+        const grille=document.createDocumentFragment();
         const coordonnees=new Set(["latparc","lngparc","latloc","lngloc"]);
         for(const [col,groupes] of COLONNES_PARC.entries()){
           const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
           for(const [index,r] of groupes.entries()){
             const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
             const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
-            titre.className="lcdp-boxtext__title";titre.textContent=r.titre;
+            titre.className="lcdp-boxtext__title lcdp-boxtext__title--compact";titre.textContent=r.titre;
             rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
             if(r.photo)rubrique.append(photoParc(parc));
             for(const nom of r.champs){
@@ -500,7 +500,9 @@
         const form=await window.LCDP_creerFormulaire(EDITION_SLOT_ID,{
           id:"lcdp-parc-edition-form",ariaLabel:(edition?"Modification":"Consultation")+" du parc "+String(parc.nom||""),
           titre:String(parc.nom||"Fiche parc"),sousTitre:edition?"Fiche parc — modification":"Fiche parc — consultation",
-          mode:edition?"saisie":"lecture",formClassName:edition?"":"lcdp-box-formulaire--lecture-compacte",
+          mode:edition?"saisie":"lecture",formClassName:"lcdp-box-formulaire--integre"+(edition?"":" lcdp-box-formulaire--lecture-compacte"),
+          fieldsClassName:"lcdp-box-formulaire__fields--deux-colonnes",
+          actionsClassName:"lcdp-box-formulaire__actions--horizontales",
           reutiliserModeleChamp:true,validationNative:edition,champs,
           boutons:edition?[
             {id:"lcdp-parc-edition-enregistrer",type:"submit",style:"lcdp-button-orange",label:"Enregistrer"},
