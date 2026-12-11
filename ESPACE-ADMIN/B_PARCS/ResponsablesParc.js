@@ -22,6 +22,7 @@
   ];
 
   let toutes = [], activationDisponible = false, activationEnCours = false;
+  let tableau=null, fiche=null, ficheOccupee=false, ficheRetour=null, ficheTicket=0;
   const estRoot = () => window.LCDP_ADMIN_AUTORISATION?.admin?.type === "root";
   function texte(v) {
     return v == null || String(v).trim() === "" ? "—" : String(v).trim();
@@ -39,6 +40,10 @@
       }).format(d);
   }
   function valeur(r, cle) {
+    if (cle === "activation") {
+      const renvoi=r.statut==="actif"&&r.email_valide==="Non";
+      return r.origine==="contact"&&(r.statut==="contact"||renvoi)?(renvoi?"Relancer":"Activer"):r.statut==="actif"?"Actif":"—";
+    }
     if (cle === "datecreation" || cle === "dateemailvalid") return formaterDate(r[cle]);
     return texte(r[cle]);
   }
@@ -91,7 +96,7 @@
       throw Error("Session administrateur inactive.");
     }
     if (!r.ok || data?.success !== true || !Array.isArray(data.rows))
-      throw Error(data?.message || data?.detail || "Liste des coachs indisponible.");
+      throw Error(data?.message || data?.detail || "Liste des responsables de parc indisponible.");
     return data;
   }
 
@@ -215,54 +220,99 @@
     zone.hidden = false;
   }
 
-  function afficherEntetes() {
-    const tr = parId("entetes");
-    const fragment = document.createDocumentFragment();
-    for (const [, libelle] of colonnes) {
-      const th = document.createElement("th");
-      th.scope = "col"; th.textContent = libelle;
-      fragment.appendChild(th);
-    }
-    if(estRoot()){const th=document.createElement("th");th.scope="col";th.textContent="Activation";fragment.appendChild(th);}
-    tr.replaceChildren(fragment);
-  }
 
-  function rendre() {
-    const dpt = parId("departement").value;
-    const saisie = normaliser(parId("recherche").value);
-    const lignes = toutes.filter(r =>
-      (!dpt || String(r.dptmt || "") === dpt)
-      && (!saisie || normaliser([
-        r.nomresp, r.prenomresp, r.emailresp,
-        r.parc, r.origine, r.statut
-      ].join(" ")).includes(saisie))
-    );
-    const fragment = document.createDocumentFragment();
-    for (const item of lignes) {
-      const tr = document.createElement("tr");
-      for (const [cle] of colonnes) {
-        const td = document.createElement("td");
-        td.textContent = valeur(item, cle);
-        tr.appendChild(td);
-      }
-      if(estRoot()){
-        const td=document.createElement("td");
-        const renvoi=item.statut==="actif"&&item.email_valide==="Non";
-        const eligible=item.origine==="contact"&&(item.statut==="contact"||renvoi);
-        if(eligible){
-          const bouton=document.createElement("button");
-          bouton.type="button";bouton.className="lcdp-button lcdp-button-secondary";
-          bouton.textContent=renvoi?"Renvoyer l’invitation":"Activer le compte";
-          bouton.disabled=activationEnCours||!activationDisponible||!item.idresp;
-          if(!activationDisponible)bouton.title="Service d’invitation indisponible.";
-          bouton.addEventListener("click",()=>activer(item,renvoi));td.append(bouton);
-        }else td.textContent=item.statut==="actif"?"Actif":"—";
+  function lignesFiltrees() {
+    const dpt=parId("departement").value;
+    const saisie=normaliser(parId("recherche").value);
+    return toutes.filter(r=>(!dpt||String(r.dptmt||"")===dpt)&&(!saisie||normaliser([r.nomresp,r.prenomresp,r.emailresp,r.parc,r.origine,r.statut,r.telresp].join(" ")).includes(saisie)));
+  }
+  function afficherEntetes() {
+    if(tableau){tableau.actualiser();return;}
+    const schema=(estRoot()?[["activation","Activation"],...colonnes]:colonnes).map(([key,label])=>({key,label}));
+    tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({
+      head:parId("entetes"),sortsRow:parId("tris"),filtersRow:parId("filtres-colonnes"),
+      resource:ressource,columns:schema,getRows:()=>toutes,getFilteredRows:lignesFiltrees,getValue:valeur,
+      sortValue:(r,k)=>k==="datecreation"||k==="dateemailvalid"?(Date.parse(r[k])||0):valeur(r,k),
+      renderRows:afficherLignes
+    });
+  }
+  function rendre(){tableau?.rendre();}
+  function afficherLignes(lignes, schema) {
+    const fragment=document.createDocumentFragment();
+    for(const item of lignes){
+      const tr=document.createElement("tr");
+      for(const {key:cle} of schema){
+        const td=document.createElement("td");td.dataset.resparcCol=cle;
+        if(cle==="activation"){
+          const libelle=valeur(item,cle),renvoi=libelle==="Relancer";
+          if(renvoi||libelle==="Activer"){
+            const bouton=document.createElement("button");bouton.type="button";bouton.className="lcdp-button lcdp-button-secondary";
+            bouton.textContent=libelle;bouton.title=renvoi?"Renvoyer l’invitation":"Activer le compte";
+            bouton.disabled=activationEnCours||!activationDisponible||!item.idresp;
+            if(!activationDisponible)bouton.title="Service d’invitation indisponible.";
+            bouton.addEventListener("click",()=>activer(item,renvoi));td.append(bouton);
+          }else td.textContent=libelle;
+        }else if(cle==="emailresp"&&item.emailresp){
+          const bouton=document.createElement("button");bouton.type="button";bouton.className="lcdp-table-lecture-admin__cell-action";
+          bouton.textContent=valeur(item,cle);bouton.setAttribute("aria-label","Ouvrir la fiche RESPARC "+item.emailresp);
+          bouton.addEventListener("click",()=>ouvrirFiche(item,bouton));td.append(bouton);
+        }else td.textContent=valeur(item,cle);
         tr.append(td);
       }
-      fragment.appendChild(tr);
+      fragment.append(tr);
     }
-    parId("lignes").replaceChildren(fragment);
-    parId("vide").hidden = lignes.length > 0;
+    parId("lignes").replaceChildren(fragment);parId("vide").hidden=lignes.length>0;
+  }
+  function statutFiche(message,erreur=false){
+    const n=parId("fiche-statut");n.textContent=message;n.setAttribute("role",erreur?"alert":"status");
+  }
+  async function appelFiche(body){
+    if(!base)throw Error("Service de données non configuré.");
+    const r=await fetch(base+"/parcs/responsables/fiche",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+    const d=await r.json().catch(()=>null);
+    if(r.status===401){window.location.replace(adm("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
+    if(!r.ok||d?.success!==true||d.fiche?.idresp!==body.idresp)throw Error(d?.message||(r.status===404?"Déploiement du worker w-admin-data nécessaire.":"Fiche RESPARC indisponible."));
+    return d.fiche;
+  }
+  function afficherFiche(d,editable){
+    fiche=d;
+    parId("fiche-identite").textContent=([d.prenomresp,d.nomresp].filter(Boolean).join(" ")||"Responsable")+" — "+texte(d.emailresp);
+    parId("fiche-parcs").textContent="Parc(s) : "+(Array.isArray(d.parcs)?d.parcs.map(p=>p.nom).join(", ")||"Non attribué":texte(d.parc));
+    parId("fiche-tel").value=d.telresp??"";
+    parId("fiche-tel").readOnly=!editable;
+    parId("fiche-enregistrer").disabled=!editable;
+  }
+  async function ouvrirFiche(item,bouton){
+    if(ficheOccupee)return;
+    const ticket=++ficheTicket;
+    ficheRetour=bouton;fiche=null;
+    parId("liste").hidden=true;parId("fiche").hidden=false;
+    afficherFiche(item,false);statutFiche("Chargement de la fiche…");
+    parId("retour").focus();
+    if(!estRoot()||!item.idresp){statutFiche("Fiche en lecture seule.");return;}
+    try{
+      const d=await appelFiche({idresp:item.idresp,action:"lire"});
+      if(ticket!==ficheTicket)return;
+      afficherFiche(d,true);statutFiche("");
+    }catch(e){if(ticket===ficheTicket)statutFiche(e.message,true);}
+  }
+  function fermerFiche(){
+    if(ficheOccupee)return;
+    ficheTicket++;fiche=null;parId("fiche").hidden=true;parId("liste").hidden=false;
+    if(ficheRetour?.isConnected)ficheRetour.focus();else parId("actualiser").focus();
+  }
+  async function enregistrerFiche(e){
+    e.preventDefault();
+    if(ficheOccupee||!fiche?.idresp||!estRoot()||parId("fiche-tel").readOnly)return;
+    ficheOccupee=true;parId("fiche-enregistrer").disabled=true;parId("retour").disabled=true;parId("fiche-tel").readOnly=true;
+    statutFiche("Enregistrement…");
+    try{
+      const d=await appelFiche({idresp:fiche.idresp,action:"enregistrer",email_attendu:fiche.emailresp,tel_attendu:fiche.telresp??null,telephone:parId("fiche-tel").value});
+      afficherFiche(d,true);statutFiche("Téléphone enregistré.");
+      for(const r of toutes)if(r.idresp===d.idresp)r.telresp=d.telresp;
+      tableau?.actualiser();
+    }catch(error){statutFiche(error.message||"Enregistrement non confirmé.",true);}
+    finally{ficheOccupee=false;parId("fiche-enregistrer").disabled=false;parId("retour").disabled=false;parId("fiche-tel").readOnly=false;}
   }
 
   async function actualiser() {
@@ -276,7 +326,7 @@
         (Date.parse(b.datecreation) || 0) - (Date.parse(a.datecreation) || 0)
         || String(a.nomresp || "").localeCompare(String(b.nomresp || ""), "fr")
       );
-      afficherEntetes(); rafraichirDepartements();
+      rafraichirDepartements(); afficherEntetes();
       rafraichirChiffres(); rendre();
       afficherStatut(toutes.length + " responsable(s) consultable(s)."+(estRoot()&&!activationDisponible?" Service d’invitation indisponible.":""));
     } catch (erreur) {
@@ -295,6 +345,8 @@
     parId("actualiser").addEventListener("click", actualiser);
     parId("departement").addEventListener("change", rendre);
     parId("recherche").addEventListener("input", rendre);
+    parId("retour").addEventListener("click",fermerFiche);
+    parId("fiche-form").addEventListener("submit",enregistrerFiche);
     await actualiser();
   }
   demarrer().catch(erreur => {

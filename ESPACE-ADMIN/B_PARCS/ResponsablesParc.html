@@ -22,6 +22,7 @@
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
       });
       ["/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
+       "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
        "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"].forEach(x=>{
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin(x)+'">');
       });
@@ -47,6 +48,21 @@
                 <button type="button" class="lcdp-button lcdp-button-secondary"
                   id="lcdp-responsablesparc-actualiser">Actualiser</button>
               </header>
+              <section id="lcdp-responsablesparc-fiche" hidden aria-labelledby="lcdp-responsablesparc-fiche-titre">
+                <header class="lcdp-responsablesparc__entete">
+                  <div><h2 id="lcdp-responsablesparc-fiche-titre">Fiche RESPARC</h2><p id="lcdp-responsablesparc-fiche-identite"></p></div>
+                  <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-responsablesparc-retour">Retour à la liste</button>
+                </header>
+                <p id="lcdp-responsablesparc-fiche-parcs"></p>
+                <p id="lcdp-responsablesparc-fiche-statut" role="status" aria-live="polite"></p>
+                <form id="lcdp-responsablesparc-fiche-form" class="lcdp-responsablesparc__filtres">
+                  <label for="lcdp-responsablesparc-fiche-tel">Téléphone du responsable
+                    <input type="tel" id="lcdp-responsablesparc-fiche-tel" maxlength="40" autocomplete="tel">
+                  </label>
+                  <button type="submit" class="lcdp-button lcdp-button-primary" id="lcdp-responsablesparc-fiche-enregistrer" disabled>Enregistrer</button>
+                </form>
+              </section>
+              <div id="lcdp-responsablesparc-liste">
               <p class="lcdp-responsablesparc__precision">Les responsables sans parc attribué restent visibles.</p>
               <p id="lcdp-responsablesparc-statut" role="status" aria-live="polite">Chargement des données…</p>
               <div id="lcdp-responsablesparc-chiffres" class="lcdp-responsablesparc__chiffres" hidden></div>
@@ -63,12 +79,17 @@
               </div>
               <div class="lcdp-table-lecture-admin">
                 <div class="lcdp-table-lecture-admin__scroll">
-                  <table class="lcdp-table-lecture-admin__table">
-                    <thead><tr id="lcdp-responsablesparc-entetes"></tr></thead>
+                  <table class="lcdp-table-lecture-admin__table" id="lcdp-responsablesparc-table">
+                    <thead>
+                      <tr id="lcdp-responsablesparc-entetes"></tr>
+                      <tr class="lcdp-table-lecture-admin__sorts" id="lcdp-responsablesparc-tris"></tr>
+                      <tr class="lcdp-table-lecture-admin__filters" id="lcdp-responsablesparc-filtres-colonnes"></tr>
+                    </thead>
                     <tbody id="lcdp-responsablesparc-lignes"></tbody>
                   </table>
                 </div>
                 <p id="lcdp-responsablesparc-vide" hidden>Aucune fiche pour les critères sélectionnés.</p>
+              </div>
               </div>
             </div>
           </div>
@@ -76,6 +97,7 @@
       </section>
     </main>
   </div>
+  <script src="../A_STRUCTURE/table-lecture-admin.js"></script>
   <script src="./ResponsablesParc.js"></script>
 </body>
 </html>
