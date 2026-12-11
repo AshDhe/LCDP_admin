@@ -802,6 +802,11 @@
 
     if (!autorise) return;
 
+    if(CONVENTION_CP){
+      if(typeof window.LCDP_SIGNATURE_PARC?.initialiserCP!=="function")throw Error("Module de signatures CP indisponible.");
+      window.LCDP_SIGNATURE_PARC.initialiserCP();
+    }
+
     const [data] = await Promise.all([
       chargerDocument(),
       initialiserBandeau(),
@@ -848,6 +853,11 @@
     const loading = document.querySelector(
       "[data-lcdp-mentions-loading]"
     );
+
+    if(CONVENTION_CP){
+      const etat=document.getElementById("lcdp-signature-statut");
+      if(etat&&etat.textContent==="Chargement…")etat.textContent=String(error?.message||"Initialisation CP indisponible.");
+    }
 
     if (loading) {
       loading.textContent = String(
