@@ -21,7 +21,8 @@
     ["datecreation","Création"], ["dateemailvalid","Validation"]
   ];
 
-  let toutes = [];
+  let toutes = [], activationDisponible = false, activationEnCours = false;
+  const estRoot = () => window.LCDP_ADMIN_AUTORISATION?.admin?.type === "root";
   function texte(v) {
     return v == null || String(v).trim() === "" ? "—" : String(v).trim();
   }
@@ -94,6 +95,55 @@
     return data;
   }
 
+  async function verifierActivation() {
+    if (!estRoot() || !base) return false;
+    try {
+      const r=await fetch(base+"/parcs/responsables/activation",{credentials:"include",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(10000)});
+      const d=await r.json().catch(()=>null);
+      return r.ok&&d?.success===true&&d.activation===true;
+    } catch { return false; }
+  }
+
+  async function confirmerActivation(item, renvoi) {
+    const r=await fetch(obj("/HTMLBASE/02-dialogue-information-choix.html"),{cache:"no-cache",signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw Error("Boîte de confirmation indisponible.");
+    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
+    const zone=document.createElement("div");zone.append(t.content.cloneNode(true));
+    const dialogue=zone.querySelector('[data-lcdp-dialogue-reference="information-actions"]');
+    const titre=zone.querySelector("[data-lcdp-dialogue-titre]");
+    const message=zone.querySelector("[data-lcdp-dialogue-message]");
+    const oui=zone.querySelector('[data-lcdp-dialogue-action="confirmer"]');
+    const non=zone.querySelector('[data-lcdp-dialogue-action="annuler"]');
+    if(!dialogue||!titre||!message||!oui||!non)throw Error("Boîte de confirmation incomplète.");
+    titre.textContent=renvoi?"Renvoyer l’invitation":"Activer le compte PARC";
+    message.textContent=(renvoi?"Voulez-vous renvoyer l’invitation de connexion ?":"Voulez-vous activer ce compte ?")+" "+[item.prenomresp,item.nomresp].filter(Boolean).join(" ")+" ("+item.emailresp+").";
+    oui.textContent="Oui";non.textContent="Non";
+    const focus=document.activeElement;document.body.append(zone);
+    return new Promise(resolve=>{
+      let termine=false;
+      const fin=v=>{if(termine)return;termine=true;document.removeEventListener("keydown",clavier);zone.remove();if(focus?.isConnected)focus.focus();resolve(v);};
+      const clavier=e=>{if(e.key==="Escape"){e.preventDefault();fin(false);}else if(e.key==="Tab"){e.preventDefault();(document.activeElement===non?oui:non).focus();}};
+      oui.addEventListener("click",()=>fin(true));non.addEventListener("click",()=>fin(false));
+      dialogue.addEventListener("click",e=>{if(e.target===dialogue)fin(false);});
+      document.addEventListener("keydown",clavier);non.focus();
+    });
+  }
+
+  async function activer(item,renvoi) {
+    if(activationEnCours||!activationDisponible||!estRoot())return;
+    activationEnCours=true;rendre();
+    try {
+      if(!await confirmerActivation(item,renvoi))return;
+      afficherStatut("Envoi de l’invitation de connexion…");
+      const r=await fetch(base+"/parcs/responsables/activation",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({idresp:item.idresp,email_attendu:item.emailresp,confirmation:true}),signal:AbortSignal.timeout(40000)});
+      const d=await r.json().catch(()=>null);
+      if(!r.ok||d?.success!==true||d.statut!=="actif")throw Error(d?.message||"Activation non confirmée. Actualisez la liste.");
+      await actualiser();
+      afficherStatut(d.message||"Invitation envoyée.");
+    } catch(e) { afficherStatut(e.message||"Activation non confirmée.",true); }
+    finally {activationEnCours=false;rendre();}
+  }
+
   async function lireToutes() {
     const resultats = [];
     for (let offset = 0; offset < 10000; offset += 200) {
@@ -149,6 +199,7 @@
       th.scope = "col"; th.textContent = libelle;
       fragment.appendChild(th);
     }
+    if(estRoot()){const th=document.createElement("th");th.scope="col";th.textContent="Activation";fragment.appendChild(th);}
     tr.replaceChildren(fragment);
   }
 
@@ -170,6 +221,20 @@
         td.textContent = valeur(item, cle);
         tr.appendChild(td);
       }
+      if(estRoot()){
+        const td=document.createElement("td");
+        const renvoi=item.statut==="actif"&&item.email_valide==="Non";
+        const eligible=item.origine==="contact"&&(item.statut==="contact"||renvoi);
+        if(eligible){
+          const bouton=document.createElement("button");
+          bouton.type="button";bouton.className="lcdp-button lcdp-button-secondary";
+          bouton.textContent=renvoi?"Renvoyer l’invitation":"Activer le compte";
+          bouton.disabled=activationEnCours||!activationDisponible||!item.idresp;
+          if(!activationDisponible)bouton.title="Service d’invitation indisponible.";
+          bouton.addEventListener("click",()=>activer(item,renvoi));td.append(bouton);
+        }else td.textContent=item.statut==="actif"?"Actif":"—";
+        tr.append(td);
+      }
       fragment.appendChild(tr);
     }
     parId("lignes").replaceChildren(fragment);
@@ -181,14 +246,15 @@
     btn.disabled = true;
     afficherStatut("Chargement des responsables de parc…");
     try {
-      toutes = await lireToutes();
+      const [lignes,disponible]=await Promise.all([lireToutes(),verifierActivation()]);
+      toutes=lignes;activationDisponible=disponible;
       toutes.sort((a, b) =>
         (Date.parse(b.datecreation) || 0) - (Date.parse(a.datecreation) || 0)
         || String(a.nomresp || "").localeCompare(String(b.nomresp || ""), "fr")
       );
       afficherEntetes(); rafraichirDepartements();
       rafraichirChiffres(); rendre();
-      afficherStatut(toutes.length + " responsable(s) consultable(s).");
+      afficherStatut(toutes.length + " responsable(s) consultable(s)."+(estRoot()&&!activationDisponible?" Service d’invitation indisponible.":""));
     } catch (erreur) {
       console.error("Administration ResponsablesParc", erreur);
       afficherStatut(String(erreur?.message || "Lecture impossible."), true);
