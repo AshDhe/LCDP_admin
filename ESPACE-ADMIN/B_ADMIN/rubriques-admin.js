@@ -9,17 +9,6 @@
     { key: "coach", label: "Coach", cat: "Coach" }
   ]);
 
-  // La grille de l'accueil admin définit ces positions particulières en JS.
-  // Positions exclues de cette grille : elles ne sont pas réellement affichées.
-  const PARCS_IGNORES = new Set([19, 20, 21, 25, 28, 29, 30, 31]);
-  const PARCS_SLOTS_SPECIAUX = Object.freeze([
-    { cat: "Parcs", position: 3, label: "CarteParc" },
-    { cat: "Parcs", position: 4, label: "CardParc" },
-    { cat: "Parcs", position: 18, label: "Localisation" },
-    { cat: "Parcs", position: 26, label: "Planning parc" },
-    { cat: "Parcs", position: 27, label: "Accueil IA" }
-  ]);
-
   function urlAdmin(path) {
     const config = window.SITE_CONFIG || {};
     return typeof config.adminUrl === "function" ? config.adminUrl(path) : path;
@@ -98,19 +87,24 @@
       headers: { Accept: "application/json" }
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok || data?.success !== true || !Array.isArray(data.buttons)) {
+    if (!response.ok || data?.success !== true || !Array.isArray(data.buttons) || !Array.isArray(data.slots)) {
       throw new Error(data?.message || "Impossible de récupérer les rubriques du menu.");
     }
-    return data.buttons;
+    return data;
   }
 
-  function rubriquesPour(cat, buttons) {
+  function rubriquesPour(cat, menu) {
+    if (cat === "Parcs") {
+      return menu.slots.filter(slot => slot.cat === cat && slot.disponible === true)
+        .map(slot => ({position: Number(slot.position), label: Array.isArray(slot.label) ? slot.label.join(" ") : String(slot.label || "")}))
+        .filter(slot => Number.isInteger(slot.position) && slot.position >= 1 && slot.position <= 48 && slot.label)
+        .sort((a,b) => a.position-b.position);
+    }
     const parPosition = new Map();
-    for (const btn of buttons) {
+    for (const btn of menu.buttons) {
       if (btn?.cat !== cat) continue;
       const position = Number(btn.position);
       if (!Number.isInteger(position) || position < 1 || position > 48) continue;
-      if (cat === "Parcs" && PARCS_IGNORES.has(position)) continue;
       const label = String(btn.label || "").trim();
       if (label) parPosition.set(position, label);
     }
@@ -119,11 +113,6 @@
         if (label.trim().toLowerCase() === "boutique") parPosition.delete(position);
       }
       parPosition.set(41, "Boutique");
-    }
-    if (cat === "Parcs") {
-      for (const item of PARCS_SLOTS_SPECIAUX) {
-        parPosition.set(item.position, item.label);
-      }
     }
     return [...parPosition].sort((a, b) => a[0] - b[0])
       .map(([position, label]) => ({ position, label }));
@@ -183,14 +172,15 @@
       zone.appendChild(message);
       return;
     }
+    const limite = cat === "Parcs" ? 24 : 16;
     zone.appendChild(construireListe(
-      "Slots verts — positions 1 à 16",
-      items.filter(item => item.position <= 16),
+      "Slots verts — positions 1 à " + limite,
+      items.filter(item => item.position <= limite),
       "Aucun slot vert occupé."
     ));
     zone.appendChild(construireListe(
-      "Slots orange — positions 17 à 48",
-      items.filter(item => item.position >= 17),
+      "Slots orange — positions " + (limite+1) + " à 48",
+      items.filter(item => item.position > limite),
       "Aucun slot orange occupé."
     ));
   }
