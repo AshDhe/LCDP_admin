@@ -1225,6 +1225,8 @@
   function initialiserLocale(options) {
     const {head, sortsRow, filtersRow, resource, getRows, getFilteredRows, getValue, renderRows} = options;
     if(!head||!sortsRow||!filtersRow||!resource||typeof getRows!=="function"||typeof getValue!=="function"||typeof renderRows!=="function")throw Error("Table locale incomplète.");
+    const table=head.closest("table");
+    if(options.frozenColumns===2 && table)table.dataset.lcdpFrozenColumns="2";
     const cle="lcdp-admin-columns:"+resource;
     const scroll=options.scrollTop===true?head.closest("table")?.closest(".lcdp-table-lecture-admin__scroll"):null;
     const defilement=scroll?initialiserDefilementHorizontal(scroll):null;

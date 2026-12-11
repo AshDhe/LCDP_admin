@@ -4,8 +4,7 @@
     ["dptmt","Département"],["nom","Nom du parc"],["ficheparc","Fiche parc"],["arrdmt","Arrondissement"],["statut","Statut"],["datestatut","Date du statut"],
     ["emailresp","E-mail RESPARC"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["nomparccontact","Nom du parc (RESPARC)"],["tiktok","TikTok"],["abbaye","Abbaye"]
   ].map(([key,label])=>key==="ficheparc"
-    // Réutilise le gabarit de largeur de la colonne d'action existante (88 px).
-    ?{key,label,layoutKey:"parc_attribue",sortable:false,filterable:false}
+    ?{key,label,sortable:false,filterable:false}
     :{key,label});
   let lignes=[],controleur=null,config=null,chargement=false,identitesAutorisees=false;
   const texte=(row,key)=>{
@@ -19,8 +18,8 @@
     const body=config.slot.querySelector("[data-lcdp-table-lecture-admin-body]"),f=document.createDocumentFragment();
     for(const row of rows){
       const tr=document.createElement("tr");
-      for(const {key:k,layoutKey} of cols){
-        const td=document.createElement("td");td.dataset.resparcCol=layoutKey||k;
+      for(const {key:k} of cols){
+        const td=document.createElement("td");
         if(k==="nom"){
           const b=document.createElement("button");b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=texte(row,k);
           b.setAttribute("aria-label","Ouvrir la fiche administrative du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
@@ -69,7 +68,7 @@
           resource:"parcs-base",columns:schema,head:config.slot.querySelector("[data-lcdp-table-lecture-admin-head]"),
           sortsRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:config.slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
           getRows:()=>lignes,getValue:texte,renderRows:afficher,sortValue:(row,key)=>key==="datestatut"?(Date.parse(row[key])||0):texte(row,key),
-          scrollTop:true,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true
+          scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true
         });
       }else controleur.actualiser();
       if(d.identites_autorisees!==true){error.textContent="Identités RESPARC réservées à l’administrateur principal.";error.hidden=false;}
@@ -79,7 +78,6 @@
   async function initialiser(options){
     config=options;if(!config.endpoint)throw Error("Service de données non configuré.");
     const scroll=config.slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
-    scroll.querySelector("table").id="lcdp-baseparc-table";
     scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Base Parc, deux premières colonnes figées");
     await actualiser();
   }
