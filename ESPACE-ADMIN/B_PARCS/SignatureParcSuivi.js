@@ -93,7 +93,16 @@
     const slot=document.getElementById("lcdp-table-lecture-admin-slot");slot.replaceChildren(await fragment(adm("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
     const scroll=slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
     scroll.hidden=false;scroll.tabIndex=0;scroll.setAttribute("role","region");scroll.setAttribute("aria-label","Conventions par parc, deux premières colonnes figées");
-    tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource:"parcs-signatures-suivi",columns:schema,
+    const resource="parcs-signatures-suivi";
+    // Remplace une seule fois l'ancien ordre des colonnes, sans changer la clé de stockage.
+    try{
+      const cle="lcdp-admin-columns:"+resource;
+      const ordre=JSON.parse(window.localStorage.getItem(cle)||"[]");
+      if(Array.isArray(ordre)&&ordre.some(k=>["valide","encours","envoyer"].includes(k))){
+        window.localStorage.setItem(cle,JSON.stringify(schema.map(c=>c.key)));
+      }
+    }catch(_){}
+    tableau=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({resource,columns:schema,
       head:slot.querySelector("[data-lcdp-table-lecture-admin-head]"),sortsRow:slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
       getRows:()=>lignes,getValue:valeur,renderRows:afficherLignes,scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true});
   }
