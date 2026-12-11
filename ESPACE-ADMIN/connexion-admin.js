@@ -25,6 +25,7 @@ function initialiserConnexionAdmin() {
   const urlAccueilAdmin = construireUrlAdmin("/ESPACE-ADMIN/accueil-admin.html");
 
   let envoiEnCours = false;
+  const statut = document.getElementById("lcdp-connexion-statut");
 
   if (!formulaire || !champEmail || !champMdp || !bouton) {
     afficherInformation(
@@ -36,6 +37,7 @@ function initialiserConnexionAdmin() {
   }
 
   if (!endpointLogSessAdmin) {
+    if (statut) statut.textContent = "Service de connexion non configuré.";
     champEmail.disabled = true;
     champMdp.disabled = true;
     bouton.disabled = true;
@@ -53,6 +55,10 @@ function initialiserConnexionAdmin() {
       champMdp.type = afficherMotDePasse.checked ? "text" : "password";
     });
   }
+
+  formulaire.dataset.connexionInitialisee = "true";
+  bouton.disabled = false;
+  if (statut) statut.hidden = true;
 
   formulaire.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -85,7 +91,8 @@ function initialiserConnexionAdmin() {
 
     envoiEnCours = true;
     bouton.disabled = true;
-    bouton.textContent = "Connexion en cours...";
+    bouton.setAttribute("aria-busy", "true");
+    bouton.setAttribute("aria-label", "Connexion en cours…");
 
     try {
       const reponse = await fetch(endpointLogSessAdmin + "/login", {
@@ -111,7 +118,8 @@ function initialiserConnexionAdmin() {
 
         envoiEnCours = false;
         bouton.disabled = false;
-        bouton.textContent = "Connexion";
+        bouton.removeAttribute("aria-busy");
+        bouton.setAttribute("aria-label", "Connexion");
         return;
       }
 
@@ -129,7 +137,8 @@ function initialiserConnexionAdmin() {
 
       envoiEnCours = false;
       bouton.disabled = false;
-      bouton.textContent = "Connexion";
+      bouton.removeAttribute("aria-busy");
+      bouton.setAttribute("aria-label", "Connexion");
     }
   }
 }
