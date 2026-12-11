@@ -19,7 +19,24 @@
       window.LCDP_urlPublic = path => typeof config.publicUrl === "function" ? config.publicUrl(path) : join(publicBase, path);
       window.LCDP_urlObjet = path => typeof config.objetUrl === "function" ? config.objetUrl(path) : join(objetBase, path);
       [
-        "/CSSBASE/lcdp-central-mobile-first.css"
+        "/CSSBASE/cssbase.css",
+        "/CSSBASE/lcdp-bandeau-nav.css",
+        "/CSSBASE/lcdp-menu-burger.css",
+        "/CSSBASE/lcdp-planifier-page.css",
+        "/CSSBASE/lcdp-admin-layout.css",
+        "/CSSBASE/lcdp-ecrans-systeme.css",
+        "/CSSBASE/lcdp-wrapper.css",
+        "/CSSBASE/lcdp-tooltip.css",
+        "/CSSBASE/lcdp-bouton-lien-picto.css",
+        "/CSSBASE/lcdp-boite-dialogue.css",
+        "/CSSBASE/lcdp-formulaire.css",
+        "/CSSBASE/lcdp-box-texte.css",
+        "/CSSBASE/parc.css",
+        "/CSSBASE/lcdp-liste-card.css",
+        "/CSSBASE/lcdp-card-parc.css",
+        "/CSSBASE/lcdp-objets-specifiques.css",
+        "/CSSBASE/lcdp-image.css",
+        "/CSSBASE/lcdp-attente.css"
       ].forEach(path => document.write('<link rel="stylesheet" href="' + window.LCDP_urlObjet(path) + '">'));
       [
         "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css"
@@ -37,25 +54,25 @@
         <div class="lcdp-page-container">
           <div class="lcdp-admin-page-layout">
             <div id="lcdp-menu-gauche-admin-slot"></div>
-            <div class="lcdp-admin-page-content">
-              <div id="lcdp-ficheparc-liste">
+            <div>
+              <div id="lcdp-ficheparc-liste" class="lcdp-admin-page-content">
                 <div class="lcdp-stack">
                 <h1>Fiche Parc</h1>
                 <p>Filtrez par département ou recherchez un parc, puis cliquez sur l’icône de fiche pour consulter son aperçu.</p>
                 <div id="lcdp-table-lecture-admin-slot"></div>
                 </div>
               </div>
-              <section id="lcdp-ficheparc-apercu" aria-label="Aperçu de la fiche parc" hidden>
-                <div class="lcdp-stack">
+              <section id="lcdp-ficheparc-apercu" class="lcdp-page-header lcdp-hidden" aria-label="Aperçu de la fiche parc" hidden>
+                <div class="lcdp-page-header">
                 <h2 class="lcdp-box-formulaire__title" id="lcdp-ficheparc-apercu-nom"></h2>
                 <div class="lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales">
                   <button type="button" id="lcdp-ficheparc-retour" class="lcdp-button--compact lcdp-button--neutre">Retour à la liste des parcs</button>
                   <a id="lcdp-ficheparc-ouvrir" class="lcdp-button--compact lcdp-button--neutre" target="_blank" rel="noopener noreferrer" hidden>Ouvrir le lien public</a>
                 </div>
                 <p id="lcdp-ficheparc-apercu-statut" role="status" aria-live="polite"></p>
-                <div id="lcdp-ficheparc-contenu"></div>
-                <div id="lcdp-lightbox-slot"></div>
                 </div>
+                <div id="lcdp-ficheparc-contenu" class="lcdp-page-header"></div>
+                <div id="lcdp-lightbox-slot"></div>
               </section>
             </div>
           </div>
