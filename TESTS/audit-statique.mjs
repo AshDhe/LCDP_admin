@@ -383,7 +383,7 @@ async function verifierRemboursementsAdmin(lire) {
       api:async(query,opts,route)=>{journal.posts.push({query,route,method:opts.method,body:JSON.parse(opts.body)});if(options.echec)throw Error("Refus simulé");},
       verrouiller:actif=>journal.verrous.push(actif),
       charger:async()=>{journal.recharges++;},
-      window:{confirm:msg=>{journal.confirmations.push(msg);return options.confirme!==false;}},
+      window:{LCDP_DIALOGUES_ADMIN:{confirmer:async msg=>{journal.confirmations.push(msg);return options.confirmer ? await options.confirmer() : options.confirme!==false;}}},
       capacites:{manuel:true,stripe:true,suiviStripe:true,environnementStripe:"direct",...options.capacites},
       occupe:!!options.occupe,suivi:options.suivi||[]
     };
@@ -397,6 +397,16 @@ async function verifierRemboursementsAdmin(lire) {
     exige(f.journal.confirmations[0]?.includes("20,00")&&f.journal.confirmations[0]?.includes("changement de moyen"),"Montant ou accord non présenté");
     exige(f.journal.posts.length===1&&p.route==="/v2"&&p.method==="POST"&&p.body.idavoir===row.idavoir&&p.body.action==="confirmer_manuel"&&p.body.confirmation===true&&p.body.accord_confirme===true&&!Object.hasOwn(p.body,"montant"),"Commande manuelle incorrecte : le montant doit rester côté serveur");
     exige(f.journal.recharges===1,"Liste non actualisée");
+  });
+  await test("Confirmation asynchrone : aucune commande avant validation explicite",async()=>{
+    let repondre;
+    const attente=new Promise(resolve=>{repondre=resolve;});
+    const f=front({confirmer:()=>attente});
+    const operation=f.confirmer(row,"manuel");
+    exige(f.journal.confirmations.length===1&&f.journal.posts.length===0,"Commande avant validation");
+    repondre(false);
+    await operation;
+    exige(f.journal.posts.length===0,"Commande après refus");
   });
   await test("Stripe : déclenchement distinct du virement",async()=>{
     const f=front();await f.confirmer(row,"stripe");const p=f.journal.posts[0];
