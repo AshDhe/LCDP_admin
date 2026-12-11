@@ -86,7 +86,8 @@
         "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
         "/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.css",
         "/ESPACE-ADMIN/B_ADMIN/faq-admin.css",
-        "/ESPACE-ADMIN/B_ADMIN/mentions-legales-admin.css"
+        "/ESPACE-ADMIN/B_ADMIN/mentions-legales-admin.css",
+        "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -118,6 +119,25 @@
             <div id="lcdp-menu-gauche-admin-slot"></div>
 
             <div class="lcdp-admin-page-content">
+              <section id="lcdp-cg-liste" hidden aria-label="Conditions générales par parc">
+                <header class="lcdp-responsablesparc__entete">
+                  <div><h1>Convention — Conditions générales</h1><p>Sélectionnez un parc pour consulter ou rédiger ses conditions générales.</p></div>
+                  <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-cg-actualiser">Actualiser</button>
+                </header>
+                <p><a class="lcdp-link-secondary" href="./convention-cg-admin.html?referentiel=1">Rédiger le référentiel commun</a></p>
+                <p id="lcdp-cg-etat" role="status" aria-live="polite">Chargement…</p>
+                <div class="lcdp-table-lecture-admin">
+                  <div class="lcdp-table-lecture-admin__scroll">
+                    <table class="lcdp-table-lecture-admin__table">
+                      <thead><tr><th scope="col">Parc</th><th scope="col">Responsable maître</th><th scope="col">Dernières CG acceptées</th><th scope="col">Proposition CG</th><th scope="col">Suivi</th></tr></thead>
+                      <tbody id="lcdp-cg-lignes"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+              <div id="lcdp-cg-editeur" hidden>
+              <p><a href="./convention-cg-admin.html" class="lcdp-link-secondary">Retour à la liste des parcs</a></p>
+              <p id="lcdp-cg-contexte" role="status"></p>
               <div class="lcdp-page-faq-admin">
                 <nav class="lcdp-navigation-onglets lcdp-faq-admin__onglets" aria-label="Gestion des versions">
                   <button type="button" class="lcdp-navigation-onglets__onglet" data-cgv-onglet="redaction" aria-pressed="true" aria-controls="lcdp-cgv-redaction">Rédaction en cours</button>
@@ -197,6 +217,7 @@
                   <div class="lcdp-mentions-admin__preview-content" data-cgv-archive-contenu></div>
                 </section>
               </section>
+              </div>
             </div>
 
           </div>
