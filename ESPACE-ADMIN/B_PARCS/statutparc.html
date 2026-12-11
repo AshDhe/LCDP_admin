@@ -74,8 +74,7 @@
       };
 
       [
-        "/CSSBASE/cssbase.css",
-        "/CSSBASE/lcdp-central-mobile-first.css",
+        "/CSSBASE/lcdp-central-mobile-first.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -85,9 +84,7 @@
       });
 
       [
-        "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
-        "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
-        "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"
+        "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -102,7 +99,7 @@
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
 </head>
-<body class="lcdp-page-admin-interieure lcdp-page-statutparc lcdp-formulaire-unifie">
+<body class="lcdp-page-admin-interieure lcdp-formulaire-unifie">
   <div class="lcdp-site-page">
 
     <div id="lcdp-bandeau-slot"></div>
@@ -123,6 +120,7 @@
         </div>
       </section>
     </main>
+    <div id="lcdp-footer-slot"></div>
 
   </div>
 
@@ -272,6 +270,12 @@
         appliquerRoutes(slot);
       }
 
+      async function initialiserFooter() {
+        const slot = document.getElementById("lcdp-footer-slot");
+        slot.replaceChildren(await chargerFragment(urlObjet("/HTMLBASE/02-footer.html"), "Footer"));
+        appliquerRoutes(slot);
+      }
+
       function endpointAdminData() {
         return String(
           config.workerAdminDataUrl ||
@@ -353,7 +357,7 @@
         tableSlot.hidden = true;
         editionSlot.hidden = false;
         editionSlot.innerHTML =
-          '<p class="lcdp-parc-edition-loading">Chargement de la fiche du parc…</p>';
+          '<p class="lcdp-table-lecture-admin__status">Chargement de la fiche du parc…</p>';
 
         try {
           const requestUrl = new URL(endpoint + "/edition-parc");
@@ -385,7 +389,7 @@
         } catch (error) {
           editionSlot.innerHTML = "";
           const message = document.createElement("p");
-          message.className = "lcdp-parc-edition-loading";
+          message.className = "lcdp-table-lecture-admin__status";
           message.textContent = String(
             error?.message || error || "Erreur de chargement."
           );
@@ -965,7 +969,6 @@
 
       async function afficherAlerteEditionParc(message) {
         const conteneur = document.createElement("div");
-        conteneur.className = "lcdp-parc-edition-alerte";
         document.body.appendChild(conteneur);
 
         let fragment;
@@ -1093,6 +1096,7 @@
 
         await Promise.all([
           initialiserBandeau(),
+          initialiserFooter(),
           initialiserMenuGauche(),
           initialiserTable()
         ]);

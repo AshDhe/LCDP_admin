@@ -1,4 +1,5 @@
 @import url("./lcdp-menu-admin.css");
+@import url("./table-lecture-admin.css");
 
 /* CSS ADMIN CENTRALISE - LA CLE DU PARC */
 /* Charge apres cssbase.css et les CSS generiques des objets utilises. */
@@ -85,10 +86,14 @@
   
 }
 
-/* TABLES DE LECTURE ADMIN */
-
+/* Structure commune des tableaux administratifs */
 .lcdp-table-lecture-admin {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   width: 100%;
+  min-height: 72px;
   padding: var(--lcdp-space-2);
   border: 1px solid var(--lcdp-color-border);
   border-radius: var(--lcdp-radius-small);
@@ -98,34 +103,109 @@
 .lcdp-table-lecture-admin__scroll {
   width: 100%;
   overflow-x: auto;
+  min-width: 0;
+  max-width: 100%;
+  isolation: isolate;
 }
 
-.lcdp-table-lecture-admin__table {
+/* Barre horizontale du tableau : uniquement au-dessus des en-têtes. */
+.lcdp-table-lecture-admin__scroll-top {
   width: 100%;
-  min-width: 620px;
-  border-collapse: collapse;
+  max-width: 100%;
+  min-width: 0;
+  height: 18px;
+  margin-bottom: var(--lcdp-space-1, 4px);
+  overflow-x: scroll;
+  overflow-y: hidden;
+  scrollbar-width: auto;
+}
+
+.lcdp-table-lecture-admin__scroll-top[hidden] {
+  display: none !important;
+}
+
+.lcdp-table-lecture-admin__scroll-spacer {
+  height: 1px;
+}
+
+.lcdp-table-lecture-admin__scroll-top:focus-visible {
+  outline: 2px solid var(--lcdp-color-primary);
+  outline-offset: 1px;
+}
+
+/* Le conteneur reste défilable, même sans barre visible en bas. */
+.lcdp-table-lecture-admin__scroll--haut {
+  scrollbar-width: none;
+}
+
+.lcdp-table-lecture-admin__scroll--haut::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Le tableau s'étend selon ses colonnes, indépendamment de la largeur du cadre. */
+.lcdp-table-lecture-admin__table {
+  width: max-content;
+  max-width: none;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--lcdp-color-text);
   font-size: 0.84rem;
   line-height: 1.25;
 }
-
-.lcdp-table-lecture-admin__table th,
-.lcdp-table-lecture-admin__table td {
+.lcdp-table-lecture-admin__table thead th {
   padding: 8px 10px;
   border-bottom: 1px solid var(--lcdp-color-border);
   text-align: left;
   vertical-align: middle;
-}
-
-.lcdp-table-lecture-admin__table th {
   font-size: 0.82rem;
   font-weight: 700;
   background: var(--lcdp-color-surface-soft);
   white-space: nowrap;
 }
-
-.lcdp-table-lecture-admin__table tbody tr:last-child td {
-  border-bottom: 0;
+.lcdp-table-lecture-admin__table thead :is(.lcdp-table-lecture-admin__sorts,.lcdp-table-lecture-admin__filters) th {
+  background: var(--lcdp-color-surface);
+}
+/* Volet générique facultatif : les deux premières positions restent visibles.
+   Seule la largeur de la première colonne figée est bornée, pas celle du tableau. */
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] {
+  --lcdp-frozen-first: 8rem;
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] tr > :is(th,td):first-child {
+  box-sizing: border-box;
+  width: var(--lcdp-frozen-first);
+  min-width: var(--lcdp-frozen-first);
+  max-width: var(--lcdp-frozen-first);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  left: 0;
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] tr > :is(th,td):nth-child(-n+2) {
+  position: sticky;
+  z-index: 2;
+  background: var(--lcdp-color-surface);
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] thead tr > th:nth-child(-n+2) {
+  z-index: 3;
+  background: var(--lcdp-color-surface-soft);
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] thead :is(.lcdp-table-lecture-admin__sorts,.lcdp-table-lecture-admin__filters) th:nth-child(-n+2) {
+  background: var(--lcdp-color-surface);
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] tr > :is(th,td):nth-child(2) {
+  left: var(--lcdp-frozen-first);
+  box-shadow: 3px 0 0 var(--lcdp-color-border);
+}
+.lcdp-admin-page-content { min-width: 0; }
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] .lcdp-table-lecture-admin__column-position {
+  display: block;
+  margin: 3px 0 0;
+}
+.lcdp-table-lecture-admin__table[data-lcdp-frozen-columns="2"] tr > :is(th,td):first-child :is(input,select,button,details) {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .lcdp-table-lecture-admin__status {
@@ -135,36 +215,66 @@
   text-align: center;
 }
 
+
 .lcdp-table-lecture-admin__status--error {
   color: var(--lcdp-color-text);
   font-weight: 700;
 }
 
-.lcdp-table-lecture-admin__filters th {
-  padding: 6px 8px;
-  background: var(--lcdp-color-surface);
+/* Sécurité finale : aucun indicateur de chargement visible. */
+.lcdp-table-lecture-admin__status[data-lcdp-table-lecture-admin-loading] {
+  display: none !important;
+  position: static !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 
-.lcdp-table-lecture-admin__filter-input {
+/* Pagination générique : 100 lignes par page par défaut. */
+.lcdp-table-lecture-admin__pagination {
   width: 100%;
-  min-width: 92px;
-  height: 32px;
-  padding: 5px 8px;
-  border: 1px solid var(--lcdp-color-border);
-  border-radius: 8px;
-  background: var(--lcdp-color-surface);
-  color: var(--lcdp-color-text);
-  font-size: 0.78rem;
-  line-height: 1.2;
+  margin-top: var(--lcdp-space-3);
+  padding-top: var(--lcdp-space-2);
+  border-top: 1px solid var(--lcdp-color-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lcdp-space-2);
 }
 
-.lcdp-table-lecture-admin__filter-input::placeholder {
+.lcdp-table-lecture-admin__pagination[hidden] {
+  display: none !important;
+}
+
+.lcdp-table-lecture-admin__pagination-info,
+.lcdp-table-lecture-admin__pagination-page {
+  margin: 0;
   color: var(--lcdp-color-text-muted);
+  font-size: 0.86rem;
+  line-height: 1.3;
+  text-align: center;
 }
 
-.lcdp-table-lecture-admin__filter-input:focus {
-  border-color: var(--lcdp-color-primary);
+.lcdp-table-lecture-admin__pagination-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lcdp-space-2);
+  flex-wrap: wrap;
 }
+
+@media (min-width: 700px) {
+  .lcdp-table-lecture-admin__pagination {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .lcdp-table-lecture-admin__pagination-info {
+    text-align: left;
+  }
+}
+
 
 /* RUBRIQUES : ALIGNER LES COLONNES DES DEUX TABLEAUX (VERT / ORANGE) */
 
