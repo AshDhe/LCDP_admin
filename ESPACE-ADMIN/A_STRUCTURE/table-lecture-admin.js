@@ -676,7 +676,7 @@
 
       const label = String(column.label || column.key || "");
       if (multiSelectFilters.has(column.key)) {
-        cellule.appendChild(creerFiltreMultiselection(column, etat, chargerDonnees, choixMulti.get(column.key) || new Set(), memoriserEtat));
+        cellule.appendChild(creerFiltreMultiselection(column, etat, chargerDonnees, choixMulti.get(column.key) || new Set(), memoriserEtat, options.lazyMulti===true));
         filtersRow.appendChild(cellule);
         return;
       }
@@ -777,7 +777,7 @@
     });
   }
 
-  function creerFiltreMultiselection(column, etat, chargerDonnees, valeurs, memoriserEtat = () => {}) {
+  function creerFiltreMultiselection(column, etat, chargerDonnees, valeurs, memoriserEtat = () => {}, lazy = false) {
     const conteneur = document.createElement("details");
     conteneur.className = "lcdp-table-lecture-admin__multi";
     const resume = document.createElement("summary");
@@ -802,6 +802,8 @@
       resume.textContent = n ? n + " valeur" + (n > 1 ? "s" : "") + " sélectionnée" + (n > 1 ? "s" : "") : "Sélectionner";
       resume.setAttribute("data-lcdp-tooltip", n ? [...valeursChoisies].join(", ") : "Choisir plusieurs valeurs");
       liste.replaceChildren();
+      tout.disabled = n === 0;
+      if(lazy&&!conteneur.open)return;
       const recherche = chercher.value.trim().toLocaleLowerCase("fr");
       const options = [...new Set([...valeurs, ...valeursChoisies])].sort(trier);
       for (const valeur of options) {
@@ -827,6 +829,7 @@
       tout.disabled = n === 0;
     };
     chercher.addEventListener("input", afficher);
+    if(lazy)conteneur.addEventListener("toggle",afficher);
     tout.addEventListener("click", () => {
       valeursChoisies.clear();
       etat.filters[column.key] = "";
@@ -1159,7 +1162,14 @@
     const source=options.columns.map(c=>({...c,filterable:true,sortable:true}));
     let ordre=[];
     try{const x=JSON.parse(window.localStorage.getItem(cle)||"[]");if(Array.isArray(x))ordre=[...new Set(x.filter(k=>source.some(c=>c.key===k)))];}catch(_){}
-    let columns=[], etat={filters:{},sortKey:"",sortDirection:"asc",offset:0,filtreTimer:null};
+    const pagination=options.pagination===true?head.closest("[data-lcdp-table-lecture-admin]"):null;
+    const nav=pagination?.querySelector("[data-lcdp-table-lecture-admin-pagination]");
+    const info=pagination?.querySelector("[data-lcdp-table-lecture-admin-pagination-info]");
+    const page=pagination?.querySelector("[data-lcdp-table-lecture-admin-page]");
+    const precedent=pagination?.querySelector("[data-lcdp-table-lecture-admin-previous]");
+    const suivant=pagination?.querySelector("[data-lcdp-table-lecture-admin-next]");
+    const paginer=!!(nav&&info&&page&&precedent&&suivant);
+    let columns=[], etat={filters:{},sortKey:"",sortDirection:"asc",offset:0,filtreTimer:null,limit:normaliserTaillePage(options.pageSize),total:0};
     const multi=new Set(source.map(c=>c.key));
     const cleValeur=(row,col)=>{const v=getValue(row,col.key);return v===null||v===undefined||v===""||v==="—"?"null":String(v);};
     const comparer=(a,b)=>a.localeCompare(b,"fr",{numeric:true,sensitivity:"base"});
@@ -1176,7 +1186,11 @@
           return sens*(typeof av==="number"&&typeof bv==="number"?av-bv:comparer(String(av??""),String(bv??"")));
         });
       }
-      actualiserEtatTris(sortsRow,etat);renderRows(lignes,columns);
+      etat.total=lignes.length;
+      if(paginer&&etat.offset>=etat.total)etat.offset=Math.max(0,Math.floor((etat.total-1)/etat.limit)*etat.limit);
+      const visibles=paginer?lignes.slice(etat.offset,etat.offset+etat.limit):lignes;
+      actualiserEtatTris(sortsRow,etat);renderRows(visibles,columns);
+      if(paginer)actualiserPagination(nav,info,page,precedent,suivant,etat,visibles.length);
       defilement?.actualiser();
     }
     function actualiser(){
@@ -1193,9 +1207,13 @@
         actualiser();
       });
       rendreTris(sortsRow,columns,etat,rendre,new Set(),()=>{});
-      rendreFiltres(filtersRow,columns,etat,rendre,new Map(),{},multi,choix,()=>{});
+      rendreFiltres(filtersRow,columns,etat,rendre,new Map(),{lazyMulti:paginer},multi,choix,()=>{});
       for(const row of [head,sortsRow,filtersRow])Array.from(row.children).forEach((cell,i)=>{cell.dataset.resparcCol=columns[i].key;});
       rendre();
+    }
+    if(paginer){
+      precedent.addEventListener("click",()=>{etat.offset=Math.max(0,etat.offset-etat.limit);rendre();});
+      suivant.addEventListener("click",()=>{if(etat.offset+etat.limit<etat.total){etat.offset+=etat.limit;rendre();}});
     }
     actualiser();
     return {actualiser,rendre};

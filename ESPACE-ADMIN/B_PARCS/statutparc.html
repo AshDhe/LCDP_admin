@@ -86,7 +86,8 @@
 
       [
         "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
-        "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css"
+        "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
+        "/ESPACE-ADMIN/B_PARCS/ResponsablesParc.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -319,71 +320,18 @@
 
       async function initialiserTable() {
         const slot = document.getElementById(TABLE_SLOT_ID);
-
         if (!slot) return;
-
-        const fragment = await chargerFragmentAdmin(
+        slot.appendChild(await chargerFragmentAdmin(
           "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"
-        );
-
-        slot.appendChild(fragment);
-
+        ));
         await chargerScriptAdminUneFois(
           "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js"
         );
-
-        const table = window.LCDP_TABLE_LECTURE_ADMIN;
-
-        if (!table || typeof table.initialiser !== "function") {
-          throw new Error("Objet table lecture admin indisponible.");
-        }
-
-        await chargerScriptObjetUneFois("/JSBASE/07-diginum.js");
-        const cleFiltres = "lcdp-statupark-filtres";
-        const sessionId = window.LCDP_ADMIN_AUTORISATION?.sessionId;
-        if (!sessionId) throw new Error("Identifiant de session admin absent. Déployez le worker de session et le garde admin.");
-        let initialFilters = {};
-        try {
-          const sauvegarde = JSON.parse(localStorage.getItem(cleFiltres) || "null");
-          if (sauvegarde?.sessionId === sessionId) initialFilters = sauvegarde.filters || {};
-          else localStorage.removeItem(cleFiltres);
-        } catch (_) { /* Le filtrage reste disponible sans stockage navigateur. */ }
-        await table.initialiser({
-          initialFilters,
-          multipleFilterColumns: ["dptmt"],
-          onFiltersChange: filters => {
-            try { localStorage.setItem(cleFiltres, JSON.stringify({ sessionId, filters })); } catch (_) {}
-          },
-          filterOpeners: {
-            dptmt: () => window.LCDP_diginum.ouvrir({
-              titre: "Ajouter un département",
-              placeholder: "exemple 08",
-              longueurMax: 3,
-              autoValider: code => (code.length === 2 && !code.startsWith("97")) ||
-                (code.length === 3 && code.startsWith("97")),
-              verifier: code => /^(?:0[1-9]|1[0-9]|2[1-9]|[3-8][0-9]|9[0-5]|97[1-6])$/.test(code)
-                ? null : "Code de département invalide. Exemple : 08."
-            })
-          },
-          filterOptions: {
-            statut: [
-              { value: "", label: "Tous" },
-              { value: "1-basebrute", label: "1-basebrute" },
-              { value: "2-aqualifier", label: "2-aqualifier" },
-              { value: "2-ademarcher", label: "2-ademarcher" },
-              { value: "3-nonqualifié", label: "3-nonqualifié" },
-              { value: "3-encours", label: "3-encours" },
-              { value: "3-refus", label: "3-refus" },
-              { value: "prepa", label: "prepa" },
-              { value: "enligne", label: "enligne" },
-              { value: "horsligne", label: "horsligne" }
-            ]
-          },
-          slotId: TABLE_SLOT_ID,
-          endpoint: endpointAdminData(),
-          resource: "parcs-statut",
-          interactiveColumns: ["nom"],
-          onCellActivate: ({ row }) => ouvrirEditionParc(row)
+        await chargerScriptAdminUneFois(
+          "/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"
+        );
+        await window.LCDP_BASE_PARC_TABLEAU.initialiser({
+          slot, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc
         });
       }
 
@@ -988,6 +936,7 @@
         editionSlot.innerHTML = "";
         editionSlot.hidden = true;
         tableSlot.hidden = false;
+        void window.LCDP_BASE_PARC_TABLEAU?.actualiser();
         tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
