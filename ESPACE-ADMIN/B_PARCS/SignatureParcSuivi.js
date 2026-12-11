@@ -111,11 +111,12 @@
     }
     const tr=elem("tr");tr.append(elem("td","Annexes"),elem("td","—"),elem("td","Structure et validation non raccordées."),elem("td","—"));body.append(tr);
   }
-  async function ouvrir(p,b){
+  async function ouvrir(p,b,restauration=false){
+    if(!restauration&&history.state?.lcdpSignatureParc!==p.idparc)history.pushState({...history.state,lcdpSignatureParc:p.idparc,lcdpRetourVue:true},"");
     const t=++ticket;parcChoisi=p.idparc;retourFocus=b;archive=null;el("archive").hidden=true;el("pdf").disabled=true;el("liste").hidden=true;el("detail").hidden=false;el("retour").focus();afficherDetail(p);
     try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
   }
-  function fermer(){ticket++;parcChoisi=null;archive=null;el("archive").hidden=true;el("detail").hidden=true;el("liste").hidden=false;tableau?.actualiser();if(retourFocus?.isConnected)retourFocus.focus();else el("actualiser").focus();}
+  function fermer(restauration=false){if(restauration!==true&&history.state?.lcdpSignatureParc){history.back();return;}ticket++;parcChoisi=null;archive=null;el("archive").hidden=true;el("detail").hidden=true;el("liste").hidden=false;tableau?.actualiser();if(retourFocus?.isConnected)retourFocus.focus();else el("actualiser").focus();}
   // Lecture sûre : conservation de la structure textuelle, sans scripts, liens actifs ni HTML arbitraire.
   function contenuSur(html){
     const source=new DOMParser().parseFromString(String(html||""),"text/html"),frag=document.createDocumentFragment();
@@ -154,6 +155,9 @@
     await Promise.all([bandeau(),footer(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"}),table()]);
     document.getElementById("lcdp-signature-initialisation").hidden=true;document.getElementById("lcdp-main-admin").hidden=false;
     el("actualiser").addEventListener("click",actualiser);el("retour").addEventListener("click",fermer);el("pdf").addEventListener("click",pdf);await actualiser();
+    const restaurer=()=>{const p=lignes.find(x=>x.idparc===history.state?.lcdpSignatureParc);if(p)void ouvrir(p,null,true);else fermer(true);};
+    window.addEventListener("popstate",restaurer);
+    if(history.state?.lcdpSignatureParc)restaurer();
   }
   demarrer().catch(e=>{const n=document.getElementById("lcdp-signature-initialisation");n.hidden=false;n.setAttribute("role","alert");n.textContent=e.message;});
 })();

@@ -46,6 +46,9 @@
 
   let operationApercu=0,tableInitialisee=false;
   async function retourListe() {
+    if(new URLSearchParams(location.search).has("idparc")&&window.LCDP_NAVIGATION_RETOUR?.precedente()){
+      window.LCDP_NAVIGATION_RETOUR.retourner();return;
+    }
     operationApercu++;
     $("lcdp-ficheparc-contenu").replaceChildren();
     $(APERCU_ID).hidden=true;
