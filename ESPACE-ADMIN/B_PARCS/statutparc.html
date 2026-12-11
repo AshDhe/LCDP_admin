@@ -555,7 +555,7 @@
           introHtml:"<p>Sélectionnez un compte maître existant. Le nom déclaré sert uniquement au rapprochement ; le parc conserve son identité officielle.</p>",
           reutiliserModeleChamp:true,validationNative:true,
           champs:[
-            {name:"recherche",label:"Rechercher par nom, prénom ou e-mail",type:"search",maxlength:150},
+            {name:"recherche",label:"Rechercher par nom, prénom ou e-mail",type:"text",maxlength:150,autocomplete:"off"},
             {name:"idresp",label:"Responsable maître",type:"select",options:[{value:"",label:"Sélectionner un responsable"}]}
           ],
           boutons:[
@@ -565,6 +565,7 @@
           ]
         });
         if(!form)throw Error("Formulaire d’attribution indisponible.");
+        form.querySelector("[data-lcdp-formulaire-intro]")?.classList.add("lcdp-box-formulaire__intro--consigne");
         const recherche=form.elements.namedItem("recherche"),select=form.elements.namedItem("idresp");
         const chercher=form.querySelector("#lcdp-attribution-chercher"),valider=form.querySelector("#lcdp-attribution-valider"),retour=form.querySelector("#lcdp-attribution-retour");
         const note=form.querySelector("[data-lcdp-formulaire-note]");
