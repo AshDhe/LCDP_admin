@@ -21,11 +21,11 @@
         if(k==="nom"){
           const b=document.createElement("button");b.type="button";b.className="lcdp-table-lecture-admin__cell-action";b.textContent=texte(row,k);
           b.setAttribute("aria-label","Ouvrir la fiche administrative du parc "+texte(row,k));b.addEventListener("click",()=>config.ouvrir(row));td.append(b);
-          const lien=document.createElement("a");lien.className="lcdp-button lcdp-button-secondary lcdp-button-mini";
-          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Fiche publique";
+          const lien=document.createElement("a");lien.className="lcdp-ui-badge--action";
+          lien.href=window.LCDP_urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(row.idparc));lien.target="_blank";lien.rel="noopener noreferrer";lien.textContent="Voir fiche";lien.title="Ouvrir la fiche publique du parc";lien.setAttribute("aria-label","Voir la fiche publique du parc "+texte(row,k));
           td.append(document.createElement("br"),lien);
         }else if(k==="emailresp"&&identitesAutorisees&&row.emailresp===null){
-          const b=document.createElement("button");b.type="button";b.className="lcdp-button lcdp-button-secondary lcdp-button-mini";b.textContent="+ Ajouter";
+          const b=document.createElement("button");b.type="button";b.className="lcdp-ui-badge--action";b.textContent="+ Ajouter";
           b.setAttribute("aria-label","Attribuer un responsable au parc "+texte(row,"nom"));b.addEventListener("click",()=>config.attribuer(row));td.append(b);
         }else td.textContent=texte(row,k);
         tr.append(td);
