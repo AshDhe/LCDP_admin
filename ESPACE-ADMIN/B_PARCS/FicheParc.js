@@ -72,8 +72,8 @@
     const operation=++operationApercu;
     const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
     contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
-    $("lcdp-ficheparc-apercu-nom").textContent="Aperçu administrateur";
-    $("lcdp-ficheparc-apercu-meta").textContent="";
+    $("lcdp-ficheparc-apercu-nom").textContent="";
+    $("lcdp-ficheparc-apercu-nom").hidden=false;
     statut.textContent="Chargement…";
     $(LISTE_ID).hidden=true;$(APERCU_ID).hidden=false;
     try{
@@ -84,7 +84,13 @@
       if(operation!==operationApercu)return;
       if(!r.ok||d?.success!==true||d.parc?.idparc!==idparc)throw Error(d?.message||"Accès à la fiche administrative refusé.");
       const p=d.parc;
-      $("lcdp-ficheparc-apercu-meta").textContent="Département : "+(p.dptmt||"—")+" · Statut : "+(p.statut||"non renseigné")+" · Prévisualisation privée";
+      // Le référentiel public ne rend que les parcs préparés ou en ligne.
+      // Aucun aperçu éditorial artificiel pour les autres statuts.
+      if(!["enligne","prepa"].includes(p.statut)){
+        $("lcdp-ficheparc-apercu-nom").textContent=String(p.nom||"Fiche parc");
+        statut.textContent="Fiche non disponible — parc non préparé.";
+        return;
+      }
       window.SITE_BASE=String(config.publicBaseUrl||config.PUBLIC_BASE||"").replace(/\/+$/,"");
       // Le moteur public ne doit pas démarrer sa propre page dans l’espace ADMIN.
       // Le slot générique est monté uniquement après son chargement et DOMContentLoaded.
@@ -111,7 +117,8 @@
       await module.rendreDansConteneur(hote,parc,{modeUsage:"consultation-admin",construireUrlObjet:urlObjet,chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),masquerBoutonFermer:true,onPartager:()=>{}});
       if(operation!==operationApercu)return;
       hote.querySelectorAll("[data-lcdp-fiche-parc-action-partager],[data-lcdp-fiche-parc-action-planning],[data-lcdp-fiche-parc-action-planifier]").forEach(n=>n.remove());
-      statut.textContent="Aperçu privé — aucune publication ni réservation déclenchée.";
+      statut.textContent="";
+      $("lcdp-ficheparc-apercu-nom").hidden=true;
       if(["enligne","prepa"].includes(p.statut)){
         lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
       }
@@ -212,11 +219,12 @@
       chargerBandeau(),
       menu.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"})
     ]);
-    $("lcdp-main-admin").hidden = false;
     $("lcdp-ficheparc-retour").addEventListener("click",()=>void retourListe());
-    $("lcdp-ficheparc-retour-bas").addEventListener("click",()=>void retourListe());
     const idparc=new URLSearchParams(location.search).get("idparc");
     if(idparc){await afficherFiche({idparc});}else{tableInitialisee=true;await initialiserTable();}
+    $("lcdp-main-admin").hidden=false;
+    $("lcdp-ficheparc-page").hidden=false;
+    $("lcdp-ficheparc-page").classList.remove("lcdp-hidden");
     window.addEventListener("popstate",()=>{
       const id=new URLSearchParams(location.search).get("idparc");
       if(id)void afficherFiche({idparc}).catch(console.error);else void retourListe(true).catch(console.error);
@@ -227,6 +235,7 @@
     console.error("Fiche parc admin",error);
     const main = $("lcdp-main-admin");
     if (main) main.hidden = false;
+    const page=$("lcdp-ficheparc-page");if(page){page.hidden=false;page.classList.remove("lcdp-hidden");}
     const slot = $(TABLE_ID);
     if (slot) {
       slot.replaceChildren();
