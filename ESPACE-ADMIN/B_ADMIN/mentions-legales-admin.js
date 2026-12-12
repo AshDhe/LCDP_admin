@@ -301,6 +301,7 @@
     controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs,
+      identifiantsStables: DOCUMENT_INDIVIDUEL||MODELE_CONVENTION,
       brouillon: { code: PARC_DOCUMENT ? CODE_DOCUMENT+":"+PARC_DOCUMENT : CODE_DOCUMENT, version: data.version, sauvegardeAuto: true },
       onChange: signalerModificationLocale
     });
@@ -317,8 +318,12 @@
     boutonVersion.textContent = (DOCUMENT_INDIVIDUEL||MODELE_CONVENTION) ? "Publier une version officielle" : "Créer une version";
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
-    if(DOCUMENT_INDIVIDUEL)barreVersion.append(boutonCgv("Importer le modèle officiel",importerModeleOfficiel));
-    racine.prepend(barreVersion);
+    if(DOCUMENT_INDIVIDUEL){
+      barreVersion.append(boutonCgv("Comparer avec le modèle officiel actuel",ouvrirRapprochement));
+      const reference=elementCgv("p","lcdp-editeur-contenu__aide","Référence du modèle : lecture en cours…");reference.setAttribute("data-cgv-source-modele","");reference.setAttribute("role","status");
+      const panneau=elementCgv("section","lcdp-editeur-contenu__bloc");panneau.setAttribute("data-cgv-rapprochement","");panneau.hidden=true;
+      racine.prepend(barreVersion,reference,panneau);
+    }else racine.prepend(barreVersion);
     slot.hidden = false;
   }
 
@@ -540,7 +545,7 @@
     const liste=parCgv("[data-cgv-versions-liste]");
     liste.replaceChildren();
     const etat=parCgv("[data-cgv-versions-etat]");
-    etat.textContent=MODELE_CONVENTION?(data.applicable?"Modèle officiel disponible pour les nouvelles initialisations et les rappels volontaires.":"Aucun modèle officiel publié."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
+    etat.textContent=MODELE_CONVENTION?(data.applicable?"Modèle officiel disponible pour les nouvelles initialisations et les rapprochements volontaires.":"Aucun modèle officiel publié."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
       const actif=v.id===data.applicable;
@@ -607,7 +612,7 @@
     verrouillerActions(true);
     try{
       lireDocumentLocal();
-      if(!await demanderConfirmationVersion(MODELE_CONVENTION?"Publier le modèle officiel ?":"Créer une version de ce document ?",MODELE_CONVENTION?"Cette publication rend le modèle disponible pour les nouvelles initialisations et les rappels volontaires. Elle ne modifie aucun dossier de parc, statut ou invitation.":"Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
+      if(!await demanderConfirmationVersion(MODELE_CONVENTION?"Publier le modèle officiel ?":"Créer une version de ce document ?",MODELE_CONVENTION?"Cette publication rend le modèle disponible pour les nouvelles initialisations et les rapprochements volontaires. Elle ne modifie aucun dossier de parc, statut ou invitation.":"Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
       if(!await synchroniserBrouillon())return;
       const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version}});
       if(!d.id)throw new Error("Création de la version non confirmée.");
@@ -915,22 +920,88 @@
     }
     if(data.suite)liste.append(elementCgv("p","","Les 100 révisions les plus récentes sont affichées."));
   }
-  async function importerModeleOfficiel(){
+  const cheminRapprochement=()=>"/admin/"+CODE_DOCUMENT+"/rapprochement";
+  async function chargerRapprochement(){
+    const d=await appelerJson(cheminRapprochement());
+    if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.origine?.id!==documentCharge?.source_modele_id||![d.origine,d.base,d.modele].every(r=>CG_UUID(r?.id)&&typeof r.nom==="string")||!Number.isInteger(d.version)||!Array.isArray(d.differences)||!Array.isArray(d.ordre_modele)||!Array.isArray(d.ordre_parc)||typeof d.ordre_modifie!=="boolean")throw Error("Références du rapprochement non confirmées.");
+    return d;
+  }
+  function afficherReferenceModele(d){
+    const n=parCgv("[data-cgv-source-modele]");if(!n)return;
+    n.textContent="Modèle d’origine : "+d.origine.nom+" — "+dateCgv(d.origine.datecreation)+". Modèle officiel actuel : "+d.modele.nom+(d.base.id!==d.origine.id?" — Dernier modèle examiné : "+d.base.nom:"")+". "+(d.base.id===d.modele.id?"Aucune évolution du modèle en attente.":"Des évolutions du modèle restent à examiner.");
+  }
+  async function actualiserReferenceModele(){
+    try{afficherReferenceModele(await chargerRapprochement());}
+    catch(e){const n=parCgv("[data-cgv-source-modele]");if(n)n.textContent="Référence du modèle non confirmée : "+String(e.message||e)+". Le brouillon du parc reste indépendant.";}
+  }
+  function afficherRapprochement(d){
+    const panneau=parCgv("[data-cgv-rapprochement]");panneau.replaceChildren();panneau.hidden=false;
+    const fermer=boutonCgv("Fermer",()=>{panneau.hidden=true;panneau.replaceChildren();});
+    panneau.append(elementCgv("h2","lcdp-boxtext__title","Rapprochement avec le modèle officiel"),elementCgv("p","","Modèle examiné : "+d.base.nom+" — Modèle actuel : "+d.modele.nom),fermer);
+    if(d.base.id===d.modele.id){panneau.append(elementCgv("p","","Aucune nouvelle évolution du modèle. La rédaction propre au parc reste intacte."));return;}
+    panneau.append(elementCgv("p","","Pour chaque évolution, choisissez de conserver la rédaction du parc ou d’intégrer le contenu du modèle. Aucun autre article n’est remplacé."));
+    const choix=[];
+    const libelles={ajout:"Ajout",suppression:"Suppression",modification:"Modification"};
+    for(const diff of d.differences){
+      if(!diff||typeof diff.id!=="string"||!Object.hasOwn(libelles,diff.type))throw Error("Évolution non reconnue.");
+      const carte=elementCgv("article","lcdp-editeur-contenu__bloc");
+      carte.append(elementCgv("h3","lcdp-boxtext__title",libelles[diff.type]+" — "+(diff.apres?.titre||diff.avant?.titre||diff.id)));
+      if(diff.deja_conforme)carte.append(elementCgv("p","","Le parc présente déjà le contenu du nouveau modèle."));
+      else if(diff.personnalise)carte.append(elementCgv("p","","Attention : article personnalisé, absent ou ajouté dans le parc. Intégrer remplace uniquement cet article."));
+      const details=elementCgv("details");details.append(elementCgv("summary","","Comparer les trois contenus"));
+      for(const [titre,article] of [["Modèle examiné",diff.avant],["Rédaction du parc",diff.parc],["Nouveau modèle",diff.apres]]){
+        const zone=elementCgv("section","lcdp-boxtext");
+        zone.append(elementCgv("h4","lcdp-boxtext__title",titre));
+        if(!article)zone.append(elementCgv("p","","Article absent"));
+        else {zone.append(elementCgv("p","",article.titre));const contenu=elementCgv("div","lcdp-boxtext__content");contenu.innerHTML=nettoyerHtmlPourApercu(article.html);appliquerRoutes(contenu);zone.append(contenu);}
+        details.append(zone);
+      }
+      const label=elementCgv("label","lcdp-editeur-contenu__titre-zone");
+      label.append(elementCgv("span","lcdp-editeur-contenu__label","Décision"));
+      const select=elementCgv("select","lcdp-editeur-contenu__titre");
+      for(const [value,texte] of [["","Choisir une action"],["conserver","Conserver la rédaction du parc"],["integrer",diff.type==="suppression"?"Supprimer cet article du parc":"Intégrer cet article du modèle"]]){const opt=elementCgv("option","",texte);opt.value=value;select.append(opt);}
+      label.append(select);carte.append(details,label);panneau.append(carte);choix.push({id:diff.id,select});
+    }
+    let accordOrdre=null;
+    if(d.ordre_modifie){
+      const label=elementCgv("label","");accordOrdre=elementCgv("input");accordOrdre.type="checkbox";
+      label.append(accordOrdre,document.createTextNode(" Le modèle change l’ordre des articles. Je conserve l’ordre du parc et l’ajuste manuellement si nécessaire."));panneau.append(label);
+    }
+    if(!d.differences.length&&!d.ordre_modifie)panneau.append(elementCgv("p","","Le contenu du modèle ne présente aucune différence. Vous pouvez marquer cette version comme examinée."));
+    const valider=boutonCgv("Enregistrer mes choix",()=>enregistrerRapprochement(d,choix,accordOrdre),true);
+    const etat=elementCgv("p","");etat.setAttribute("role","status");etat.setAttribute("data-cgv-rapprochement-etat","");
+    panneau.append(etat,valider);
+  }
+  async function ouvrirRapprochement(){
     if(requeteEnCours||!DOCUMENT_INDIVIDUEL||!documentCharge||!controleurEditeur)return;
     verrouillerActions(true);
     try{
-      if(!await demanderConfirmationVersion("Importer le modèle officiel ?","La dernière version officielle du modèle remplace uniquement la rédaction en cours de ce document pour "+parcCgChoisi.parc+". Les personnalisations du brouillon sont remplacées. Les archives, signatures et invitations existantes restent inchangées."))return;
       if(!await synchroniserBrouillon())return;
-      const version=documentCharge.version;
-      const d=await appelerJson("/admin/"+CODE_DOCUMENT+"/modele",{method:"POST",body:{version,confirmation:true}});
-      if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.version!==version+1||!CG_UUID(d.source_modele_id)||!Array.isArray(d.brouillon?.blocs))throw Error("Import du modèle non confirmé.");
-      annulerMinuteur();
-      documentCharge=d;modificationsLocales=false;conflitVersion=false;prochaineTentative=0;
-      controleurEditeur.definirBlocs(d.brouillon.blocs);
-      const secours=controleurEditeur.confirmerBrouillon(d.version,false);
-      actualiserMeta();
-      afficherStatus(secours?"Modèle officiel importé dans le brouillon. Aucune publication individuelle.":"Modèle officiel importé en base ; stockage de secours local indisponible.",secours?"saved":"error");
-    }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
+      const d=await chargerRapprochement();
+      if(d.version!==documentCharge.version)throw Error("Le brouillon a changé. Rechargez la page.");
+      afficherReferenceModele(d);afficherRapprochement(d);
+    }catch(e){afficherStatus(String(e.message||e),"error");await afficherAlerte(String(e.message||e));}
+    finally{verrouillerActions(false);}
+  }
+  async function enregistrerRapprochement(d,choix,accordOrdre){
+    if(requeteEnCours)return;
+    const etat=parCgv("[data-cgv-rapprochement-etat]");
+    const decisions=choix.map(c=>({id:c.id,action:c.select.value}));
+    if(decisions.some(c=>!["integrer","conserver"].includes(c.action))||(accordOrdre&&!accordOrdre.checked)){etat.textContent="Examinez chaque évolution et choisissez une action.";return;}
+    verrouillerActions(true);
+    try{
+      if(!await synchroniserBrouillon())return;
+      if(d.version!==documentCharge.version)throw Error("La rédaction a changé depuis la comparaison. Relancez le rapprochement.");
+      if(!await demanderConfirmationVersion("Enregistrer le rapprochement ?","Les choix sont enregistrés pour ce document du parc. Seuls les articles explicitement sélectionnés sont modifiés. Les signatures et les versions publiées restent inchangées."))return;
+      const r=await appelerJson(cheminRapprochement(),{method:"POST",body:{version:d.version,base_id:d.base.id,modele_id:d.modele.id,choix:decisions,ordre:"conserver"}});
+      if(r.idparc!==PARC_DOCUMENT||r.code!==CODE_DOCUMENT||r.version!==d.version+1||r.source_modele_id!==d.origine.id||r.modele_examine_id!==d.modele.id||!Array.isArray(r.brouillon?.blocs))throw Error("Rapprochement non confirmé. Rechargez la page avant toute modification.");
+      annulerMinuteur();documentCharge=r;modificationsLocales=false;conflitVersion=false;prochaineTentative=0;
+      controleurEditeur.definirBlocs(r.brouillon.blocs);
+      const secours=controleurEditeur.confirmerBrouillon(r.version,false);
+      const panneau=parCgv("[data-cgv-rapprochement]");panneau.hidden=true;panneau.replaceChildren();
+      actualiserMeta();await actualiserReferenceModele();
+      afficherStatus(secours?"Rapprochement enregistré. Aucune publication individuelle.":"Rapprochement enregistré en base ; stockage de secours local indisponible.",secours?"saved":"error");
+    }catch(e){if(etat?.isConnected)etat.textContent=String(e.message||e);afficherStatus(String(e.message||e),"error");await afficherAlerte(String(e.message||e));}
     finally{verrouillerActions(false);}
   }
   async function publierVersionDocumentParc(){
@@ -973,7 +1044,7 @@
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=LIBELLE_MODELE;
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La publication rend le modèle officiel disponible. Elle ne modifie aucun parc ni dossier Signature.";
       document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__titre").textContent=LIBELLE_MODELE+" — Versions officielles";
-      document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique autonome du modèle. La version officielle actuelle sert aux premières initialisations et aux rappels volontaires.";
+      document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique autonome du modèle. La version officielle actuelle sert aux premières initialisations et aux rapprochements volontaires.";
     }
 
     const [data] = await Promise.all([
@@ -1006,6 +1077,7 @@
 
     actualiserMeta();
     afficherEtatBrouillonLocal();
+    if(DOCUMENT_INDIVIDUEL)void actualiserReferenceModele();
     installerSauvegardeAuto();
     document.getElementById("lcdp-main-admin").hidden = false;
   }

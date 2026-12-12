@@ -141,7 +141,8 @@
         const sauvegardeLocale = protection ? protection.sauver(lireInstantane(root)) : false;
         if (typeof options.onChange === "function") options.onChange(sauvegardeLocale);
       },
-      compteur: 0
+      compteur: 0,
+      identifiantsStables: options.identifiantsStables===true
     };
 
     ETATS.set(root, etat);
@@ -205,11 +206,12 @@
     // Les corriger dans le DOM, sans toucher aux titres, textes ou à l'ordre.
     const baseIdentifiant = normaliserIdentifiant(
       bloc.id,
-      "bloc-" + etat.compteur
+      etat.identifiantsStables ? "bloc-"+crypto.randomUUID() : "bloc-" + etat.compteur
     );
     const identifiantsExistants = new Set(
       obtenirBlocs(root).map(section => section.dataset.lcdpEditeurBlocId)
     );
+    if(etat.identifiantsStables&&identifiantsExistants.has(baseIdentifiant))throw Error("Identifiant contractuel dupliqué. Aucun article renommé automatiquement.");
     let identifiant = baseIdentifiant;
     let tentative = 0;
     while (identifiantsExistants.has(identifiant)) {
