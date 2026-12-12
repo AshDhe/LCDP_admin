@@ -78,10 +78,11 @@
       const tr=elem("tr");
       for(const {key:k} of cols){
         const td=elem("td");
-        if(k==="cg"){
+        if(k==="cg"||k==="cp"){
           const lien=elem("a",valeur(p,k),"lcdp-table-lecture-admin__cell-action");
-          lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html?idparc="+encodeURIComponent(p.idparc));
-          lien.setAttribute("aria-label","Éditer les conditions générales de "+p.parc+" — "+valeur(p,k));
+          lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-"+k+"-admin.html?idparc="+encodeURIComponent(p.idparc));
+          const libelle=k==="cg"?"conditions générales":"conditions particulières";
+          lien.setAttribute("aria-label","Éditer les "+libelle+" de "+p.parc+" — "+valeur(p,k));
           td.append(lien);
         }else if(k==="parc"||k==="convention"||documents.some(d=>d[0]===k)){
           const libelle=schema.find(c=>c.key===k)?.label||k;
@@ -146,7 +147,7 @@
       if(c.brouillon)etat.append(elem("p","Brouillon sans effet sur le statut."));
       if(v)consulter.append(action("Consulter la révision "+v.revision,()=>lireArchive(p,v,c.libelle)));
       if(c.acceptee&&c.proposition)consulter.append(elem("p","Révision précédente :"),action("Rév. "+c.acceptee.revision,()=>lireArchive(p,c.acceptee,c.libelle)));
-      if(c.code==="convention-parc-cg"){const lien=elem("a","Éditeur CG du parc");lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html?idparc="+encodeURIComponent(p.idparc));consulter.append(elem("p"),lien);}
+      if(k==="cg"||k==="cp"){const lien=elem("a","Éditeur "+k.toUpperCase()+" du parc");lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-"+k+"-admin.html?idparc="+encodeURIComponent(p.idparc));consulter.append(elem("p"),lien);}
       tr.append(etat,consulter);body.append(tr);
     }
   }
