@@ -191,6 +191,32 @@
     }catch(error){if(t===ficheTicket)ficheEtat(error.message,true);}
     finally{if(t===ficheTicket){ficheOccupee=false;submit.disabled=false;}}
   }
+  let reemissionEnCours=false;
+  async function reemettreLien(p,c,b){
+    if(reemissionEnCours||parcChoisi!==p.idparc)return;
+    const v=c.proposition;
+    if(!v||v.invitation?.statut!=="expiree")return;
+    reemissionEnCours=true;b.disabled=true;
+    const t=ticket;
+    note("Réémission du lien au signataire contractuel…");
+    try{
+      const payload={idparc:p.idparc,idversion:v.id,document_code:c.code};
+      const r=await fetch(api+"/parcs/signatures/renvoi",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
+      const d=await r.json().catch(()=>null);
+      if(r.status===401){location.replace(adm("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
+      if(!r.ok||d?.success!==true)throw Error(d?.message||"Réémission non confirmée.");
+      if(d.idparc!==payload.idparc||d.idversion!==payload.idversion||d.document_code!==payload.document_code)throw Error("Périmètre du renvoi non confirmé.");
+      const actualise=await appel({idparc:p.idparc});
+      if(actualise.rows?.length!==1||actualise.rows[0].idparc!==p.idparc)throw Error("Actualisation du suivi non confirmée.");
+      const ligne=actualise.rows[0];verifierLigne(ligne);
+      lignes=lignes.map(x=>x.idparc===ligne.idparc?ligne:x);tableau?.actualiser();
+      if(t!==ticket||parcChoisi!==p.idparc)return;
+      afficherDetail(ligne);
+      if(d.statut!=="envoyee"||d.expedition!==true){note("Réémission non confirmée. Vérifiez le suivi avant une nouvelle action.",true);return;}
+      note("Nouveau lien envoyé au signataire, valable 72 heures. Les choix enregistrés sont conservés.");
+    }catch(e){if(t===ticket&&parcChoisi===p.idparc)note(e.message+" Actualisez le suivi avant toute nouvelle tentative.",true);}
+    finally{reemissionEnCours=false;b.disabled=false;}
+  }
   function afficherDetail(p){
     el("detail-titre").textContent=p.parc+" — Suivi de la convention";
     el("detail-identite").textContent="Département : "+texte(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
@@ -206,6 +232,7 @@
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
         if(a.invitation)etat.append(elem("p",({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
+        if(a.invitation?.statut==="expiree"&&p.signataire){const b=action("Réémettre le lien",()=>reemettreLien(p,c,b),"Réémettre le lien expiré des "+libelle.toLowerCase()+" de "+p.parc);etat.append(elem("p","Les choix déjà enregistrés restent acquis pour cette version."),b);}
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
       else etat.append(elem("p","Aucune version officielle publiée."));
