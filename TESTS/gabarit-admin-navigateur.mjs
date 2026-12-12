@@ -181,7 +181,9 @@ try{
     try {
       const rep=await fetch(url,{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
       const source=await rep.text();
-      console.log("Planning production",JSON.stringify({nom,status:rep.status,url:rep.url,identique:source===readFileSync(local,"utf8"),marqueur:source.includes(marqueur),ancienConstructeur:source.includes("LCDP_FicheParc"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age"),etag:rep.headers.get("etag"),lastModified:rep.headers.get("last-modified")}));
+      const destination=new URL(rep.url);
+      const accesProtege=destination.origin!==new URL(url).origin;
+      console.log("Planning production",JSON.stringify({nom,status:rep.status,destination:destination.origin+destination.pathname,accesProtege,identique:accesProtege?null:source===readFileSync(local,"utf8"),marqueur:accesProtege?null:source.includes(marqueur),ancienConstructeur:accesProtege?null:source.includes("LCDP_FicheParc"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age"),etag:rep.headers.get("etag"),lastModified:rep.headers.get("last-modified")}));
     } catch(e) {console.log("Planning production",nom,String(e));}
   }
   // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
