@@ -8,16 +8,25 @@ await fs.mkdir(out,{recursive:true});
 const mainJS=await fs.readFile(path.join(pub,'ESPACE-PUBLIC/fiche-parc.js'));
 const oldJS=await fs.readFile(path.join(process.env.RUNNER_TEMP,'fiche-parc-deployee.js'));
 const hash=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-for(const [url,local] of [
- ['https://lacleduparc.fr/ESPACE-PUBLIC/fiche-parc.js',mainJS],
- ['https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js',await fs.readFile('ESPACE-ADMIN/B_PARCS/FicheParc.js')]
-]){
- try {
-  const r=await fetch(url,{headers:{'Cache-Control':'no-cache'},signal:AbortSignal.timeout(20000)});
-  const b=Buffer.from(await r.arrayBuffer());
-  console.log('PRODUCTION',JSON.stringify({url,status:r.status,hash:hash(b),local:hash(local),identique:b.equals(local),montageCommun:b.includes('monterPageDansConteneur'),ancienPublic:b.equals(oldJS)}));
- }catch(e){console.log('PRODUCTION_INACCESSIBLE',url,e.message);}
-}
+const adminJS=await fs.readFile('ESPACE-ADMIN/B_PARCS/FicheParc.js');
+const ressources=[
+ ['public-production','https://lacleduparc.fr/ESPACE-PUBLIC/fiche-parc.js',mainJS],
+ ['admin-production','https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js',adminJS],
+ ['public-qa','https://ashdhe.github.io/LCDP_public/ESPACE-PUBLIC/fiche-parc.js',mainJS],
+ ['admin-qa','https://ashdhe.github.io/LCDP_admin/ESPACE-ADMIN/B_PARCS/FicheParc.js',adminJS]
+];
+const scriptsServis={};
+await Promise.all(ressources.map(async([label,url,local])=>{
+ try{
+  const r=await fetch(url,{headers:{'Cache-Control':'no-cache','Accept':'application/javascript,text/javascript,*/*'},signal:AbortSignal.timeout(20000),redirect:'manual'});
+  const b=Buffer.from(await r.arrayBuffer()),debut=b.toString('utf8',0,200);
+  const type=r.headers.get('content-type')||'';
+  const js=r.ok&&/javascript|ecmascript/.test(type)&&!/^\s*</.test(debut);
+  const resultat={label,url,status:r.status,type,server:r.headers.get('server'),cache:r.headers.get('cf-cache-status'),age:r.headers.get('age'),etag:r.headers.get('etag'),location:r.headers.get('location'),challenge:r.headers.get('cf-mitigated'),length:b.length,hash:hash(b),local:hash(local),identique:b.equals(local),ancienPublic:b.equals(oldJS),js,montageCommun:js&&b.includes('monterPageDansConteneur'),controleurCommun:js&&b.includes('monterDansConteneur'),compatibiliteAdmin:js&&b.includes('await module.monterDansConteneur(hote,parc,'),debut:debut.replace(/\s+/g,' ').slice(0,120)};
+  console.log('RESSOURCE_SERVIE',JSON.stringify(resultat));
+  if(js)scriptsServis[label]=b;
+ }catch(e){console.log('RESSOURCE_INACCESSIBLE',label,e.message);}
+}));
 const id='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const fixtures=[
  {idparc:id,nom:'AVARAY',dptmt:'41',statut:'enligne',prez:'Texte de recette uniquement.',exterieur:'Extérieur de recette.',photoseditorial:{},accesfiche:{entree:'Entrée de recette.'},validcarte:false},
@@ -50,7 +59,7 @@ async function run(label,space,fixture,source='main',production=false){
   const file=path.resolve(base,'.'+decodeURIComponent(p));
   if(!file.startsWith(base+path.sep))return route.abort();
   try{
-   const body=p==='/ESPACE-PUBLIC/fiche-parc.js'&&source==='old'?oldJS:await fs.readFile(file);
+   const body=source==='production-scripts'&&p==='/ESPACE-PUBLIC/fiche-parc.js'&&scriptsServis['public-production']?scriptsServis['public-production']:source==='production-scripts'&&p==='/ESPACE-ADMIN/B_PARCS/FicheParc.js'&&scriptsServis['admin-production']?scriptsServis['admin-production']:p==='/ESPACE-PUBLIC/fiche-parc.js'&&source==='old'?oldJS:await fs.readFile(file);
    return route.fulfill({status:200,body,headers:cors,contentType:mime[path.extname(file)]||'application/octet-stream'});
   }catch{bad.push(p);return route.fulfill({status:404,headers:cors,body:''});}
  });
@@ -85,7 +94,9 @@ try{
  await run('admin-main-photo','admin',fixtures[0]);
  await run('admin-main-vide','admin',fixtures[1]);
  await run('admin-public-precedent','admin',fixtures[1],'old');
- await run('admin-production','admin',fixtures[1],'main',true);
+ if(scriptsServis['public-production']&&scriptsServis['admin-production'])await run('admin-scripts-production','admin',fixtures[1],'production-scripts');
+ else console.log('RECETTE_PRODUCTION_BLOQUEE','Les deux réponses JavaScript authentiques ne sont pas disponibles.');
+
 }finally{await browser.close();}
 console.log('BILAN',JSON.stringify({failed}));
 if(failed.length)process.exitCode=1;
