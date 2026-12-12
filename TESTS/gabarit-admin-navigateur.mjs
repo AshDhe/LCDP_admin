@@ -135,12 +135,18 @@ try{
     await titre.waitFor({state:"visible",timeout:5000});
     verifies++;
   }
+  // Lecture diagnostique non bloquante de l'asset public : aucun accès authentifié.
+  try{
+    const live=await fetch("https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/SignatureParcSuivi.js",{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
+    const source=await live.text();
+    console.log("Signature déployée : HTTP "+live.status+" ; contenu identique au dépôt : "+(source===readFileSync(join(espace,"B_PARCS/SignatureParcSuivi.js"),"utf8"))+" ; alerte présente : "+source.includes("actionConventionRequise")+" ; ancien libellé présent : "+source.includes("Envoyer l’invitation"));
+  }catch(e){console.log("Lecture de l’asset public indisponible : "+e.message);}
   // Vérification métier : la proposition publiée non expédiée signale une action au niveau Convention uniquement.
   await preparer("B_PARCS/SignatureParc.html");
   await page.evaluate(({origin})=>{
-    window.LCDP_urlAdmin=p=>origin+"/"+String(p).replace(/^\\/+/,"");
+    window.LCDP_urlAdmin=p=>new URL(String(p),origin+"/").href;
     window.LCDP_urlPublic=window.LCDP_urlAdmin;
-    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).replace(/^\\/+/,"");
+    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).split("/").filter(Boolean).join("/");
   },{origin});
   await page.addScriptTag({url:origin+fragment+"table-lecture-admin.js"});
   await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/SignatureParcSuivi.js"});
