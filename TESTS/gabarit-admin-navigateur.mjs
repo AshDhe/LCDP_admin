@@ -197,12 +197,14 @@ try{
   const plage=jour.locator("[data-lcdp-card-jour-mois-slot='plage1']");
   await plage.waitFor({state:"visible",timeout:10000});
   assert.ok((await plage.getAttribute("class")).includes("lcdp-planifier-plage--coach"));
-  assert.equal(await plage.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(134, 96, 200)");
+  assert.equal(await plage.evaluate(n=>getComputedStyle(n).backgroundImage),"linear-gradient(to left, rgb(255, 255, 255) 60%, rgb(229, 152, 52) 60%)");
   await mois.getByRole("button",{name:"Filtres invités (accès parc)"}).click();
   const filtre=mois.locator("input[value='coach']");
-  await filtre.uncheck();
+  await filtre.locator("..").click();
+  assert.equal(await filtre.isChecked(),false);
   assert.ok((await plage.getAttribute("class")).includes("lcdp-planifier-plage--masquee"));
-  await filtre.check();
+  await filtre.locator("..").click();
+  assert.equal(await filtre.isChecked(),true);
   await jour.click();
   const detail=page.locator("#lcdp-planifier-jour-overlay-slot [data-lcdp-box-calendrier-jour]");
   await detail.waitFor({state:"visible",timeout:10000});
@@ -211,7 +213,7 @@ try{
   const horaire=detail.locator("[data-lcdp-card-heure-jour]");
   assert.equal(await horaire.count(),1);
   assert.equal(await horaire.evaluate(n=>n.tagName),"DIV");
-  assert.equal(await horaire.evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(134, 96, 200)");
+  assert.equal(await horaire.evaluate(n=>getComputedStyle(n).backgroundImage),"linear-gradient(to left, rgb(255, 255, 255) 60%, rgb(255, 249, 236) 60%)");
   assert.match(await horaire.textContent(),/8h00 – 10h00/);
   assert.equal(await horaire.getAttribute("aria-disabled"),"true");
   await page.keyboard.press("Escape");
