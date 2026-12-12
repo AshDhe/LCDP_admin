@@ -655,7 +655,7 @@
       if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.version!==documentCharge.version||typeof d.pdf_base64!=="string"||!d.pdf_base64.startsWith("JVBERi0"))throw Error("PDF en projet non confirmé.");
       const bytes=Uint8Array.from(atob(d.pdf_base64),x=>x.charCodeAt(0));
       const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elementCgv("a");
-      a.href=u;a.download=CODE_DOCUMENT+"-projet.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+      a.href=u;a.download="LCDP_Convention réseau parc - projet.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
     }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
     finally{verrouillerActions(false);}
   }
@@ -937,7 +937,7 @@
         const res=await fetch(endpointEditingAdmin()+cheminEditing(cgvBase+"/"+encodeURIComponent(v.id)+"/pdf"),{credentials:"include",cache:"no-store"});
         if(!res.ok||!String(res.headers.get("Content-Type")||"").startsWith("application/pdf"))throw Error("PDF indisponible.");
         const blob=await res.blob();if(!blob.size)throw Error("PDF vide.");
-        const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download=CODE_DOCUMENT+".pdf";
+        const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";
         document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
       })));
       card.append(actions);liste.append(card);

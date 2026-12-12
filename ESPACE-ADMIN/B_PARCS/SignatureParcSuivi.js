@@ -320,7 +320,7 @@
       const bytes=Uint8Array.from(atob(d.pdf_base64),c=>c.charCodeAt(0));
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
       if(hash!==d.empreinte_pdf||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw Error("Intégrité de l’archive non confirmée.");
-      const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elem("a");a.href=u;a.download=d.document_code+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+      const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elem("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
     }catch(e){note(e.message,true);}finally{if(archive===d)el("pdf").disabled=false;}
   }
   async function demarrer(){
