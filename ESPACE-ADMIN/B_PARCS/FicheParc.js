@@ -51,8 +51,8 @@
     return d;
   }
   async function retourListe(restauration=false) {
-    if(restauration!==true&&new URLSearchParams(location.search).has("idparc")&&window.LCDP_NAVIGATION_RETOUR?.precedente()){
-      window.LCDP_NAVIGATION_RETOUR.retourner();return;
+    if(restauration!==true&&new URLSearchParams(location.search).has("idparc")&&history.state?.lcdpFicheParcDepuisListe===true){
+      history.back();return;
     }
     operationApercu++;
     libererFiche();
@@ -116,14 +116,14 @@
     const u=new URL(location.href);
     if(u.searchParams.get("idparc")!==idparc){
       u.searchParams.set("idparc",idparc);u.searchParams.delete("vue");
-      history.pushState({...history.state,lcdpRetourVue:true},"",u.href);
+      history.pushState({...history.state,lcdpFicheParcDepuisListe:true},"",u.href);
     }else if(u.searchParams.has("vue")){
       u.searchParams.delete("vue");history.replaceState(history.state,"",u.href);
     }
     const operation=++operationApercu;
     libererFiche();
-    const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
-    contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
+    const contenu=$("lcdp-ficheparc-contenu"),statut=$("lcdp-ficheparc-apercu-statut");
+    contenu.replaceChildren();
     statut.textContent="Chargement de la fiche du parc…";statut.hidden=false;
     $(LISTE_ID).hidden=true;$(APERCU_ID).hidden=false;$(APERCU_ID).classList.remove("lcdp-hidden");
     try{
@@ -141,7 +141,7 @@
         vueInitiale:"fiche",
         sansSubstitution:true,
         partageAutorise:false,
-        masquerFermeture:true,
+        onFermer:()=>void retourListe(),
         construireUrlObjet:urlObjet,
         chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),
         appliquerRoutes:racine=>window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(racine),
@@ -156,11 +156,8 @@
       if(operation!==operationApercu){controleur?.detruire?.();return;}
       controleurFiche=controleur;
       contenu.replaceChildren(slot);
-      if(["enligne","prepa"].includes(p.statut)){
-        lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
-      }
       statut.hidden=true;
-    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger la fiche.";statut.hidden=false;}}
+    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger la fiche.";statut.hidden=false;const retour=document.createElement("button");retour.type="button";retour.className="lcdp-button--compact lcdp-button--neutre";retour.textContent="Retour à la liste des parcs";retour.addEventListener("click",()=>void retourListe());contenu.append(retour);}}
   }
 
   function installerPictogrammes(tableSlot) {
@@ -272,7 +269,6 @@
     if (!await garde.verifierAccesPageAdmin()) return;
     // Le garde initialise le titre, le bandeau et le menu via le gabarit commun.
     await initialiserFooter();
-    $("lcdp-ficheparc-retour").addEventListener("click",()=>void retourListe());
     const idparc=new URLSearchParams(location.search).get("idparc");
     if(idparc){await afficherFiche({idparc});}else{tableInitialisee=true;await initialiserTable();}
     $("lcdp-main-admin").hidden=false;

@@ -222,10 +222,14 @@ try{
   assert.equal(await ficheCommune.locator("[data-lcdp-fiche-parc-action-planifier], [data-lcdp-fiche-parc-action-partager]").count(),0);
   assert.equal(await page.locator("#lcdp-ficheparc-liste").isVisible(),false);
   assert.equal(new URL(page.url()).searchParams.get("idparc"),"11111111-2222-4333-8444-555555555555");
-  await page.locator("#lcdp-ficheparc-retour").click();
+  assert.equal(await page.locator("#lcdp-ficheparc-ouvrir, #lcdp-ficheparc-retour").count(),0);
+  assert.equal(await page.locator("#lcdp-ficheparc-apercu.lcdp-admin-page-content").count(),0);
+  assert.equal(new URL(page.url()).origin,origin);
+  assert.equal(await page.locator("#lcdp-ficheparc-apercu [data-lcdp-shift-detail-parc-close]").count(),1);
+  await page.locator("#lcdp-ficheparc-apercu [data-lcdp-shift-detail-parc-close]").click();
   await ouvrirFiche.waitFor({state:"visible",timeout:10000});
   assert.equal(await ficheCommune.count(),0);
-  console.log("Fiche Parc : clic, données autorisées, constructeur PUBLIC réel, absence d’onglets et retour à la liste vérifiés.");
+  console.log("Fiche Parc : clic direct, fiche commune sans cadre ni lien intermédiaire, fermeture native et retour à la liste vérifiés.");
   try {
     const rep=await fetch("https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js",{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
     const source=await rep.text(),destination=new URL(rep.url);
