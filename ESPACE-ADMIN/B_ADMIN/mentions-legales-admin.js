@@ -334,6 +334,7 @@
         if(!enteteRedaction||!blocsRedaction)throw Error("Structure de rédaction indisponible.");
         const commandesRedaction=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
         const commandesPublication=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+        barreVersion.className="lcdp-stack-large";
         barreVersion.replaceChildren(commandesRedaction,commandesPublication);
         const ouvrir=boutonCgv("Dossier numérique des annexes",async()=>{
           if(ouvrir.disabled||requeteEnCours)return;
