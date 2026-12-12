@@ -19,6 +19,8 @@ for(const dossier of ["B_ADMIN","B_PARCS","C_MEMBRES","D_COACHS"]){
   }
 }
 function titreFixture(page){return "Titre catalogue "+page.replace(/\.html$/i,"").split("/").at(-1);}
+const datePlanningTest=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+const moisPlanningTest=datePlanningTest.slice(0,7);
 const server=createServer((req,res)=>{
   const u=new URL(req.url,"http://127.0.0.1");
   const referer=new URL(req.headers.referer||"http://127.0.0.1/");
@@ -34,6 +36,13 @@ const server=createServer((req,res)=>{
     slots[0]={disponible:true,href:referer.pathname,label:[titreFixture(rel)]};
     return send(200,JSON.stringify({success:true,slots}),"application/json");
   }
+  if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-planning-lecture"){
+    const columns=[{key:"dptmt",label:"Dptmt"},{key:"nom",label:"Parc"}];
+    return send(200,JSON.stringify({success:true,columns,rows:[{idparc:"parc-test",dptmt:"49",nom:"PARC TEST CALENDRIER"}],total:1}),"application/json");
+  }
+  if(u.pathname==="/test-data/droits-planning")return send(200,JSON.stringify({success:true,droitsPlanning:{moisMinimum:moisPlanningTest,moisMaximum:moisPlanningTest}}),"application/json");
+  if(u.pathname==="/test-data/planning-parc-mois")return send(200,JSON.stringify({success:true,planning:[{date:datePlanningTest,ouvert:true,plages:{plage1:{ouverte:true,couleur:"bleu-clair",jauge:0}}}]}),"application/json");
+  if(u.pathname==="/test-data/planning-parc-jour")return send(200,JSON.stringify({success:true,jour:{date:datePlanningTest,ouvert:true,segments:[{debut:"08:00",fin:"10:00",couleur:"bleu-clair"}]}}),"application/json");
   if(u.pathname==="/test-data/parcs/signatures/suivi"){
     const composants=["cg","cp","annexes"].map(k=>({code:"convention-parc-"+k,statut:"en_cours",proposition:k==="cg"?{id:"revision-test",revision:1,invitation:{statut:"a_envoyer"},articles_acceptes:0,articles_total:1,articles_restants:[]}:null}));
     const row={idparc:"parc-test",parc:"BOUMOIS TEST",dptmt:"49",statut:"prepa",statut_convention:"en_cours",signataire:{nature:"physique",nom:"Test",prenom:"Test"},responsables:[],composants};
@@ -42,7 +51,7 @@ const server=createServer((req,res)=>{
   if(pages.some(p=>u.pathname==="/ESPACE-ADMIN/"+p))return send(200,"<!doctype html><html><head></head><body></body></html>","text/html");
   let file=resolve(root,"."+u.pathname);
   if(u.pathname.startsWith("/CSSBASE/")||u.pathname.startsWith("/HTMLBASE/")||u.pathname.startsWith("/IMAG/")||u.pathname.startsWith("/JSBASE/"))file=resolve(publicRoot,"OBJET","."+u.pathname);
-  else if(u.pathname.startsWith("/OBJET/"))file=resolve(publicRoot,"."+u.pathname);
+  else if(u.pathname.startsWith("/OBJET/")||u.pathname.startsWith("/ESPACE-PUBLIC/"))file=resolve(publicRoot,"."+u.pathname);
   if(!file.startsWith(root+"/")||!existsSync(file)||!statSync(file).isFile())return send(404,"Non trouvé");
   return send(200,readFileSync(file),types[extname(file)]||"application/octet-stream");
 });
@@ -163,6 +172,34 @@ try{
   await relance.waitFor({state:"visible",timeout:10000});
   assert.equal(await relance.textContent(),"Relancer l’envoi");
   console.log("Signature : alerte Convention visible, CG/CP/Annexes inchangées, accès à la relance vérifié.");
+  // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
+  await preparer("B_PARCS/PlanningParc.html");
+  await page.evaluate(({origin})=>{
+    window.LCDP_urlAdmin=p=>new URL(String(p),origin+"/").href;
+    window.LCDP_urlPublic=window.LCDP_urlAdmin;
+    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).split("/").filter(Boolean).join("/");
+  },{origin});
+  await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/PlanningParc.js"});
+  const parcPlanning=page.getByRole("button",{name:/PARC TEST CALENDRIER/});
+  await parcPlanning.waitFor({state:"visible",timeout:10000});
+  await parcPlanning.click();
+  const mois=page.locator("[data-lcdp-box-calendrier-mois]");
+  await mois.waitFor({state:"visible",timeout:10000});
+  assert.equal(await page.locator("[data-lcdp-box-shift-detail-parc]").count(),0);
+  assert.equal(await mois.locator("button[aria-label='Fermer']:visible").count(),1);
+  const cadre=await mois.locator(".lcdp-box-calendrier-mois__card").boundingBox();
+  assert.ok(cadre && Math.abs(cadre.x+cadre.width/2-720)<5,"Calendrier mensuel non centré");
+  const jour=mois.locator("[data-date='"+datePlanningTest+"']");
+  await jour.click();
+  const detail=page.locator(".lcdp-fiche-parc__planning-jour-overlay");
+  await detail.waitFor({state:"visible",timeout:10000});
+  assert.equal(await detail.locator("[data-lcdp-card-heure-jour]:disabled").count(),1);
+  await page.keyboard.press("Escape");
+  assert.equal(await detail.count(),0);
+  assert.equal(await mois.isVisible(),true);
+  await mois.locator("[data-lcdp-calendrier-mois-close]").click();
+  assert.equal(await mois.count(),0);
+  console.log("Planning Parc : dialogue unique, centré, horaire en lecture seule et retour au tableau vérifiés.");
   const rel="B_PARCS/statutparc.html";
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{
