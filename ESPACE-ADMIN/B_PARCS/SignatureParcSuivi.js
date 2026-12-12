@@ -78,7 +78,12 @@
       const tr=elem("tr");
       for(const {key:k} of cols){
         const td=elem("td");
-        if(k==="parc"||k==="convention"||documents.some(d=>d[0]===k)){
+        if(k==="cg"){
+          const lien=elem("a",valeur(p,k),"lcdp-table-lecture-admin__cell-action");
+          lien.href=adm("/ESPACE-ADMIN/B_PARCS/convention-cg-admin.html?idparc="+encodeURIComponent(p.idparc));
+          lien.setAttribute("aria-label","Éditer les conditions générales de "+p.parc+" — "+valeur(p,k));
+          td.append(lien);
+        }else if(k==="parc"||k==="convention"||documents.some(d=>d[0]===k)){
           const libelle=schema.find(c=>c.key===k)?.label||k;
           const b=action(valeur(p,k),()=>ouvrir(p,b),"Consulter "+p.parc+" — "+libelle+" : "+valeur(p,k));td.append(b);
         }else td.textContent=valeur(p,k);
