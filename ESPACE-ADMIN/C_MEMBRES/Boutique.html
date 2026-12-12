@@ -21,7 +21,9 @@
       ["/CSSBASE/cssbase.css","/CSSBASE/lcdp-central-mobile-first.css"].forEach(x=>{
         document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
       });
-      document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/css-admin.css")+'">');
+      document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/lcdp-menu-admin.css")+'">');
+      document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css")+'">');
+      document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/gabarit-page-admin.css")+'">');
       document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-editeur-contenu.css")+'">');
       document.write('<script defer src="'+window.LCDP_urlObjet("/JSBASE/05-wraper-onglets.js")+'"><\/script>');
     })();

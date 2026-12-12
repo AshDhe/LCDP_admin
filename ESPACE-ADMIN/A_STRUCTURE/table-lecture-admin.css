@@ -201,3 +201,14 @@
   }
 }
 
+
+/* RUBRIQUES : ALIGNER LES COLONNES DES DEUX TABLEAUX (VERT / ORANGE) */
+
+.lcdp-page-rubriques-admin .lcdp-table-lecture-admin__table {
+  table-layout: fixed;
+}
+
+.lcdp-page-rubriques-admin .lcdp-table-lecture-admin__table th:first-child {
+  width: 150px;
+}
+

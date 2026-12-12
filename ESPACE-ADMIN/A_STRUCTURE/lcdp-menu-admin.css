@@ -1,5 +1,5 @@
 /* LCDP — navigation exclusivement administrative (menu latéral, menu central et grille des rubriques). */
-/* Dépend des variables communes LCDP ; chargé uniquement par css-admin.css. */
+/* Menu administratif : propriétaire de ses règles, dépend des variables communes LCDP. */
 
 /* Variantes historiques PUBLIC : conditions d’activation conservées. */
 /* Source PUBLIC : lcdp-menu-burger.css, ligne 139 */
