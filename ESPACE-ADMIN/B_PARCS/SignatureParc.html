@@ -49,12 +49,10 @@
                 <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-signataire-ouvrir">Fiche signataire</button>
                 <section id="lcdp-signature-signataire-zone" hidden aria-labelledby="lcdp-signature-signataire-titre">
                   <h2 class="lcdp-boxtext__title" id="lcdp-signature-signataire-titre">Signataire contractuel</h2>
-                  <p id="lcdp-signature-signataire-etat" role="status" aria-live="polite"></p>
-                  <form id="lcdp-signature-signataire-form" hidden>
-                    <div id="lcdp-signature-signataire-champs"></div>
-                    <button type="submit" class="lcdp-button lcdp-button-secondary">Enregistrer</button>
-                    <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-signataire-fermer">Fermer</button>
-                  </form>
+                  <p class="lcdp-box-formulaire__note" id="lcdp-signature-signataire-etat" role="status" aria-live="polite"></p>
+                  <div class="lcdp-component lcdp-box-formulaire-page lcdp-box-formulaire-page--compact" data-lcdp-box-formulaire-page>
+                    <div class="lcdp-box-formulaire-page__inner" id="lcdp-signature-signataire-slot"></div>
+                  </div>
                 </section>
                 <div id="lcdp-signature-composants" class="lcdp-table-lecture-admin__scroll">
                   <table class="lcdp-table-lecture-admin__table">
@@ -82,6 +80,9 @@
     </main>
     <div id="lcdp-footer-slot"></div>
   </div>
+  <script>
+    document.write('<script src="'+window.LCDP_urlObjet("/JSBASE/03-formulaire.js")+'"><\/script>');
+  </script>
   <script src="../A_STRUCTURE/table-lecture-admin.js"></script>
   <script src="./SignatureParcSuivi.js"></script>
 </body>
