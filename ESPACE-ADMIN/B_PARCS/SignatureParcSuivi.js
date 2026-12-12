@@ -227,10 +227,82 @@
     }catch(e){if(t===ticket&&parcChoisi===p.idparc)note(e.message+" Actualisez le suivi avant toute nouvelle tentative.",true);}
     finally{reemissionEnCours=false;b.disabled=false;}
   }
+  const libelleEnvoi={a_preparer:"À préparer",preparation:"En cours d’envoi",envoyee:"Envoi confirmé",echec:"Échec d’envoi",incertain:"Envoi non confirmé"};
+  const nomPDF={
+    "convention-parc-cg":"LCDP_Conditions_generales.pdf",
+    "convention-parc-cp":"LCDP_Conditions_particulieres.pdf",
+    "convention-parc-annexes":"LCDP_Annexes.pdf"
+  };
+  const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  function tableauDossier(zone,colonnes){
+    const cadre=elem("div",undefined,"lcdp-table-lecture-admin");
+    const scroll=elem("div",undefined,"lcdp-table-lecture-admin__scroll"),table=elem("table",undefined,"lcdp-table-lecture-admin__table");
+    const head=elem("thead"),tr=elem("tr"),body=elem("tbody");
+    for(const nom of colonnes){const th=elem("th",nom);th.scope="col";tr.append(th);}
+    head.append(tr);table.append(head,body);scroll.append(table);cadre.append(scroll);zone.append(cadre);
+    return body;
+  }
+  async function telechargerDossier(p,v,code,b,mode="document"){
+    if(b.disabled||parcChoisi!==p.idparc)return;
+    const t=ticket;b.disabled=true;
+    try{
+      const d=(await appel({idparc:p.idparc,idversion:v.id})).document;
+      if(t!==ticket||parcChoisi!==p.idparc)return;
+      if(d?.id!==v.id||d.idparc!==p.idparc||!d.valide_le)throw Error("Archive contractuelle non confirmée.");
+      if(mode==="evolutions"){
+        await telechargerOctetsPDF(d.pdf_evolutions_base64,d.empreinte_pdf_evolutions,"LCDP_Releve_des_evolutions.pdf");
+      }else{
+        if(d.document_code!==code||d.valide_le!==v.valide_le)throw Error("Révision applicable non confirmée.");
+        if(d.pdf_nature!=="valide")throw Error("Le PDF de validation n’est pas encore archivé. Le PDF de proposition reste consultable dans le suivi.");
+        await telechargerOctetsPDF(d.pdf_base64,d.empreinte_pdf,nomPDF[code]);
+      }
+    }catch(e){if(t===ticket&&parcChoisi===p.idparc)note(e.message,true);}
+    finally{b.disabled=false;}
+  }
+  function afficherUnDossier(p,dossier,zone){
+    if(!uuid(dossier?.idversion_cloture)||!Number.isFinite(Date.parse(dossier.valide_le))||
+      !dossier.documents||Object.keys(dossier.documents).length!==3||
+      documents.some(([,code])=>!uuid(dossier.documents[code]?.id)||!Number.isInteger(dossier.documents[code].revision)||!Number.isFinite(Date.parse(dossier.documents[code].valide_le))))throw Error("Dossier contractuel non confirmé.");
+    zone.append(elem("p","Validation intégrale le "+date(dossier.valide_le)+" — "+(libelleEnvoi[dossier.statut_envoi]||"État d’envoi non confirmé")+(dossier.envoye_le?" le "+date(dossier.envoye_le):"")));
+    const body=tableauDossier(zone,["Document","Révision","Validation","Consultation","PDF"]);
+    for(const [,code,libelle] of documents){
+      const v=dossier.documents[code],tr=elem("tr"),consultation=elem("td"),pdf=elem("td");
+      consultation.append(action("Consulter",()=>lireArchive(p,v,libelle),"Consulter "+libelle+" — révision "+v.revision));
+      const b=action("PDF validé",()=>telechargerDossier(p,v,code,b),"Télécharger "+libelle+" — révision "+v.revision);
+      pdf.append(b);tr.append(elem("td",libelle),elem("td",String(v.revision)),elem("td",date(v.valide_le)),consultation,pdf);body.append(tr);
+    }
+    if(dossier.type==="convention_actualisee"){
+      const ligne=elem("p","Relevé des évolutions : "+dossier.nombre_evolutions+" article(s) ou rubrique(s). ");
+      if(dossier.pdf_evolutions_disponible){
+        const b=action("PDF",()=>telechargerDossier(p,{id:dossier.idversion_cloture},null,b,"evolutions"),"Télécharger le relevé des évolutions");ligne.append(b);
+      }else ligne.append(document.createTextNode("PDF non encore archivé."));
+      zone.append(ligne);
+    }
+  }
+  function afficherDossiers(p){
+    const zone=el("dossier-contenu");zone.replaceChildren();
+    if(p.convention_applicable)afficherUnDossier(p,p.convention_applicable,zone);
+    else zone.append(elem("p",Object.hasOwn(p,"convention_applicable")?"Aucune convention intégralement validée.":"Dossier applicable non confirmé par le serveur."));
+    const archives=el("dossiers-archives-contenu");archives.replaceChildren();
+    const anciens=Array.isArray(p.conventions_archivees)?p.conventions_archivees:[];
+    el("dossiers-archives").hidden=!anciens.length;
+    for(const d of anciens){const s=elem("section");afficherUnDossier(p,d,s);archives.append(s);}
+    const confirmations=el("confirmations-contenu");confirmations.replaceChildren();
+    const liste=Array.isArray(p.confirmations_documentaires)?p.confirmations_documentaires:[];
+    el("confirmations").hidden=!liste.length;
+    if(liste.length){
+      const body=tableauDossier(confirmations,["Confirmation","Validation","État de l’envoi","Date d’envoi"]);
+      for(const c of liste){
+        const libelle=c.type==="document"?(documents.find(([,code])=>code===c.document_code)?.[2]||"Document")+" — Rév. "+c.revision:c.type==="convention_initiale"?"Convention initiale":"Convention actualisée";
+        const tr=elem("tr");tr.append(elem("td",libelle),elem("td",date(c.valide_le)),elem("td",libelleEnvoi[c.statut_envoi]||"Non confirmé"),elem("td",c.envoye_le?date(c.envoye_le):"—"));body.append(tr);
+      }
+    }
+  }
   function afficherDetail(p){
     el("detail-titre").textContent=p.parc+" — Suivi de la convention";
     el("detail-identite").textContent="Département : "+texte(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
     note("Convention : "+etatConvention(p)+". "+(p.signataire?"":"Signataire non renseigné. "));
+    afficherDossiers(p);
     const body=el("documents");body.replaceChildren();
     for(const [k,,libelle] of documents){
       const c=composant(p,k);
@@ -280,17 +352,20 @@
       if(d?.id!==v.id||d.idparc!==p.idparc||!Array.isArray(d.contenu?.blocs))throw Error("Archive non confirmée.");
       const zone=el("archive-contenu");zone.replaceChildren();
       for(const b of d.contenu.blocs){const box=elem("section",undefined,"lcdp-component lcdp-boxtext"),titre=elem("h2",b.titre,"lcdp-boxtext__title"),texte=elem("div",undefined,"lcdp-boxtext__content");texte.append(contenuSur(b.html));box.append(titre,texte);zone.append(box);}
-      archive=d;el("pdf").disabled=!d.pdf_base64||!d.empreinte_pdf;el("archive").scrollIntoView({block:"start"});
+      archive=d;el("pdf").textContent=d.pdf_nature==="valide"?"PDF validé":"PDF de proposition";el("pdf").disabled=!d.pdf_base64||!d.empreinte_pdf;el("archive").scrollIntoView({block:"start"});
     }catch(e){if(t===ticket)el("archive-contenu").replaceChildren(elem("p",e.message));}
+  }
+  async function telechargerOctetsPDF(base64,empreinte,nom){
+    if(typeof base64!=="string"||!base64||typeof empreinte!=="string")throw Error("PDF non archivé.");
+    const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+    if(hash!==empreinte||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw Error("Intégrité de l’archive non confirmée.");
+    const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elem("a");a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
   }
   async function pdf(){
     const d=archive;if(!d)return;el("pdf").disabled=true;
-    try{
-      const bytes=Uint8Array.from(atob(d.pdf_base64),c=>c.charCodeAt(0));
-      const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
-      if(hash!==d.empreinte_pdf||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw Error("Intégrité de l’archive non confirmée.");
-      const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elem("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
-    }catch(e){note(e.message,true);}finally{if(archive===d)el("pdf").disabled=false;}
+    try{await telechargerOctetsPDF(d.pdf_base64,d.empreinte_pdf,nomPDF[d.document_code]||"LCDP_Convention réseau parc.pdf");}
+    catch(e){note(e.message,true);}finally{if(archive===d)el("pdf").disabled=false;}
   }
   async function demarrer(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
