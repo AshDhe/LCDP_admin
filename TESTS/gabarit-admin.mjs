@@ -63,7 +63,7 @@ function* sources(dossier) {
   }
 }
 for(const fichier of sources(espace)){
-  if(fichier.endsWith("/A_STRUCTURE/gabarit-page-admin.js") || fichier.endsWith("/connexion-admin.html") || fichier.endsWith("/activation-admin.html")) continue;
+  if(fichier.endsWith("/A_STRUCTURE/gabarit-page-admin.js")) continue;
   assert.doesNotMatch(readFileSync(fichier,"utf8"), /box-bandeau-nav-admin\.html/i, fichier + " : chargement local du bandeau interdit");
 }
 
