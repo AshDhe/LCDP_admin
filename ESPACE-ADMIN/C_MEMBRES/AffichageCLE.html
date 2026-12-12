@@ -28,7 +28,11 @@
         "/CSSBASE/lcdp-central-module-05.css"
       ].forEach(path => document.write('<link rel="stylesheet" href="' + window.LCDP_urlObjet(path) + '">'));
       document.write('<link rel="stylesheet" href="' +
-        window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/css-admin.css") + '">');
+        window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/lcdp-menu-admin.css") + '">');
+      document.write('<link rel="stylesheet" href="' +
+        window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css") + '">');
+      document.write('<link rel="stylesheet" href="' +
+        window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/gabarit-page-admin.css") + '">');
     })();
   </script>
   <link rel="stylesheet" href="../B_ADMIN/AffichageLegal.css">
