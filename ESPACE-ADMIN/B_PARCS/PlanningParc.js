@@ -276,7 +276,6 @@
     if (!templateJourMois || !templateHeureJour) throw new Error("Templates PLANIFIER introuvables.");
   }
 
-  const clesPlages = ["plage1", "plage2", "plage3", "plage4", "plage5"];
   const classesCssPlanifier = "c085 c034 c037 c046 c075 c076 c077 c033 c036 c066 c071";
   const presentation = () => window.LCDP_PlanningPresentation;
   const dateIsoParis = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Paris", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
@@ -322,43 +321,13 @@
     return entete;
   }
 
-  async function construireFiltres(etat, estJour = false) {
+  async function construireFiltres(etat, entete, estJour = false) {
     const fragment = await chargerFragmentObjet("/HTMLBASE/04-legende.html");
-    const legende = fragment.querySelector("[data-lcdp-box-legende]");
-    if (!legende) throw new Error("Objet Légende indisponible.");
-    legende.className = "lcdp-box-legende lcdp-planifier-legende-autorisations";
-    legende.setAttribute("role","group");
-    legende.setAttribute("aria-label","Filtrer les plages par catégories autorisées");
-    const contenu = legende.querySelector("[data-lcdp-legende-contenu]");
-    contenu.className = "lcdp-box-legende__contenu";
-    const titre = element("span","lcdp-box-legende__titre");
-    const label = element("button","lcdp-ui-badge--action lcdp-ui-badge--amber","Filtres invités (accès parc)");
-    label.type = "button";
-    titre.append(label);
-    const ligne = element("div","lcdp-box-legende__ligne");
-    for (const [type,libelle] of presentation().definitionsAutorisationsPlanifier()) {
-      const duo = type === "duo";
-      const item = element(duo ? "span" : "label","lcdp-box-legende__item lcdp-planifier-filtre-categorie");
-      const input = element("input","lcdp-planifier-filtre-categorie__input");
-      input.type="checkbox"; input.value=type; input.checked=duo||etat.filtres.has(type); input.disabled=duo;
-      input.setAttribute("aria-label","Afficher "+libelle);
-      const carre = element("span","lcdp-box-legende__carre lcdp-box-legende__carre--"+type);
-      carre.setAttribute("aria-hidden","true");
-      if (!duo) carre.append(element("span","lcdp-planifier-filtre-categorie__coche","✓"));
-      item.append(presentation().creerPictoAutorisationPlanifier(type),element("span","lcdp-box-legende__libelle",libelle),input,carre);
-      input.addEventListener("change",()=>{
-        if (input.checked) etat.filtres.add(type); else etat.filtres.delete(type);
-        actualiserFiltres(etat);
-      });
-      ligne.append(item);
-    }
-    contenu.replaceChildren(titre,ligne);
-    const commande = window.LCDP_rendreZoneRepliable(contenu,titre,{deployee:false,libelle:"les filtres"});
-    const synchroniser = () => ["aria-controls","aria-expanded"].forEach(a=>{const v=commande?.getAttribute(a);if(v!==null&&v!==undefined)label.setAttribute(a,v);});
-    commande?.addEventListener("click",synchroniser);
-    label.addEventListener("click",()=>commande?.click()); synchroniser();
-    const entete = element("div","lcdp-planifier-entete-filtres"+(estJour?" lcdp-planifier-entete-jour":""));
-    entete.append(legende);
+    const {legende,contenuLegende,titreFiltres} = presentation().construireFiltresInvites(fragment,etat.filtres,()=>actualiserFiltres(etat));
+    presentation().relierLabelFiltresPlanifier(titreFiltres,window.LCDP_rendreZoneRepliable(contenuLegende,titreFiltres,{deployee:true,libelle:"les filtres"}));
+    entete.classList.add("lcdp-planifier-entete-avec-parc");
+    if(estJour)entete.classList.add("lcdp-planifier-entete-jour");
+    entete.prepend(legende);
     return entete;
   }
 
@@ -376,17 +345,9 @@
 
   async function construireLegendeFermeture(estJour=false) {
     const fragment=await chargerFragmentObjet("/HTMLBASE/04-legende.html");
-    const legende=fragment.querySelector("[data-lcdp-box-legende]");
-    legende.className="lcdp-box-legende lcdp-planifier-legende-planning"+(estJour?" lcdp-planifier-legende-horaires":"");
-    legende.setAttribute("role","group"); legende.setAttribute("aria-label","Légende du planning");
-    const ligne=element("div","lcdp-box-legende__ligne");
-    const item=element("span","lcdp-box-legende__item");
-    const carre=element("span","lcdp-box-legende__carre lcdp-box-legende__carre--acces-clos");
-    carre.setAttribute("aria-hidden","true");
-    item.append(carre,element("span","lcdp-box-legende__libelle","Accès fermé"));
-    ligne.append(item);
-    legende.querySelector("[data-lcdp-legende-contenu]").replaceChildren(ligne);
-    return legende;
+    const {legendePlanning}=presentation().construireLegendePlanning(fragment,{avecEtatsMembre:false});
+    if(estJour)legendePlanning.classList.add("lcdp-planifier-legende-horaires");
+    return legendePlanning;
   }
 
   async function ouvrirPlanningParc(row) {
@@ -394,7 +355,7 @@
     if (!parc.idparc) throw new Error("Identifiant du parc absent de la ligne.");
     fermerPlanningParc();
     const admin=document.getElementById("lcdp-main-admin").closest(".lcdp-site-page");
-    const contenu=element("div","lcdp-site-page lcdp-app-wrapper lcdp-planifier-wrapper lcdp-planifier-admin");
+    const contenu=element("div","lcdp-site-page lcdp-app-wrapper lcdp-planifier-wrapper");
     contenu.innerHTML='<main class="lcdp-site-main"><section class="lcdp-page-section lcdp-box-workflow-planning" aria-label="Consultation du planning du parc" data-lcdp-workflow-planning><div class="lcdp-page-container"><div class="lcdp-page-content lcdp-page-content--avec-entete lcdp-stack-large"><div id="lcdp-planifier-calendrier-slot" aria-label="Planning mensuel"></div><div id="lcdp-planifier-jour-overlay-slot" aria-label="Horaires du parc" hidden></div></div></div></section></main>';
     const etat={parc,admin,contenu,mensuel:contenu.querySelector("#lcdp-planifier-calendrier-slot"),journalier:contenu.querySelector("#lcdp-planifier-jour-overlay-slot"),
       focusInitial:document.activeElement,bodyClasses:document.body.className,cssAttribut:document.documentElement.getAttribute("data-lcdp-css"),
@@ -417,20 +378,15 @@
       const selection=cleMoisSelectionne();
       etat.mois=selection<etat.min?etat.min:selection>etat.max?etat.max:selection;
       const calendrier=fragment.querySelector("[data-lcdp-box-calendrier-mois]");
-      calendrier.setAttribute("role","region");calendrier.removeAttribute("aria-modal");calendrier.setAttribute("aria-label","Planning mensuel");
-      calendrier.querySelector("[data-lcdp-calendrier-mois-commande]")?.remove();
-      calendrier.querySelector("[data-lcdp-calendrier-mois-meta]")?.remove();
-      const filtres=await construireFiltres(etat);
-      calendrier.querySelector("[data-lcdp-calendrier-mois-title]").replaceWith(filtres);
-      const fermer=calendrier.querySelector("[data-lcdp-calendrier-mois-close]");
+      const {grille,fermer,precedent,suivant,carteMois,enteteFiltres,courant} = presentation().preparerCalendrierMois(calendrier);
+      await construireFiltres(etat,enteteFiltres);
       fermer.addEventListener("click",fermerPlanningParc);
-      calendrier.querySelector(".lcdp-box-calendrier-mois__card").prepend(construireEntetePlanning(parc,fermer,false));
-      const precedent=calendrier.querySelector("[data-lcdp-calendrier-mois-prev]");
-      const suivant=calendrier.querySelector("[data-lcdp-calendrier-mois-next]");
+      carteMois.prepend(construireEntetePlanning(parc,fermer,false));
       presentation().habillerNavigationPlanning(precedent.parentElement);
-      const grille=calendrier.querySelector("[data-lcdp-calendrier-mois-grid]");
-      const cadre=element("div","lcdp-planifier-cadre-grille-mois");grille.before(cadre);cadre.append(grille);
-      cadre.after(await construireLegendeFermeture());
+      const mention=element("p","lcdp-planifier-mention-abonnement-mois");
+      mention.hidden=true;
+      presentation().associerMentionAbonnementDate(courant,mention);
+      presentation().installerCadreGrilleMois(grille,await construireLegendeFermeture());
       if(planningOuvert!==etat)return;
       etat.mensuel.replaceChildren(calendrier);
       etat.message=calendrier.querySelector("[data-lcdp-calendrier-mois-message]");
@@ -467,8 +423,7 @@
     const [annee,m]=mois.split("-").map(Number);
     const calendrier=etat.mensuel.querySelector("[data-lcdp-box-calendrier-mois]");
     const grille=calendrier.querySelector("[data-lcdp-calendrier-mois-grid]");
-    const libelle=new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(annee,m-1,1)));
-    calendrier.querySelector("[data-lcdp-calendrier-mois-current]").textContent=libelle.charAt(0).toUpperCase()+libelle.slice(1);
+    calendrier.querySelector("[data-lcdp-calendrier-mois-current]").textContent=presentation().formaterMoisAnnee(annee,m);
     calendrier.querySelector("[data-lcdp-calendrier-mois-prev]").disabled=mois<=etat.min;
     calendrier.querySelector("[data-lcdp-calendrier-mois-next]").disabled=mois>=etat.max;
     etat.message.hidden=false;etat.message.textContent="Chargement du planning…";grille.setAttribute("aria-busy","true");grille.replaceChildren();
@@ -476,36 +431,13 @@
       const jours=await chargerPlanningMois({parc:etat.parc,annee,mois:m});
       if(planningOuvert!==etat||etat.generation!==generation)return;
       etat.jours=jours;
-      const parDate=new Map(jours.map(j=>[String(j.date||""),j]));
-      const premier=new Date(Date.UTC(annee,m-1,1));
-      const decalage=(premier.getUTCDay()+6)%7;
-      const nb=new Date(Date.UTC(annee,m,0)).getUTCDate();
-      const aujourdHui=dateIsoParis();
-      for(let i=0;i<decalage;i++){
-        const vide=templateJourMois.cloneNode(true);vide.classList.add("lcdp-box-card-jour-in-calendrier-mois--empty");vide.disabled=true;vide.setAttribute("aria-hidden","true");grille.append(vide);
-      }
-      for(let i=1;i<=nb;i++){
-        const date=mois+"-"+String(i).padStart(2,"0"),jour=parDate.get(date),passe=date<aujourdHui,ouvert=jour?.ouvert===true;
-        const card=templateJourMois.cloneNode(true);
-        card.classList.add("lcdp-box-card-jour-in-calendrier-mois--planning-lecture");
-        card.classList.toggle("lcdp-box-card-jour-in-calendrier-mois--past",passe);
-        card.classList.toggle("lcdp-box-card-jour-in-calendrier-mois--today",date===aujourdHui);
-        card.classList.toggle("lcdp-box-card-jour-in-calendrier-mois--closed",!ouvert);
-        card.dataset.date=date;card.dataset.idparc=etat.parc.idparc;card.disabled=passe;
-        card.querySelector("[data-lcdp-card-jour-mois-number]").textContent=String(i);
-        card.setAttribute("aria-label",date+(ouvert?" : accès ouverts":" : accès fermé"));
-        card.querySelectorAll("[data-lcdp-card-jour-mois-slot]").forEach(slot=>{
-          slot.hidden=passe||!ouvert;
-          const cle=slot.dataset.lcdpCardJourMoisSlot;
-          const plage=normaliserAutorisations(jour?.plages?.[cle]);
-          if(!slot.hidden){
-            if(plage?.ouverte===true&&!Array.isArray(plage.categories)){slot.setAttribute("data-lcdp-tooltip","Autorisations non renseignées");}
-            else presentation().appliquerRenduPlageLecture(slot,cle,plage,(s,a)=>appliquerFiltrePlage(etat,s,a));
-          }
-        });
-        if(!card.disabled)card.addEventListener("click",()=>void ouvrirVueJour(etat,date,card));
-        grille.append(card);
-      }
+      presentation().remplirGrilleCalendrier(grille,{parc:etat.parc,annee,mois:m,modePlanning:"lecture"},jours,templateJourMois,{
+        aujourdhui:dateIsoParis(),
+        normaliserPlage:normaliserAutorisations,
+        autorisationInconnue:plage=>plage?.ouverte===true&&!Array.isArray(plage.categories),
+        appliquerVisibiliteCategorie:(slot,autorisation)=>appliquerFiltrePlage(etat,slot,autorisation),
+        onCard:(card,date)=>{if(!card.disabled)card.addEventListener("click",()=>void ouvrirVueJour(etat,date,card));}
+      });
       etat.message.hidden=true;actualiserFiltres(etat);
     }catch(error){if(etat.generation===generation)afficherErreurPlanning(etat,error);}
     finally{if(etat.generation===generation)grille.removeAttribute("aria-busy");}
@@ -519,31 +451,25 @@
       const [fragment,jour]=await Promise.all([chargerFragmentObjet("/HTMLBASE/04-calendrier-jour.html"),chargerPlanningJour({parc:etat.parc},date)]);
       if(planningOuvert!==etat||etat.generation!==generation)return;
       const calendrier=fragment.querySelector("[data-lcdp-box-calendrier-jour]");
-      calendrier.setAttribute("role","region");calendrier.removeAttribute("aria-modal");calendrier.setAttribute("aria-label","Horaires du parc");
-      const header=calendrier.querySelector(".lcdp-box-calendrier-jour__header");
-      const fermer=calendrier.querySelector("[data-lcdp-calendrier-jour-close]");
+      const {titre,meta,grille,message,boutonFermer:fermer,header,listeHoraires}=presentation().preparerCalendrierJour(calendrier);
       fermer.addEventListener("click",()=>fermerVueJour(etat));
-      header.replaceChildren(construireEntetePlanning(etat.parc,fermer,true),await construireFiltres(etat,true));
-      const navigation=etat.mensuel.querySelector(".lcdp-planifier-navigation-carrousel .lcdp-box-carousel__navigation").cloneNode(true);
-      const precedent=navigation.querySelector("[data-lcdp-calendrier-mois-prev]"),suivant=navigation.querySelector("[data-lcdp-calendrier-mois-next]");
-      const libelle=navigation.querySelector("[data-lcdp-calendrier-mois-current]");
-      precedent.removeAttribute("data-lcdp-calendrier-mois-prev");suivant.removeAttribute("data-lcdp-calendrier-mois-next");libelle.removeAttribute("data-lcdp-calendrier-mois-current");
-      precedent.setAttribute("aria-label","Jour précédent");suivant.setAttribute("aria-label","Jour suivant");
-      libelle.setAttribute("data-lcdp-calendrier-jour-current","");libelle.setAttribute("aria-live","polite");
-      libelle.textContent=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
+      const filtres=await construireFiltres(etat,element("div","lcdp-planifier-entete-filtres"),true);
+      header.replaceChildren(construireEntetePlanning(etat.parc,fermer,true),filtres,meta);
+      const modeleNavigation=etat.mensuel.querySelector(".lcdp-planifier-navigation-carrousel .lcdp-box-carousel__navigation");
+      const {precedent,suivant,date:libelle}=presentation().installerNavigationJour(modeleNavigation,meta);
+      libelle.textContent=new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Paris"}).format(new Date(date+"T12:00:00Z"));
       libelle.textContent=libelle.textContent.charAt(0).toUpperCase()+libelle.textContent.slice(1);
-      header.append(navigation);presentation().habillerNavigationPlanning(navigation);
+      const mention=element("p","lcdp-planifier-mention-abonnement-jour");mention.hidden=true;
+      presentation().associerMentionAbonnementDate(libelle,mention);
       const avant=decalerJour(date,-1),apres=decalerJour(date,1);
       precedent.disabled=avant<dateIsoParis()||avant.slice(0,7)<etat.min;suivant.disabled=apres.slice(0,7)>etat.max;
       precedent.addEventListener("click",()=>void ouvrirVueJour(etat,avant));suivant.addEventListener("click",()=>void ouvrirVueJour(etat,apres));
-      const grille=calendrier.querySelector("[data-lcdp-calendrier-jour-grid]");
-      const message=calendrier.querySelector("[data-lcdp-calendrier-jour-message]");
       const segments=Array.isArray(jour?.segments)?jour.segments:[];
       // Les heures exactes (hiver, demi-plages, privatisations) viennent de l'API ADMIN.
-      for(const segment of segments)grille.append(creerCarteHoraireConsultation(segment));
+      for(const segment of segments)grille.append(creerCarteHoraireConsultation(etat,date,segment));
       message.hidden=segments.length>0;
       message.textContent=segments.length?"":jour?.ouvert===false?"Accès au parc clos":"Aucun horaire disponible pour cette journée.";
-      grille.closest("[data-lcdp-box-liste-card]").after(await construireLegendeFermeture(true));
+      listeHoraires.after(await construireLegendeFermeture(true));
       if(planningOuvert!==etat||etat.generation!==generation)return;
       etat.journalier.replaceChildren(calendrier);etat.journalier.hidden=false;
       document.body.classList.add("lcdp-planifier-vue-jour-active");actualiserFiltres(etat);
@@ -554,27 +480,11 @@
     }}
   }
 
-  function creerCarteHoraireConsultation(segment) {
-    const plage=normaliserAutorisations(segment);
-    const card=element("div",templateHeureJour.className+" lcdp-planifier-choix-plage");
-    card.setAttribute("data-lcdp-card-heure-jour","");card.setAttribute("aria-disabled","true");
-    card.append(...Array.from(templateHeureJour.childNodes,n=>n.cloneNode(true)));
-    const heure=h=>String(h||"").replace(/^0/,"").replace(":","h");
-    const periode=heure(plage?.debut)+" – "+heure(plage?.fin);
-    card.querySelector("[data-lcdp-card-heure-jour-label]").textContent=periode;
-    const ferme=plage?.ouverte===false,connu=Array.isArray(plage?.categories);
-    const autorisation=connu?presentation().determinerAutorisationPlage(plage):null;
-    const jauge=presentation().normaliserLargeurJauge(plage?.jauge);
-    const detail=element("span","lcdp-planifier-choix-plage__detail");
-    if(ferme){card.classList.add("lcdp-planifier-heure--fermee");card.dataset.indisponible="fermee";detail.textContent="Accès clos";}
-    else if(autorisation){
-      card.classList.add("lcdp-planifier-heure--"+autorisation);card.dataset.lcdpPlanifierAutorisationJour=autorisation;
-      if(jauge)card.classList.add("lcdp-planifier-jauge--"+jauge);
-      if(jauge===100){card.dataset.indisponible="complete";detail.textContent="Plage complète";}
-      else {detail.textContent="Autorisé";presentation().ajouterPictosAutorisationsPlanifier(detail,autorisation);}
-    }else{detail.textContent="Autorisations non renseignées";}
-    card.append(detail);card.setAttribute("aria-label","Plage "+periode+" : "+detail.textContent);
-    return card;
+  function creerCarteHoraireConsultation(etat,date,segment) {
+    const data=normaliserAutorisations(segment);
+    const plage={nom:data?.nom||data?.plagebookd||"",debut:data?.debut,fin:data?.fin,
+      ouverte:data?.ouverte!==false,autorisation:Array.isArray(data?.categories)?presentation().determinerAutorisationPlage(data):null,data};
+    return presentation().creerCardHeure(templateHeureJour,{parc:etat.parc,dateIso:date},plage.debut,plage,null,{lectureSeule:true});
   }
 
   function fermerVueJour(etat) {
