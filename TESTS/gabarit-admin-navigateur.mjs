@@ -176,7 +176,7 @@ try{
   for (const [nom,url,local,marqueur] of [
     ["HTML ADMIN","https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/PlanningParc.html",join(espace,"B_PARCS/PlanningParc.html"),"lcdp-card-jour.css"],
     ["JS ADMIN","https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/PlanningParc.js",join(espace,"B_PARCS/PlanningParc.js"),"LCDP_PlanningPresentation"],
-    ["JS commun","https://lacleduparc.fr/OBJET/JSBASE/04-planning-presentation.js",join(publicRoot,"OBJET/JSBASE/04-planning-presentation.js"),"LCDP_PlanningPresentation"]
+    ["JS commun","https://lacleduparc.fr/OBJET/JSBASE/04-planning-presentation.js",join(publicRoot,"OBJET/JSBASE/04-planning-presentation.js"),"function preparerCalendrierMois"]
   ]) {
     try {
       const rep=await fetch(url,{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
@@ -204,6 +204,10 @@ try{
   assert.equal(await page.locator(".lcdp-planifier-wrapper").count(),1);
   assert.equal(await mois.locator(".lcdp-planifier-entete-photo[data-lcdp-parc-selectionne] img").count(),1);
   assert.equal(await mois.locator(".lcdp-planifier-navigation-carrousel").count(),1);
+  assert.equal(await mois.locator(".lcdp-planifier-date-abonnement").count(),1);
+  assert.equal(await mois.locator(".lcdp-planifier-filtre-categorie").count(),4);
+  assert.equal(await mois.locator(".lcdp-planifier-cadre-grille-mois").count(),1);
+  assert.equal(await mois.locator(".lcdp-planifier-legende-planning .lcdp-box-legende__item").count(),1);
   assert.equal(await mois.locator("button[aria-label='Fermer']:visible").count(),1);
   const cadre=await page.locator(".lcdp-planifier-wrapper").boundingBox();
   assert.ok(cadre && Math.abs(cadre.x+cadre.width/2-720)<5,"Wrapper PLANIFIER non centré");
@@ -212,7 +216,11 @@ try{
   await plage.waitFor({state:"visible",timeout:10000});
   assert.ok((await plage.getAttribute("class")).includes("lcdp-planifier-plage--coach"));
   assert.equal(await plage.evaluate(n=>getComputedStyle(n).backgroundImage),"linear-gradient(to left, rgb(255, 255, 255) 60%, rgb(229, 152, 52) 60%)");
-  await mois.getByRole("button",{name:"Filtres invités (accès parc)"}).click();
+  const libelleFiltre=mois.getByRole("button",{name:"Filtres invités (accès parc)"});
+  assert.equal(await libelleFiltre.getAttribute("aria-expanded"),"true");
+  await libelleFiltre.click();
+  assert.equal(await libelleFiltre.getAttribute("aria-expanded"),"false");
+  await libelleFiltre.click();
   const filtre=mois.locator("input[value='coach']");
   await filtre.locator("..").click();
   assert.equal(await filtre.isChecked(),false);
@@ -228,7 +236,7 @@ try{
   assert.equal(await horaire.count(),1);
   assert.equal(await horaire.evaluate(n=>n.tagName),"DIV");
   assert.equal(await horaire.evaluate(n=>getComputedStyle(n).backgroundImage),"linear-gradient(to left, rgb(255, 255, 255) 60%, rgb(255, 249, 236) 60%)");
-  assert.match(await horaire.textContent(),/8h00 – 10h00/);
+  assert.match(await horaire.textContent(),/08h00 – 10h00/);
   assert.equal(await horaire.getAttribute("aria-disabled"),"true");
   await page.keyboard.press("Escape");
   assert.equal(await detail.count(),0);
@@ -236,7 +244,7 @@ try{
   await mois.locator("[data-lcdp-calendrier-mois-close]").click();
   assert.equal(await mois.count(),0);
   assert.equal(await parcPlanning.isVisible(),true);
-  console.log("Planning Parc : wrapper PLANIFIER, photographie, filtres, palette, horaires en lecture seule et retour au tableau vérifiés.");
+  console.log("Planning Parc : même constructeur des objets PLANIFIER, filtres, jauges, horaires en lecture seule et retour au tableau vérifiés.");
   const rel="B_PARCS/statutparc.html";
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{
