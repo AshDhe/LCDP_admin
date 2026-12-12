@@ -33,6 +33,14 @@
     });
     if(!form)throw Error("Formulaire commun indisponible.");
     if(compact)conteneur.querySelector("[data-lcdp-box-formulaire-page]")?.classList.add("lcdp-box-formulaire-page--compact");
+    else{
+      const titre=conteneur.querySelector("[data-lcdp-formulaire-title]");
+      if(titre?.tagName==="H1"){
+        const h=document.createElement("h2");
+        for(const a of titre.attributes)h.setAttribute(a.name,a.value);
+        h.textContent=titre.textContent;titre.replaceWith(h);
+      }
+    }
     if(!verrouille){
       const nature=form.elements.namedItem("nature");
       form.elements.namedItem("siret").pattern="[0-9]{14}";
