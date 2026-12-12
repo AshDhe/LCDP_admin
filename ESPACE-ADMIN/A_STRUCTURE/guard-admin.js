@@ -110,7 +110,7 @@
     const main = document.getElementById("lcdp-main-admin");
     const contenu = main?.querySelector(".lcdp-admin-page-content") ||
       main?.querySelector(".lcdp-page-container");
-    if (!contenu || contenu.querySelector("[data-lcdp-titre-page-admin]")) return;
+    if (!contenu) return;
 
     const titreSecours = document.title
       .replace(/\s*[-—]\s*(?:Administration\s*(?:[-—]\s*)?)?La Clé du Parc\s*$/i, "")
@@ -119,8 +119,11 @@
     const candidat = premier?.matches("h1") ? premier :
       premier?.matches("header") ? premier.querySelector("h1") : null;
     // Un titre de rubrique dynamique ou situé dans un panneau masquable reste intact.
-    let titre = candidat && !candidat.id && !candidat.hidden && !candidat.children.length
-      ? candidat : null;
+    // Le titre HTML de secours existe dès le chargement, même si le script est en cache.
+    // Le catalogue du damier reste la source de l'intitulé de référence.
+    let titre = contenu.querySelector("[data-lcdp-titre-page-admin]") ||
+      (candidat && !candidat.id && !candidat.hidden && !candidat.children.length
+        ? candidat : null);
 
     if (!titre) {
       titre = document.createElement("h1");
