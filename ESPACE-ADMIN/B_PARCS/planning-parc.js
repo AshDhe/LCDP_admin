@@ -5,6 +5,7 @@ const base=String(config.workerParcPlanningAdminUrl||config.WORKER_PARC_PLANNING
 const $=id=>document.getElementById(id), ia=document.body.dataset.mode==='ia';
 let jours=[], parc=null, onglet='duo', dirty=new Set(), saving=null, busy=false, operations=[], proposition=null;
 let joursInitialementCharges=[];
+let impactConfirmeBrouillon=null;
 const dirtyParOnglet={duo:new Set(),famille:new Set(),coach:new Set()};
 const champsOnglet={duo:['capacite','capacite_lcdp','ferme','ouvert','demi','hiver'],famille:['famille'],coach:['coach']};
 function reconstruireDirty(){dirty=new Set([...dirtyParOnglet.duo,...dirtyParOnglet.famille,...dirtyParOnglet.coach]);}
@@ -79,7 +80,7 @@ function libelleAbonnementImpact(code) {
 function texteImpactPlanning(impact) {
   return impact.acces+' accès principaux, '+impact.invitations+' invitations'+(impact.ig?' et '+impact.ig+' inscriptions garanties (IG)':'')+' — '+impact.total+' accès concernés au total.';
 }
-async function demanderImpactPlanning(impact) {
+async function demanderImpactPlanning(impact, brouillon=false) {
   const conteneur=document.createElement('div'),focusInitial=document.activeElement;
   let fermerClavier=null;
   try {
@@ -139,7 +140,7 @@ async function demanderImpactPlanning(impact) {
     function confirmationFinale() {
       phase='confirmation';detail.hidden=true;confirmer.hidden=false;
       titre.textContent='Confirmer la modification ?';
-      message.textContent=texteImpactPlanning(impact)+' Les accès concernés sont annulés et les notifications prévues sont déclenchées. La réouverture ne rétablit pas les accès annulés.';
+      message.textContent=texteImpactPlanning(impact)+(brouillon?' Cette modification reste en brouillon. Les accès concernés ne sont annulés et les notifications ne sont déclenchées qu’après Enregistrer.':' Les accès concernés sont annulés et les notifications prévues sont déclenchées.')+' La réouverture ne rétablit pas les accès annulés.';
       annuler.textContent='Annuler';confirmer.textContent='Confirmer';focusTitre();
     }
     document.body.appendChild(conteneur);
@@ -168,17 +169,30 @@ async function demanderImpactPlanning(impact) {
     if(focusInitial?.isConnected&&!focusInitial.disabled&&typeof focusInitial.focus==='function')focusInitial.focus();
   }
 }
-async function enregistrerAvecImpact(action,corps) {
+async function enregistrerAvecImpact(action,corps,approbation=null) {
   let impact=verifierImpactPlanning((await api('/impact',{...corps,action})).impact);
   for(let essai=0;essai<3;essai++) {
-    if(impact.total>0&&!await demanderImpactPlanning(impact)){
+    if(impact.total>0&&impact.empreinte!==approbation&&!await demanderImpactPlanning(impact)){
       statut('Modification non enregistrée. Aucun accès annulé.');return null;
     }
     const resultat=await api(action,{...corps,confirmationImpact:impact.empreinte});
     if(resultat.confirmationRequise!==true)return resultat;
+    approbation=null;
     impact=verifierImpactPlanning(resultat.impact);
   }
   throw Error('Les accès concernés changent. Rechargez le planning et contrôlez de nouveau la modification.');
+}
+function snapshotPlanning(cible,dates) {
+  const champs=champsOnglet[cible];
+  return dates.map(date=>{
+    const courant=jours.find(j=>j.date===date);
+    const original=joursInitialementCharges.find(j=>j.date===date);
+    if(!courant||!original)throw Error('Journée introuvable : '+date);
+    const clone=JSON.parse(JSON.stringify(original));
+    for(const champ of champs)clone.jour[champ]=JSON.parse(JSON.stringify(courant.jour[champ]));
+    if(courant.jour.ancien===undefined)delete clone.jour.ancien;
+    return clone;
+  });
 }
 async function enregistrer(){
   if(saving)return saving;
@@ -191,20 +205,12 @@ async function enregistrer(){
     throw Error('Enregistrez d’abord les modifications Duo de ce mois, puis celles de '+cible+'.');
   }
   const champs=champsOnglet[cible];
-  const snapshot=dates.map(date=>{
-    const courant=jours.find(j=>j.date===date);
-    const original=joursInitialementCharges.find(j=>j.date===date);
-    if(!courant||!original)throw Error('Journée introuvable : '+date);
-    const clone=JSON.parse(JSON.stringify(original));
-    for(const champ of champs)clone.jour[champ]=JSON.parse(JSON.stringify(courant.jour[champ]));
-    // Ancienne journée explicitement modifiée : seulement pour l'onglet enregistré.
-    if(courant.jour.ancien===undefined)delete clone.jour.ancien;
-    return clone;
-  });
+  const snapshot=snapshotPlanning(cible,dates);
   saving=(async()=>{
     busy=true;bloquer(true);boutons();statut('Enregistrement de '+cible+' et vérification…');
     try{
-      const d=await enregistrerAvecImpact('/enregistrer',{...contexte(),jours:snapshot});
+      const d=await enregistrerAvecImpact('/enregistrer',{...contexte(),jours:snapshot},impactConfirmeBrouillon);
+      impactConfirmeBrouillon=null;
       if(!d)return false;
       const relu=await api('/verifier?'+new URLSearchParams(contexte()));
       if(!Array.isArray(relu.jours))throw Error('Relecture impossible après enregistrement.');
@@ -490,8 +496,9 @@ async function confirmerAncienneJournee(date) {
 }
 
 async function changement(e){
-  const el=e.target;if(!el.matches('input[data-date]'))return;
+  const el=e.target;if(!el.matches('input[data-date]')||busy||saving)return;
   const ligne=jours.find(j=>j.date===el.dataset.date),j=ligne.jour,k=el.dataset.key,i=Number(el.dataset.index);
+  const cible=onglet,jourAvant=JSON.parse(JSON.stringify(j)),marquesAvant=[...modificationsCellules];
   if(j.ancien){if(!await confirmerAncienneJournee(ligne.date)){afficher();return;}delete j.ancien;}
   if(k==='capacite'||k==='capacite_lcdp'){const n=Number(el.value);if(!Number.isInteger(n)||n<1||n>100000){statut('Capacité entière entre 1 et 100000.',true);afficher();return;}j[k]=n;}
   else if(k==='partage'||k==='exclusif'){
@@ -517,9 +524,37 @@ async function changement(e){
       }
     }
   } else if(i>=0)j[k][i]=el.checked;else j[k]=el.checked;
-  dirtyParOnglet[onglet].add(ligne.date);reconstruireDirty();modificationsCellules.add(cleCellule(ligne.date,k,i));
+  // Une suppression d'ouverture doit être analysée dès le changement de case,
+  // sans attendre Enregistrer. La même empreinte reste contrôlée avant écriture.
+  const reductionPossible=(k==='ferme'&&j.ferme&&!jourAvant.ferme) ||
+    (k==='ouvert'&&jourAvant.ouvert[i]&&!j.ouvert[i]) ||
+    (k==='demi'&&jourAvant.ouvert[[0,3,4][i]]) ||
+    (k==='hiver'&&j.hiver&&!jourAvant.hiver) ||
+    (['partage','exclusif'].includes(k)&&(!!jourAvant[cible][i]||j[cible][i]==='exclusif'));
+  let impact=null;
+  if(reductionPossible){
+    const restaurer=()=>{ligne.jour=jourAvant;modificationsCellules.clear();marquesAvant.forEach(m=>modificationsCellules.add(m));};
+    if(cible!=='duo'&&dirtyParOnglet.duo.size){
+      restaurer();afficher();statut('Enregistrez d’abord les modifications Duo avant de réduire les accès '+cible+'.',true);return;
+    }
+    busy=true;bloquer(true);boutons();statut('Calcul des accès planifiés et des invitations…');
+    try{
+      const dates=[...new Set([...dirtyParOnglet[cible],ligne.date])];
+      const snapshot=snapshotPlanning(cible,dates);
+      impact=verifierImpactPlanning((await api('/impact',{...contexte(),action:'/enregistrer',jours:snapshot})).impact);
+      if(impact.total>0&&!await demanderImpactPlanning(impact,true)){
+        restaurer();statut('Modification annulée. Aucun accès annulé.');return;
+      }
+      impactConfirmeBrouillon=impact.empreinte;
+    }catch(erreur){
+      restaurer();statut(erreur.message+' La suppression n’est pas appliquée au brouillon.',true);return;
+    }finally{
+      busy=false;bloquer(false);afficher();boutons();
+    }
+  }else impactConfirmeBrouillon=null;
+  dirtyParOnglet[cible].add(ligne.date);reconstruireDirty();modificationsCellules.add(cleCellule(ligne.date,k,i,cible));
   memoriserBrouillon();
-  afficher();statut('Modifications non enregistrées (conservées dans ce navigateur tant que la page reste ouverte).');
+  afficher();statut((impact?texteImpactPlanning(impact)+' ':'')+'Modifications non enregistrées (conservées dans ce navigateur tant que la page reste ouverte).');
   // Aucun enregistrement automatique : validation explicite par l'utilisateur.
 }
 function options(el,items,empty){el.innerHTML=empty?'<option value="">'+empty+'</option>':'';for(const [v,t]of items)el.add(new Option(t,v));}
