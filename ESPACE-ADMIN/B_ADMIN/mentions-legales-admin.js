@@ -584,12 +584,57 @@
     catch(error){const m=String(error?.message||error); afficherStatus(m,"error");parCgv("[data-cgv-versions-etat]").textContent=m;}
     finally{verrouillerActions(false);}
   }
+  function tableauVersions(liste,colonnes){
+    const cadre=elementCgv("div","lcdp-table-lecture-admin");
+    const scroll=elementCgv("div","lcdp-table-lecture-admin__scroll");
+    const table=elementCgv("table","lcdp-table-lecture-admin__table");
+    table.setAttribute("aria-label","Versions officielles");
+    const head=elementCgv("thead"),ligne=elementCgv("tr"),body=elementCgv("tbody");
+    for(const nom of colonnes){const th=elementCgv("th","",nom);th.scope="col";ligne.append(th);}
+    head.append(ligne);table.append(head,body);scroll.append(table);cadre.append(scroll);liste.append(cadre);
+    return body;
+  }
+  function commandeVersion(texte,action){
+    const b=elementCgv("button","lcdp-ui-badge--action",texte);
+    b.type="button";b.addEventListener("click",action);return b;
+  }
+  function afficherModelesConvention(data,liste){
+    if(!data.versions.length)return;
+    const body=tableauVersions(liste,["Nom de la version","Date de création","Statut","Renommer","Consulter","PDF"]);
+    for(const v of data.versions){
+      const tr=elementCgv("tr");
+      const nom=elementCgv("td");
+      const libelle=elementCgv("span","",v.nom);
+      const input=elementCgv("input","lcdp-editeur-contenu__titre");
+      input.type="text";input.maxLength=160;input.value=v.nom;input.hidden=true;input.setAttribute("aria-label","Nom de la version");
+      nom.append(libelle,input);
+      const renommer=elementCgv("td"),consulter=elementCgv("td"),pdf=elementCgv("td");
+      const ouvrir=commandeVersion("Renommer",()=>{libelle.hidden=true;input.hidden=false;ouvrir.hidden=true;enregistrer.hidden=false;annuler.hidden=false;input.focus();});
+      const enregistrer=commandeVersion("Enregistrer",()=>operationCgv(async()=>{
+        const nom=input.value.trim();if(!nom)throw Error("Nom de version obligatoire.");
+        await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();
+      }));
+      const annuler=commandeVersion("Annuler",()=>{input.value=v.nom;input.hidden=true;libelle.hidden=false;enregistrer.hidden=true;annuler.hidden=true;ouvrir.hidden=false;ouvrir.focus();});
+      enregistrer.hidden=true;annuler.hidden=true;
+      renommer.append(ouvrir,enregistrer,annuler);
+      consulter.append(commandeVersion("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
+      pdf.append(commandeVersion("PDF",()=>operationCgv(async()=>{
+        const res=await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(v.id)+"/pdf",{credentials:"include",cache:"no-store"});
+        if(!res.ok||!String(res.headers.get("Content-Type")||"").startsWith("application/pdf"))throw Error("Export PDF indisponible.");
+        const blob=await res.blob();if(!blob.size)throw Error("PDF vide.");
+        const url=URL.createObjectURL(blob),lien=elementCgv("a");lien.href=url;lien.download=CODE_DOCUMENT+".pdf";
+        document.body.append(lien);lien.click();lien.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      })));
+      tr.append(nom,elementCgv("td","",dateCgv(v.datecreation)),elementCgv("td","",v.id===data.applicable?"Modèle officiel actuel":"Archivé"),renommer,consulter,pdf);body.append(tr);
+    }
+  }
   function afficherListeCgv(data) {
     if(PARC_DOCUMENT){afficherVersionsCgParc(data);return;}
     const liste=parCgv("[data-cgv-versions-liste]");
     liste.replaceChildren();
     const etat=parCgv("[data-cgv-versions-etat]");
     etat.textContent=MODELE_CONVENTION?(data.applicable?"Modèle officiel disponible pour les nouvelles initialisations et les rapprochements volontaires.":"Aucun modèle officiel publié."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
+    if(MODELE_CONVENTION){afficherModelesConvention(data,liste);return;}
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
       const actif=v.id===data.applicable;
@@ -1065,19 +1110,20 @@
       lien.target="_blank";lien.rel="noopener noreferrer";
       const acces=elementCgv("p");acces.append(lien);liste.append(acces);
     }
-    for(const v of data.versions){
-      const card=elementCgv("article","lcdp-editeur-contenu__bloc");
-      card.append(elementCgv("h2","lcdp-boxtext__title",LIBELLE_REVISION+" "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?" — Remplacée le "+dateHeureCg(v.remplace_le):" — À valider")));
-      const actions=elementCgv("div","lcdp-editeur-contenu__ordre");
-      actions.append(boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
-      actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
-        const res=await fetch(endpointEditingAdmin()+cheminEditing(cgvBase+"/"+encodeURIComponent(v.id)+"/pdf"),{credentials:"include",cache:"no-store"});
-        if(!res.ok||!String(res.headers.get("Content-Type")||"").startsWith("application/pdf"))throw Error("PDF indisponible.");
-        const blob=await res.blob();if(!blob.size)throw Error("PDF vide.");
-        const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";
-        document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
-      })));
-      card.append(actions);liste.append(card);
+    if(data.versions.length){
+      const body=tableauVersions(liste,["Révision","Date de création","Statut","Consulter","PDF"]);
+      for(const v of data.versions){
+        const tr=elementCgv("tr"),consulter=elementCgv("td"),pdf=elementCgv("td");
+        consulter.append(commandeVersion("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
+        pdf.append(commandeVersion("PDF",()=>operationCgv(async()=>{
+          const res=await fetch(endpointEditingAdmin()+cheminEditing(cgvBase+"/"+encodeURIComponent(v.id)+"/pdf"),{credentials:"include",cache:"no-store"});
+          if(!res.ok||!String(res.headers.get("Content-Type")||"").startsWith("application/pdf"))throw Error("PDF indisponible.");
+          const blob=await res.blob();if(!blob.size)throw Error("PDF vide.");
+          const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";
+          document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+        })));
+        tr.append(elementCgv("td","",LIBELLE_REVISION+" "+v.revision),elementCgv("td","",dateCgv(v.datecreation)),elementCgv("td","",v.valide_le?"Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?"Remplacée le "+dateHeureCg(v.remplace_le):"À valider"),consulter,pdf);body.append(tr);
+      }
     }
     if(data.suite)liste.append(elementCgv("p","","Les 100 révisions les plus récentes sont affichées."));
   }
