@@ -259,15 +259,6 @@
         appliquerRoutes(slot);
       }
 
-      function endpointAdminData() {
-        return String(
-          config.workerAdminDataUrl ||
-          config.WORKER_ADMIN_DATA_URL ||
-          window.ADMIN_CONFIG?.API_ADMIN_DATA ||
-          ""
-        ).replace(/\/+$/, "");
-      }
-
       function endpointParcAdmin() {
         return String(
           config.workerParcAdminUrl ||
@@ -288,35 +279,8 @@
       }
 
       async function chargerBoutonsAdmin() {
-        const endpoint = endpointAdminData();
-
-        if (!endpoint) {
-          throw new Error("Endpoint admin data non configuré.");
-        }
-
-        const response = await fetch(endpoint + "/menu", {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          headers: {
-            Accept: "application/json"
-          }
-        });
-
-        const data = await response.json().catch(() => null);
-
-        if (!response.ok || !data || data.success !== true) {
-          throw new Error(
-            data?.message ||
-            data?.detail ||
-            "Impossible de charger le menu admin."
-          );
-        }
-
-        if (!Array.isArray(data.slots) || data.slots.length !== 192) {
-          throw new Error("Le catalogue du menu ADMIN est indisponible.");
-        }
-        return data.slots;
+        const { chargerCatalogueAdmin } = await import("./A_STRUCTURE/gabarit-page-admin.js");
+        return chargerCatalogueAdmin();
       }
 
       function estSlotOrange(categorie, position) {
