@@ -172,6 +172,20 @@ try{
   await relance.waitFor({state:"visible",timeout:10000});
   assert.equal(await relance.textContent(),"Relancer l’envoi");
   console.log("Signature : alerte Convention visible, CG/CP/Annexes inchangées, accès à la relance vérifié.");
+  // Vérifier également les ressources servies, distinctes du navigateur sur fichiers du dépôt.
+  for (const [nom,url,local,marqueur] of [
+    ["HTML ADMIN","https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/PlanningParc.html",join(espace,"B_PARCS/PlanningParc.html"),"lcdp-card-jour.css"],
+    ["JS ADMIN","https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/PlanningParc.js",join(espace,"B_PARCS/PlanningParc.js"),"LCDP_PlanningPresentation"],
+    ["JS commun","https://lacleduparc.fr/OBJET/JSBASE/04-planning-presentation.js",join(publicRoot,"OBJET/JSBASE/04-planning-presentation.js"),"LCDP_PlanningPresentation"]
+  ]) {
+    try {
+      const rep=await fetch(url,{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
+      const source=await rep.text();
+      const destination=new URL(rep.url);
+      const accesProtege=destination.origin!==new URL(url).origin;
+      console.log("Planning production",JSON.stringify({nom,status:rep.status,destination:destination.origin+destination.pathname,accesProtege,identique:accesProtege?null:source===readFileSync(local,"utf8"),marqueur:accesProtege?null:source.includes(marqueur),ancienConstructeur:accesProtege?null:source.includes("LCDP_FicheParc"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age"),etag:rep.headers.get("etag"),lastModified:rep.headers.get("last-modified")}));
+    } catch(e) {console.log("Planning production",nom,String(e));}
+  }
   // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
   await preparer("B_PARCS/PlanningParc.html");
   await page.evaluate(({origin})=>{
