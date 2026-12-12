@@ -34,6 +34,11 @@ const server=createServer((req,res)=>{
     slots[0]={disponible:true,href:referer.pathname,label:[titreFixture(rel)]};
     return send(200,JSON.stringify({success:true,slots}),"application/json");
   }
+  if(u.pathname==="/test-data/parcs/signatures/suivi"){
+    const composants=["cg","cp","annexes"].map(k=>({code:"convention-parc-"+k,statut:"en_cours",proposition:k==="cg"?{id:"revision-test",revision:1,invitation:{statut:"a_envoyer"},articles_acceptes:0,articles_total:1,articles_restants:[]}:null}));
+    const row={idparc:"parc-test",parc:"BOUMOIS TEST",dptmt:"49",statut:"prepa",statut_convention:"en_cours",signataire:{nature:"physique",nom:"Test",prenom:"Test"},responsables:[],composants};
+    return send(200,JSON.stringify({success:true,total:1,rows:[row]}),"application/json");
+  }
   if(pages.some(p=>u.pathname==="/ESPACE-ADMIN/"+p))return send(200,"<!doctype html><html><head></head><body></body></html>","text/html");
   let file=resolve(root,"."+u.pathname);
   if(u.pathname.startsWith("/CSSBASE/")||u.pathname.startsWith("/HTMLBASE/")||u.pathname.startsWith("/IMAG/")||u.pathname.startsWith("/JSBASE/"))file=resolve(publicRoot,"OBJET","."+u.pathname);
@@ -130,6 +135,28 @@ try{
     await titre.waitFor({state:"visible",timeout:5000});
     verifies++;
   }
+  // Vérification métier : la proposition publiée non expédiée signale une action au niveau Convention uniquement.
+  await preparer("B_PARCS/SignatureParc.html");
+  await page.evaluate(({origin})=>{
+    window.LCDP_urlAdmin=p=>origin+"/"+String(p).replace(/^\\/+/,"");
+    window.LCDP_urlPublic=window.LCDP_urlAdmin;
+    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).replace(/^\\/+/,"");
+  },{origin});
+  await page.addScriptTag({url:origin+fragment+"table-lecture-admin.js"});
+  await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/SignatureParcSuivi.js"});
+  const alerte=page.getByRole("button",{name:"Action requise — convention de BOUMOIS TEST",exact:true});
+  await alerte.waitFor({state:"visible",timeout:10000});
+  assert.equal(await alerte.textContent(),"⚠ Action requise");
+  const cellule=alerte.locator("..");
+  assert.equal(await cellule.locator("a").count(),0);
+  const ligne=cellule.locator("..");
+  assert.equal(await ligne.getByRole("link",{name:/Éditer les .* de BOUMOIS TEST — En cours/}).count(),3);
+  assert.ok(await alerte.evaluate(n=>getComputedStyle(n).backgroundColor!=="rgba(0, 0, 0, 0)"));
+  await alerte.click();
+  const relance=page.getByRole("button",{name:/Relancer l’envoi de la révision publiée/});
+  await relance.waitFor({state:"visible",timeout:10000});
+  assert.equal(await relance.textContent(),"Relancer l’envoi");
+  console.log("Signature : alerte Convention visible, CG/CP/Annexes inchangées, accès à la relance vérifié.");
   const rel="B_PARCS/statutparc.html";
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{
