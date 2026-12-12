@@ -398,13 +398,16 @@
     contenu.innerHTML='<main class="lcdp-site-main"><section class="lcdp-page-section lcdp-box-workflow-planning" aria-label="Consultation du planning du parc" data-lcdp-workflow-planning><div class="lcdp-page-container"><div class="lcdp-page-content lcdp-page-content--avec-entete lcdp-stack-large"><div id="lcdp-planifier-calendrier-slot" aria-label="Planning mensuel"></div><div id="lcdp-planifier-jour-overlay-slot" aria-label="Horaires du parc" hidden></div></div></div></section></main>';
     const etat={parc,admin,contenu,mensuel:contenu.querySelector("#lcdp-planifier-calendrier-slot"),journalier:contenu.querySelector("#lcdp-planifier-jour-overlay-slot"),
       focusInitial:document.activeElement,bodyClasses:document.body.className,cssAttribut:document.documentElement.getAttribute("data-lcdp-css"),
+      pretInitial:document.documentElement.classList.contains("lcdp-planifier-pret"),
       scroll:window.scrollY,filtres:new Set(presentation().definitionsAutorisationsPlanifier().map(d=>d[0])),generation:0,jours:[]};
     etat.gererEchap=event=>{if(event.key!=="Escape")return;event.preventDefault();if(!etat.journalier.hidden)fermerVueJour(etat);else fermerPlanningParc();};
     planningOuvert=etat;
     admin.classList.add("lcdp-hidden");
     document.body.className="lcdp-app-page lcdp-page-reserver";
     document.documentElement.setAttribute("data-lcdp-css",classesCssPlanifier);
+    etat.mensuel.append(element("p","lcdp-boxtext__paragraph","Chargement du planning…"));
     document.body.append(contenu);
+    document.documentElement.classList.add("lcdp-planifier-pret");
     document.addEventListener("keydown",etat.gererEchap);
     try {
       const [fragment,droits]=await Promise.all([chargerFragmentObjet("/HTMLBASE/04-calendrier-mois.html"),chargerDroitsPlanning(parc)]);
@@ -586,6 +589,7 @@
     document.body.className=etat.bodyClasses;
     if(etat.cssAttribut===null)document.documentElement.removeAttribute("data-lcdp-css");
     else document.documentElement.setAttribute("data-lcdp-css",etat.cssAttribut);
+    document.documentElement.classList.toggle("lcdp-planifier-pret",etat.pretInitial);
     etat.admin.classList.remove("lcdp-hidden");
     window.scrollTo(0,etat.scroll);etat.focusInitial?.focus({preventScroll:true});
   }
