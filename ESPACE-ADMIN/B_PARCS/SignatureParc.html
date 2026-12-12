@@ -47,12 +47,25 @@
                 </header>
                 <p id="lcdp-signature-detail-etat" role="status" aria-live="polite"></p>
                 <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-signataire-ouvrir">Fiche signataire</button>
+                <section id="lcdp-signature-dossier" aria-labelledby="lcdp-signature-dossier-titre">
+                  <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact" id="lcdp-signature-dossier-titre">Convention applicable</h2>
+                  <div id="lcdp-signature-dossier-contenu"></div>
+                </section>
+                <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact">Suivi des documents et révisions</h2>
                 <div id="lcdp-signature-composants" class="lcdp-table-lecture-admin__scroll">
                   <table class="lcdp-table-lecture-admin__table">
                     <thead><tr><th>Document</th><th>Révision</th><th>État / éléments à valider</th><th>Consultation</th></tr></thead>
                     <tbody id="lcdp-signature-documents"></tbody>
                   </table>
                 </div>
+                <section id="lcdp-signature-dossiers-archives" hidden aria-labelledby="lcdp-signature-dossiers-archives-titre">
+                  <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact" id="lcdp-signature-dossiers-archives-titre">Archives des conventions validées</h2>
+                  <div id="lcdp-signature-dossiers-archives-contenu"></div>
+                </section>
+                <section id="lcdp-signature-confirmations" hidden aria-labelledby="lcdp-signature-confirmations-titre">
+                  <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact" id="lcdp-signature-confirmations-titre">Confirmations documentaires</h2>
+                  <div id="lcdp-signature-confirmations-contenu"></div>
+                </section>
                 <section id="lcdp-signature-archive" hidden aria-labelledby="lcdp-signature-archive-titre">
                   <header class="lcdp-box-formulaire__header">
                     <h2 class="lcdp-boxtext__title lcdp-boxtext__title--compact" id="lcdp-signature-archive-titre"></h2>
