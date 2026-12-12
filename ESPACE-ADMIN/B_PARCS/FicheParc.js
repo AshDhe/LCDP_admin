@@ -44,12 +44,14 @@
     });
   }
 
-  let operationApercu=0,tableInitialisee=false;
+  let operationApercu=0,tableInitialisee=false,controleurFiche=null;
+  function libererFiche(){controleurFiche?.detruire?.();controleurFiche=null;}
   async function retourListe(restauration=false) {
     if(restauration!==true&&new URLSearchParams(location.search).has("idparc")&&window.LCDP_NAVIGATION_RETOUR?.precedente()){
       window.LCDP_NAVIGATION_RETOUR.retourner();return;
     }
     operationApercu++;
+    libererFiche();
     $("lcdp-ficheparc-contenu").replaceChildren();
     $(APERCU_ID).hidden=true;$(APERCU_ID).classList.add("lcdp-hidden");
     $(LISTE_ID).hidden=false;
@@ -70,6 +72,7 @@
       history.pushState({...history.state,lcdpRetourVue:true},"",u.href);
     }
     const operation=++operationApercu;
+    libererFiche();
     const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
     contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
     statut.textContent="";statut.hidden=true;
@@ -95,7 +98,7 @@
       await chargerScript(urlPublic("/ESPACE-PUBLIC/fiche-parc.js"),"fiche-commune");
       if(operation!==operationApercu)return;
       const module=window.LCDP_FicheParc;
-      if(typeof module?.rendreDansConteneur!=="function")throw Error("Moteur de fiche indisponible.");
+      if(typeof module?.monterPageDansConteneur!=="function")throw Error("Montage de la fiche commune indisponible.");
       // L'aperçu administratif n'est pas conditionné au statut de publication.
       // Seuls les trois textes autorisés pour la fiche sont transmis au moteur.
       const fichePubliqueDisponible=["enligne","prepa"].includes(p.statut);
@@ -118,22 +121,25 @@
         for(const cle of clefsAcces)if(typeof detail?.[cle]?.texte==="string")accesfiche[cle]=detail[cle].texte;
       }
       const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,texteOuvertureMois:p.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:p.photoseditorial,accesfiche};
-      const fragmentShift=await chargerFragment(urlObjet("/HTMLBASE/04-shift-detail-parc.html"),"Enveloppe fiche parc");
-      if(operation!==operationApercu)return;
-      const shift=fragmentShift.querySelector("[data-lcdp-box-shift-detail-parc]");
-      const hote=fragmentShift.querySelector("[data-lcdp-shift-detail-parc-content]");
-      if(!shift||!hote)throw Error("Enveloppe de fiche parc incomplète.");
-      shift.classList.add("lcdp-box-shift-detail-parc--page");
-      shift.dataset.lcdpShiftVue="fiche";
-      shift.removeAttribute("role");shift.removeAttribute("aria-modal");
-      shift.querySelector("[data-lcdp-shift-detail-parc-close]")?.remove();
-      // Réutiliser le Shift commun sans imbriquer un second écran applicatif.
-      // La largeur de lecture est celle de lcdp-page-content, dans le cadre Admin.
       const slot=document.createElement("div");slot.id="lcdp-fiche-parc-slot";
-      slot.append(shift);
-      await module.rendreDansConteneur(hote,parc,{modeUsage:"consultation-admin",construireUrlObjet:urlObjet,chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),masquerBoutonFermer:true,onPartager:()=>{}});
-      if(operation!==operationApercu)return;
-      hote.querySelectorAll("[data-lcdp-fiche-parc-action-partager],[data-lcdp-fiche-parc-action-planning],[data-lcdp-fiche-parc-action-planifier]").forEach(n=>n.remove());
+      // L'Admin fournit les données autorisées, pas une composition de fiche.
+      const controleur=await module.monterPageDansConteneur(slot,parc,{
+        vueInitiale:"fiche",
+        sansSubstitution:true,
+        partageAutorise:false,
+        masquerFermeture:true,
+        construireUrlObjet:urlObjet,
+        chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),
+        chargerFicheParc:identifiant=>{
+          if(identifiant!==idparc)throw Error("Identifiant de fiche inattendu.");
+          return {parc};
+        },
+        onErreur:message=>{
+          if(operation===operationApercu){statut.textContent=message;statut.hidden=false;}
+        }
+      });
+      if(operation!==operationApercu){controleur?.detruire?.();return;}
+      controleurFiche=controleur;
       contenu.replaceChildren(slot);
       if(fichePubliqueDisponible){
         lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
