@@ -235,17 +235,7 @@
     return template.content.cloneNode(true);
   }
   async function bandeau() {
-    const emplacement = $("lcdp-bandeau-slot");
-    emplacement.replaceChildren(await fragment(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"));
-    emplacement.querySelectorAll("[data-site-href]").forEach(lien => {
-      const p = lien.dataset.siteHref;
-      if (p) lien.href = lien.dataset.space === "admin" ? urlAdmin(p) : urlPublic(p);
-    });
-    emplacement.querySelectorAll("[data-site-src]").forEach(element => {
-      element.src = urlObjet(String(element.dataset.siteSrc || "")
-        .replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function menu() {
     const obj = window.LCDP_MENU_GAUCHE_ADMIN;

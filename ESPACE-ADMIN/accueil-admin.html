@@ -134,14 +134,8 @@
       const CHEMIN_BOX_UPLOAD_IMG =
         "/OBJET/HTMLBASE/04-dialogue-upload-img.html";
 
-      // L'accueil utilise sa liste locale : un script de menu resté en cache
-      // ne doit pas supprimer la catégorie Coachs de la navigation.
-      const categoriesAdmin = [
-        { id: "admin", label: "Admin", cat: "Admin", fallback: "Admin" },
-        { id: "parcs", label: "Parcs", cat: "Parcs", fallback: "Parc" },
-        { id: "membres", label: "Membres", cat: "Membres", fallback: "Membres" },
-        { id: "coachs", label: "Coach", cat: "Coachs", fallback: "Coach" }
-      ];
+      // Les catégories du damier et du menu gauche proviennent du même module.
+      const categoriesAdmin = window.LCDP_MENU_GAUCHE_ADMIN.getCategories();
 
       let slotsServeur = [];
       let menuIndisponible = false;
@@ -243,20 +237,7 @@
       }
 
       async function initialiserBandeau() {
-        const slot = document.getElementById("lcdp-bandeau-slot");
-
-        if (!slot) {
-          return;
-        }
-
-        slot.innerHTML = "";
-
-        const fragment = await chargerFragmentAdmin(
-          "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-        );
-
-        slot.appendChild(fragment);
-        appliquerRoutes(slot);
+        return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
       }
 
       function endpointParcAdmin() {
@@ -2669,56 +2650,16 @@
           return;
         }
 
-        leftSlot.innerHTML = "";
-        centerSlot.innerHTML = "";
-
-        const [leftMenu, centerMenu] = await Promise.all([
-          chargerFragmentAdmin(
-            "/ESPACE-ADMIN/A_STRUCTURE/menu-gauche-admin.html"
-          ),
-          chargerFragmentAdmin(
-            "/ESPACE-ADMIN/A_STRUCTURE/menu-centre-admin.html"
-          )
+        const [{liste: list}, centerMenu, miniGallery] = await Promise.all([
+          window.LCDP_MENU_GAUCHE_ADMIN.preparer({slotId: "lcdp-menu-gauche-admin-slot"}),
+          chargerFragmentAdmin("/ESPACE-ADMIN/A_STRUCTURE/menu-centre-admin.html"),
+          chargerFragmentAdmin("/ESPACE-ADMIN/A_STRUCTURE/mini-galerie-menu-centre-admin.html")
         ]);
-
-        leftSlot.appendChild(leftMenu);
-        centerSlot.appendChild(centerMenu);
-
-        const buttonSlot = leftSlot.querySelector(
-          "[data-lcdp-menu-gauche-admin-slot]"
-        );
-
-        const gallerySlot = centerSlot.querySelector(
-          "[data-lcdp-menu-centre-admin-contenu]"
-        );
-
-        if (!buttonSlot || !gallerySlot) {
-          throw new Error("Structure des menus admin incomplète.");
-        }
-
-        const [genericButtonMenu, miniGallery] = await Promise.all([
-          chargerFragmentObjet("/HTMLBASE/02-menu-bouton.html"),
-          chargerFragmentAdmin(
-            "/ESPACE-ADMIN/A_STRUCTURE/mini-galerie-menu-centre-admin.html"
-          )
-        ]);
-
-        buttonSlot.appendChild(genericButtonMenu);
+        centerSlot.replaceChildren(centerMenu);
+        const gallerySlot = centerSlot.querySelector("[data-lcdp-menu-centre-admin-contenu]");
+        if (!gallerySlot) throw new Error("Structure du damier ADMIN incomplète.");
         gallerySlot.appendChild(miniGallery);
-
-        const nav = buttonSlot.querySelector(
-          "[data-lcdp-box-menu-bouton]"
-        );
-
-        const list = buttonSlot.querySelector(
-          "[data-lcdp-menu-bouton-list]"
-        );
-
-        if (!nav || !list) {
-          throw new Error("Objet 02-box-menu-bouton incomplet.");
-        }
-
-        nav.setAttribute("aria-label", "Catégories de l’espace admin");
+        list.replaceChildren();
 
         categoriesAdmin.forEach((categorie) => {
           const button = document.createElement("button");

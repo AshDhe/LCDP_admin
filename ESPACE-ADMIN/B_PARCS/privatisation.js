@@ -46,16 +46,7 @@
   }
 
   async function initialiserBandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    if (!slot) return;
-
-    slot.innerHTML = "";
-    slot.appendChild(
-      await chargerFragment(
-        urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),
-        "Bandeau admin"
-      )
-    );
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function initialiserMenuGauche() {

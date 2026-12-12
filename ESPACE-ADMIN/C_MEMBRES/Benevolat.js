@@ -126,7 +126,7 @@
   }
   async function init(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin({path:route}))return;
-    await Promise.all([fragment(admin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html")).then(f=>{const slot=q("lcdp-bandeau-slot");slot.replaceChildren(f);slot.querySelectorAll("[data-site-href]").forEach(e=>e.href=e.dataset.space==="admin"?admin(e.dataset.siteHref):window.LCDP_urlPublic(e.dataset.siteHref));slot.querySelectorAll("[data-site-src]").forEach(e=>e.src=objet(e.dataset.siteSrc.replace(/^\/?OBJET\/?/,"/")));}),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"}),script(objet("/JSBASE/05-wraper-onglets.js")),script(objet("/JSBASE/07-diginum.js"))]);
+    await Promise.all([window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"}),script(objet("/JSBASE/05-wraper-onglets.js")),script(objet("/JSBASE/07-diginum.js"))]);
     onglets=window.LCDP_WRAPER_ONGLETS.initialiser({racine:q("benevolat-onglets"),onglets:[{key:"nouveau",label:"Nouveau"},{key:"liste",label:"Liste"},{key:"passe",label:"Passé"}],actif:"nouveau",idPrefix:"benevolat",ariaLabel:"Bénévolat"});
     formulaireNouveau(onglets.zones.nouveau);creerListe(onglets.zones.liste,"liste");creerListe(onglets.zones.passe,"passe");
     q("lcdp-main-admin").hidden=false;verrou(true);

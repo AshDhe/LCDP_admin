@@ -499,7 +499,7 @@ async function initialiser(){
   if(!window.LCDP_GUARD_ADMIN)throw Error('Contrôle d’accès admin indisponible.');
   if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
   $('lcdp-main-admin').hidden=false;
-  $('titre-page').textContent=ia?'Accueil IA':'Planning parc';$('mois-zone').hidden=ia;
+  $('mois-zone').hidden=ia;
   const d=new Date(today.slice(0,7)+'-01T12:00:00Z');for(let i=0;i<13;i++){const x=new Date(d);x.setUTCMonth(x.getUTCMonth()+i);$('mois').add(new Option(x.toLocaleDateString('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}),x.toISOString().slice(0,7)));}
   selected.mois=$('mois').value;
   const initialTab=new URLSearchParams(location.search).get('onglet');
@@ -531,7 +531,7 @@ async function initialiser(){
   const deps=await api('/departements');options($('departement'),deps.departements.map(d=>[d,d]),'Choisir un département');
   const params=new URLSearchParams(location.search);if(params.get('dptmt')&&deps.departements.includes(params.get('dptmt'))){selected.dptmt=params.get('dptmt');$('departement').value=selected.dptmt;await chargerParcs(selected.dptmt);if([...$('parc').options].some(o=>o.value===params.get('idparc'))){selected.idparc=params.get('idparc');$('parc').value=selected.idparc;await chargerSelection();}}
   if(window.LCDP_MENU_GAUCHE_ADMIN)await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:'lcdp-menu-gauche-admin-slot',categorieActive:'parcs'});
-  const slot=$('lcdp-bandeau-slot');if(window.LCDP_urlAdmin){const r=await fetch(window.LCDP_urlAdmin('/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html'));if(r.ok){slot.innerHTML=await r.text();slot.querySelectorAll('[data-site-href]').forEach(e=>e.href=(e.dataset.space==='admin'?window.LCDP_urlAdmin:window.LCDP_urlPublic)(e.dataset.siteHref));slot.querySelectorAll('[data-site-src]').forEach(e=>e.src=window.LCDP_urlObjet(e.dataset.siteSrc.replace(/^\/?OBJET\/?/,'/')));}}
+  await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
 }
 initialiser().catch(e=>statut(e.message,true));
 })();

@@ -209,14 +209,9 @@
       throw Error('Contrôle d’accès admin indisponible.');
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
     await Promise.all([
-      fragment(admin('/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html')).then(f=>{
-        const slot=document.getElementById('lcdp-bandeau-slot');slot.replaceChildren(f);
-        slot.querySelectorAll('[data-site-href]').forEach(e=>e.href=e.dataset.space==='admin'?admin(e.dataset.siteHref):window.LCDP_urlPublic(e.dataset.siteHref));
-      }),
+      window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin(),
       window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:'lcdp-menu-gauche-admin-slot',categorieActive:'membres'})
     ]);
-    const titre=document.querySelector('.lcdp-suspension-admin__titre');
-    if(titre)titre.textContent='Suspension';
     const slot=document.getElementById('lcdp-suspension-onglets-slot');
     if(!slot)throw Error('Conteneur Suspension absent.');
     slot.replaceChildren();

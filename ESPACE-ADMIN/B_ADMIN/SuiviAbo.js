@@ -6,21 +6,7 @@
     ? window.LCDP_urlAdmin(path) : path;
 
   async function chargerBandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    const url = route("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html");
-    const reponse = await fetch(url, { credentials:"same-origin",cache:"no-cache" });
-    if (!reponse.ok) throw Error("Bandeau administrateur indisponible.");
-    const modele = document.createElement("template");
-    modele.innerHTML = (await reponse.text()).trim();
-    slot.replaceChildren(modele.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(lien => {
-      const destination = lien.getAttribute("data-site-href") || "";
-      if (lien.getAttribute("data-space") === "admin") lien.href = route(destination);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(image => {
-      const chemin = String(image.dataset.siteSrc || "").replace(/^\/?OBJET\/?/,"/");
-      if (typeof window.LCDP_urlObjet === "function") image.src = window.LCDP_urlObjet(chemin);
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function chargerMenu() {

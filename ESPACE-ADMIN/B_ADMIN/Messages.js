@@ -180,13 +180,8 @@
       valide=true;offset=conserverPage===true&&active===boiteInitiale?offsetInitial:0;onglets();await liste();
     }catch(e){if(g===generation){onglets();statut(e.message||"Messagerie indisponible.",true);}}
   }
-  async function bandeau(){
-    const r=await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});
-    if(!r.ok)throw Error("Bandeau indisponible.");
-    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
-    const slot=$("lcdp-bandeau-slot");slot.replaceChildren(t.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(el=>{el.href=el.dataset.space==="admin"?window.LCDP_urlAdmin(el.dataset.siteHref):window.LCDP_urlPublic(el.dataset.siteHref);});
-    slot.querySelectorAll("[data-site-src]").forEach(el=>{el.src=window.LCDP_urlObjet(String(el.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/"));});
+  async function bandeau() {
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function initialiser(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;

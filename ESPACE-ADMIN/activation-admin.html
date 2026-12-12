@@ -165,20 +165,8 @@
   }
 
   async function initialiserBandeau() {
-    const response = await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"), {
-      credentials: "same-origin", cache: "no-cache", signal: AbortSignal.timeout(8000)
-    });
-    if (!response.ok) throw new Error("Bandeau ADMIN indisponible.");
-    const template = document.createElement("template");
-    template.innerHTML = (await response.text()).trim();
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    slot.appendChild(template.content);
-    slot.querySelectorAll("[data-site-href]").forEach(element => {
-      element.href = window.LCDP_urlAdmin(element.dataset.siteHref);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(element => {
-      element.src = window.LCDP_urlObjet(element.dataset.siteSrc.replace(/^\/?OBJET\/?/, "/"));
-    });
+    const { initialiserBandeauAdmin } = await import("./A_STRUCTURE/gabarit-page-admin.js");
+    return initialiserBandeauAdmin();
   }
 
   initialiserBandeau().catch(error => console.error("Chargement du bandeau admin impossible :", error));

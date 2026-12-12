@@ -144,11 +144,8 @@
     catch(e){statut(e.message,true);try{await charger();}catch{}}
     finally{occupe=false;el("actualiser").disabled=false;afficher();}
   }
-  async function chargerBandeau(){
-    const slot=document.getElementById("lcdp-bandeau-slot");
-    slot.replaceChildren(await fragment(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html")));
-    slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?window.LCDP_urlAdmin(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
-    slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(String(n.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
+  async function chargerBandeau() {
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function chargerTable(){
     const slot=document.getElementById("lcdp-table-lecture-admin-slot");

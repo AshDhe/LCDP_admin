@@ -137,8 +137,13 @@
       });
 
       try {
-        const { monterGabaritPageAdmin } = await import("./gabarit-page-admin.js");
-        monterGabaritPageAdmin({ normaliserCheminPage });
+        const gabarit = await import("./gabarit-page-admin.js");
+        window.LCDP_GABARIT_ADMIN = gabarit;
+        const cheminPage = normaliserCheminPage(window.location.pathname);
+        if (gabarit.estPageAdminInterieure(cheminPage)) {
+          gabarit.monterGabaritPageAdmin({ normaliserCheminPage });
+          await gabarit.initialiserNavigationAdmin(cheminPage);
+        }
       } catch (error) {
         console.error("Gabarit ADMIN indisponible.", error);
         afficherAccesIndisponible("Le gabarit de cette page ADMIN est indisponible. Réessayez.");

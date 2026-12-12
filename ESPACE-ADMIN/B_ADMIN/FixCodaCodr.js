@@ -35,20 +35,7 @@
   }
 
   async function afficherBandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    slot.replaceChildren(await fragment(
-      urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"), "Bandeau"));
-    slot.querySelectorAll("[data-site-href]").forEach(el => {
-      const cible = el.dataset.siteHref;
-      if (!cible) return;
-      el.href = el.dataset.space === "admin"
-        ? urlAdmin(cible)
-        : (window.SITE_CONFIG?.publicUrl?.(cible) || cible);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(el => {
-      const cible = String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/");
-      el.src = urlObjet(cible);
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function afficherMenu() {

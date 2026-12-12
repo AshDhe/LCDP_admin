@@ -47,21 +47,7 @@
   }
 
   async function chargerBandeau() {
-    const r = await fetch(adminUrl("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"), {
-      credentials: "same-origin",cache:"no-cache"
-    });
-    if (!r.ok) throw new Error("Bandeau administrateur indisponible.");
-    const t = document.createElement("template");
-    t.innerHTML = (await r.text()).trim();
-    const slot = $("lcdp-bandeau-slot");
-    slot.replaceChildren(t.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(el => {
-      const path = el.dataset.siteHref || "";
-      el.href = el.dataset.space === "admin" ? adminUrl(path) : publicUrl(path);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = objetUrl(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function lirePage(offset) {

@@ -65,65 +65,50 @@
     return template.content.cloneNode(true);
   }
 
+  const preparations = new WeakMap();
+  const rendus = new WeakMap();
+
+  function preparer(options = {}) {
+    const slot = document.getElementById(String(options.slotId || ""));
+    if (!slot) return Promise.reject(new Error("Slot du menu gauche admin introuvable."));
+    if (preparations.has(slot)) return preparations.get(slot);
+    const travail = (async () => {
+      const [menuGauche, menuBouton] = await Promise.all([
+        chargerFragment(adminUrl("/ESPACE-ADMIN/A_STRUCTURE/menu-gauche-admin.html"), "Menu gauche admin"),
+        chargerFragment(objetUrl("/HTMLBASE/02-menu-bouton.html"), "Menu bouton générique")
+      ]);
+      slot.replaceChildren(menuGauche);
+      const emplacement = slot.querySelector("[data-lcdp-menu-gauche-admin-slot]");
+      if (!emplacement) throw new Error("Structure du menu gauche admin incomplète.");
+      emplacement.appendChild(menuBouton);
+      const nav = emplacement.querySelector("[data-lcdp-box-menu-bouton]");
+      const liste = emplacement.querySelector("[data-lcdp-menu-bouton-list]");
+      if (!nav || !liste) throw new Error("Objet 02-box-menu-bouton incomplet.");
+      nav.setAttribute("aria-label", "Catégories de l’espace admin");
+      return {nav, liste};
+    })().catch(error => { preparations.delete(slot); throw error; });
+    preparations.set(slot, travail);
+    return travail;
+  }
+
   async function initialiser(options = {}) {
     const slot = document.getElementById(String(options.slotId || ""));
     const categorieActive = String(options.categorieActive || "");
-
-    if (!slot) {
-      throw new Error("Slot du menu gauche admin introuvable.");
+    const {liste} = await preparer(options);
+    if (!rendus.has(slot)) {
+      rendus.set(slot, CATEGORIES.map(categorie => {
+        const lien = document.createElement("a");
+        lien.className = "lcdp-button lcdp-button-primary";
+        lien.textContent = categorie.label;
+        lien.href = adminUrl("/ESPACE-ADMIN/accueil-admin.html?categorie=" + encodeURIComponent(categorie.id));
+        liste.appendChild(lien);
+        return {id: categorie.id, lien};
+      }));
     }
-
-    slot.innerHTML = "";
-
-    const [menuGauche, menuBouton] = await Promise.all([
-      chargerFragment(
-        adminUrl("/ESPACE-ADMIN/A_STRUCTURE/menu-gauche-admin.html"),
-        "Menu gauche admin"
-      ),
-      chargerFragment(
-        objetUrl("/HTMLBASE/02-menu-bouton.html"),
-        "Menu bouton générique"
-      )
-    ]);
-
-    slot.appendChild(menuGauche);
-
-    const emplacement = slot.querySelector(
-      "[data-lcdp-menu-gauche-admin-slot]"
-    );
-
-    if (!emplacement) {
-      throw new Error("Structure du menu gauche admin incomplète.");
+    for (const {id, lien} of rendus.get(slot)) {
+      if (id === categorieActive) lien.setAttribute("aria-current", "page");
+      else lien.removeAttribute("aria-current");
     }
-
-    emplacement.appendChild(menuBouton);
-
-    const nav = emplacement.querySelector("[data-lcdp-box-menu-bouton]");
-    const liste = emplacement.querySelector("[data-lcdp-menu-bouton-list]");
-
-    if (!nav || !liste) {
-      throw new Error("Objet 02-box-menu-bouton incomplet.");
-    }
-
-    nav.setAttribute("aria-label", "Catégories de l’espace admin");
-
-    CATEGORIES.forEach((categorie) => {
-      const lien = document.createElement("a");
-
-      lien.className = "lcdp-button lcdp-button-primary";
-      lien.textContent = categorie.label;
-      lien.href = adminUrl(
-        "/ESPACE-ADMIN/accueil-admin.html?categorie=" +
-        encodeURIComponent(categorie.id)
-      );
-
-      if (categorie.id === categorieActive) {
-        lien.setAttribute("aria-current", "page");
-      }
-
-      liste.appendChild(lien);
-    });
-
     return true;
   }
 
@@ -132,6 +117,7 @@
   }
 
   window.LCDP_MENU_GAUCHE_ADMIN = Object.freeze({
+    preparer,
     initialiser,
     getCategories
   });

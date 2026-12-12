@@ -6,21 +6,7 @@
   const objetUrl = path => typeof window.LCDP_urlObjet === "function" ? window.LCDP_urlObjet(path) : path;
 
   async function chargerBandeau() {
-    const response = await fetch(adminUrl("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"), {
-      credentials: "same-origin", cache: "no-cache"
-    });
-    if (!response.ok) throw new Error("Bandeau administrateur indisponible.");
-    const template = document.createElement("template");
-    template.innerHTML = (await response.text()).trim();
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    slot.replaceChildren(template.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(el => {
-      const path = el.dataset.siteHref || "";
-      el.href = el.dataset.space === "admin" ? adminUrl(path) : publicUrl(path);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = objetUrl(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function demarrer() {
