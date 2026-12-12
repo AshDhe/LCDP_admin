@@ -132,12 +132,12 @@
     ["nature","Nature",true,0],["nom","Nom",true,150],["prenom","Prénom",true,150],
     ["raison_sociale","Raison sociale",false,250],["forme_juridique","Forme juridique",false,150],["qualite","Qualité / mandat",false,150],
     ["adresse1","Adresse",true,250],["adresse2","Complément d’adresse",false,250],["code_postal","Code postal",true,20],["ville","Ville",true,150],["pays","Pays",true,100],
-    ["siret","SIRET",false,14],["tva","N° TVA",false,22],["email","E-mail du signataire",true,254],["telephone","Téléphone",false,40]
+    ["siret","SIRET",false,14],["tva","N° TVA",false,22]
   ];
   let ficheDate=null,ficheParc=null,ficheTicket=0,ficheOccupee=false;
   function fermerSignataire(){
     ficheTicket++;ficheParc=null;ficheDate=null;ficheOccupee=false;
-    el("signataire-zone").hidden=true;el("signataire-form").hidden=true;el("signataire-champs").replaceChildren();
+    el("signataire-zone").hidden=true;el("signataire-slot").replaceChildren();
   }
   function ficheEtat(msg,erreur=false){const n=el("signataire-etat");n.textContent=msg;n.setAttribute("role",erreur?"alert":"status");}
   async function appelSignataire(body){
@@ -149,27 +149,42 @@
     if(d.idparc!==body.idparc||(d.signataire!==null&&d.signataire?.idparc!==body.idparc))throw Error("Fiche du parc non confirmée.");
     return d;
   }
-  function afficherFiche(s){
-    const zone=el("signataire-champs");zone.replaceChildren();
-    for(const [key,label,requis,max] of champsSignataire){
-      const wrap=elem("div"),l=elem("label",label),input=elem(key==="nature"?"select":"input");
-      input.id="lcdp-signataire-"+key;input.name=key;l.htmlFor=input.id;input.required=requis;
-      if(key==="nature"){for(const [v,t] of [["physique","Personne physique"],["morale","Personne morale"]]){const opt=elem("option",t);opt.value=v;input.append(opt);}}
-      else {input.type=key==="email"?"email":key==="telephone"?"tel":"text";input.maxLength=max;input.autocomplete="off";}
-      input.value=s?.[key]??(key==="nature"?"physique":key==="pays"?"France":"");
-      if(key==="siret")input.pattern="[0-9]{14}";
-      wrap.append(l,input);zone.append(wrap);
+  async function afficherFiche(s,t){
+    const verrouille=lignes.find(x=>x.idparc===ficheParc)?.statut_convention==="valide";
+    if(typeof window.LCDP_creerFormulaire!=="function")throw Error("Générateur de formulaire commun indisponible.");
+    const conteneur=elem("div");
+    const champs=champsSignataire.filter(([key])=>!verrouille||s?.nature==="morale"||!["raison_sociale","forme_juridique"].includes(key)).map(([key,label,requis,max])=>({
+      id:"lcdp-signataire-"+key,name:key,label,required:!verrouille&&requis,validationNative:true,
+      type:key==="nature"&&!verrouille?"select":"text",maxlength:max||undefined,autocomplete:"off",
+      value:verrouille?(key==="nature"?(s?.nature==="morale"?"Personne morale":"Personne physique"):texte(s?.[key])):s?.[key]??(key==="nature"?"physique":key==="pays"?"France":""),
+      options:key==="nature"?[{value:"physique",label:"Personne physique"},{value:"morale",label:"Personne morale"}]:undefined
+    }));
+    const form=await window.LCDP_creerFormulaire(conteneur,{
+      id:"lcdp-signature-signataire-form",ariaLabel:"Signataire contractuel",mode:verrouille?"lecture":"saisie",validationNative:true,reutiliserModeleChamp:true,
+      formClassName:verrouille?"lcdp-box-formulaire--lecture-compacte":"",
+      titre:"Identité contractuelle",champs,
+      boutons:[...(!verrouille?[{type:"submit",label:"Enregistrer",style:"lcdp-button-primary"}]:[]),{id:"lcdp-signature-signataire-fermer",type:"button",label:"Fermer",style:"lcdp-button-secondary"}]
+    });
+    if(!form)throw Error("Formulaire commun indisponible.");
+    if(t!==ficheTicket||parcChoisi!==ficheParc)return false;
+    conteneur.querySelector("[data-lcdp-box-formulaire-page]")?.classList.add("lcdp-box-formulaire-page--compact");
+    if(!verrouille){
+      const nature=form.elements.namedItem("nature");
+      form.elements.namedItem("siret").pattern="[0-9]{14}";
+      function adapter(){const morale=nature.value==="morale";for(const k of ["raison_sociale","forme_juridique"]){const n=form.elements.namedItem(k);n.disabled=!morale;n.closest("[data-lcdp-box-champ-formulaire]").hidden=!morale;n.required=morale&&k==="raison_sociale";}form.elements.namedItem("qualite").required=morale;}
+      nature.addEventListener("change",adapter);adapter();
+      form.addEventListener("submit",enregistrerSignataire);
     }
-    const form=el("signataire-form"),nature=form.elements.namedItem("nature");
-    function adapter(){const morale=nature.value==="morale";for(const k of ["raison_sociale","forme_juridique"]){const n=form.elements.namedItem(k);n.disabled=!morale;n.parentElement.hidden=!morale;n.required=morale&&k==="raison_sociale";}form.elements.namedItem("qualite").required=morale;}
-    nature.addEventListener("change",adapter);adapter();
-    ficheDate=s?.datemaj??null;form.querySelector('[type="submit"]').disabled=false;form.hidden=false;
+    form.querySelector("#lcdp-signature-signataire-fermer").addEventListener("click",fermerSignataire);
+    ficheDate=s?.datemaj??null;
+    el("signataire-slot").replaceChildren(...conteneur.childNodes);
+    return true;
   }
   async function ouvrirSignataire(){
     if(!parcChoisi)return;
     const p=parcChoisi,t=++ficheTicket;ficheParc=p;ficheOccupee=false;
-    el("signataire-zone").hidden=false;el("signataire-form").hidden=true;ficheEtat("Chargement…");
-    try{const d=await appelSignataire({idparc:p,action:"lire"});if(t!==ficheTicket||parcChoisi!==p)return;afficherFiche(d.signataire);ficheEtat(d.signataire?"Fiche enregistrée.":"Aucun signataire renseigné.");el("signataire-form").elements.namedItem("nature").focus();}
+    el("signataire-zone").hidden=false;el("signataire-slot").replaceChildren();ficheEtat("Chargement…");
+    try{const d=await appelSignataire({idparc:p,action:"lire"});if(t!==ficheTicket||parcChoisi!==p)return;if(!await afficherFiche(d.signataire,t))return;ficheEtat(lignes.find(x=>x.idparc===p)?.statut_convention==="valide"?"Convention validée — fiche verrouillée.":d.signataire?"Fiche enregistrée.":"Aucun signataire renseigné.");el("signataire-form").elements.namedItem("nature")?.focus();}
     catch(e){if(t===ficheTicket)ficheEtat(e.message,true);}
   }
   async function enregistrerSignataire(e){
@@ -184,7 +199,7 @@
       lignes=lignes.map(x=>x.idparc===p?{...x,signataire:d.signataire}:x);
       tableau?.actualiser();
       if(t!==ficheTicket||parcChoisi!==p)return;
-      afficherFiche(d.signataire);
+      if(!await afficherFiche(d.signataire,t))return;
       el("detail-identite").textContent="Département : "+texte(lignes.find(x=>x.idparc===p)?.dptmt)+" · Signataire : "+nomSignataire(d.signataire);
       ficheEtat("Signataire enregistré.");
       const row=lignes.find(x=>x.idparc===p);if(row)note("Convention : "+etatConvention(row)+".");
@@ -198,7 +213,7 @@
     if(!v||v.invitation?.statut!=="expiree")return;
     reemissionEnCours=true;b.disabled=true;
     const t=ticket;
-    note("Réémission du lien au signataire contractuel…");
+    note("Réémission du lien au responsable maître du parc…");
     try{
       const payload={idparc:p.idparc,idversion:v.id,document_code:c.code};
       const r=await fetch(api+"/parcs/signatures/renvoi",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
@@ -213,7 +228,7 @@
       if(t!==ticket||parcChoisi!==p.idparc)return;
       afficherDetail(ligne);
       if(d.statut!=="envoyee"||d.expedition!==true){note("Réémission non confirmée. Vérifiez le suivi avant une nouvelle action.",true);return;}
-      note("Nouveau lien envoyé au signataire, valable 72 heures. Les choix enregistrés sont conservés.");
+      note("Nouveau lien envoyé au responsable maître, valable 72 heures. Les choix enregistrés sont conservés.");
     }catch(e){if(t===ticket&&parcChoisi===p.idparc)note(e.message+" Actualisez le suivi avant toute nouvelle tentative.",true);}
     finally{reemissionEnCours=false;b.disabled=false;}
   }
@@ -246,7 +261,7 @@
   async function ouvrir(p,b,restauration=false){
     if(restauration!==true&&history.state?.lcdpSignatureParc!==p.idparc)history.pushState({...history.state,lcdpSignatureParc:p.idparc,lcdpRetourVue:true},"");
     fermerSignataire();const t=++ticket;parcChoisi=p.idparc;retourFocus=b;archive=null;el("archive").hidden=true;el("pdf").disabled=true;el("liste").hidden=true;el("detail").hidden=false;el("retour").focus();afficherDetail(p);
-    try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");verifierLigne(d.rows[0]);afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
+    try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");verifierLigne(d.rows[0]);lignes=lignes.map(x=>x.idparc===p.idparc?d.rows[0]:x);afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
   }
   function fermer(restauration=false){if(restauration!==true&&history.state?.lcdpSignatureParc){history.back();return;}fermerSignataire();ticket++;parcChoisi=null;archive=null;el("archive").hidden=true;el("detail").hidden=true;el("liste").hidden=false;tableau?.actualiser();if(retourFocus?.isConnected)retourFocus.focus();else el("actualiser").focus();}
   // Lecture sûre : conservation de la structure textuelle, sans scripts, liens actifs ni HTML arbitraire.
@@ -286,7 +301,7 @@
     if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")throw Error("Accès réservé à l’administrateur principal.");
     await Promise.all([bandeau(),footer(),window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"}),table()]);
     document.getElementById("lcdp-signature-initialisation").hidden=true;document.getElementById("lcdp-main-admin").hidden=false;
-    el("actualiser").addEventListener("click",actualiser);el("retour").addEventListener("click",fermer);el("pdf").addEventListener("click",pdf);el("signataire-ouvrir").addEventListener("click",ouvrirSignataire);el("signataire-fermer").addEventListener("click",fermerSignataire);el("signataire-form").addEventListener("submit",enregistrerSignataire);await actualiser();
+    el("actualiser").addEventListener("click",actualiser);el("retour").addEventListener("click",fermer);el("pdf").addEventListener("click",pdf);el("signataire-ouvrir").addEventListener("click",ouvrirSignataire);await actualiser();
     const restaurer=()=>{const p=lignes.find(x=>x.idparc===history.state?.lcdpSignatureParc);if(p)void ouvrir(p,null,true);else fermer(true);};
     window.addEventListener("popstate",restaurer);
     if(history.state?.lcdpSignatureParc)restaurer();
