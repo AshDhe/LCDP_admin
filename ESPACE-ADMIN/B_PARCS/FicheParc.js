@@ -32,8 +32,10 @@
     });
   }
 
-  async function chargerBandeau() {
-    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
+  async function initialiserFooter() {
+    const slot = $("lcdp-footer-slot");
+    slot.replaceChildren(await chargerFragment(urlObjet("/HTMLBASE/02-footer.html"), "Footer"));
+    window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(slot);
   }
 
   let operationApercu=0,tableInitialisee=false,controleurFiche=null;
@@ -178,7 +180,10 @@
     const dessiner = () => {
       tbody.querySelectorAll(".lcdp-table-lecture-admin__cell-action").forEach(bouton => {
         if (bouton.dataset.ficheparcIcone === "oui") return;
-        const nom = bouton.closest("tr")?.cells?.[1]?.textContent?.trim() || "sélectionné";
+        const entetes = tableSlot.querySelector("[data-lcdp-table-lecture-admin-head]");
+        const indexNom = Array.from(entetes?.cells || []).findIndex(cellule =>
+          (cellule.querySelector("span")?.textContent || cellule.textContent).trim() === "Nom du parc");
+        const nom = bouton.closest("tr")?.cells?.[indexNom]?.textContent?.trim() || "sélectionné";
         const icone = document.createElement("img");
         icone.src = urlObjet("/IMAG/PICTO/picto-presentation.svg");
         icone.alt = "";
@@ -199,6 +204,12 @@
     slot.replaceChildren(await chargerFragment(
       urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"),"Tableau des parcs"));
 
+    const scroll = slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "Fiche Parc, deux premières colonnes figées");
+    scroll.querySelector("table").dataset.lcdpFrozenColumns = "2";
+
     await chargerScript(urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js"),"table-lecture");
     await chargerScript(urlObjet("/JSBASE/07-diginum.js"),"diginum");
 
@@ -216,6 +227,7 @@
       resource: "parcs-fiches",
       sessionStateKey: "lcdp-ficheparc-filtres",
       pageSize: 100,
+      reorderableColumns: true,
       interactiveColumns: ["fiche"],
       interactiveLabel: "Afficher la fiche du parc",
       hiddenFilterColumns: ["fiche"],
@@ -258,14 +270,8 @@
     if (!garde || typeof garde.verifierAccesPageAdmin !== "function")
       throw new Error("Contrôle d’accès administrateur indisponible.");
     if (!await garde.verifierAccesPageAdmin()) return;
-    const menu = window.LCDP_MENU_GAUCHE_ADMIN;
-    if (!menu || typeof menu.initialiser !== "function")
-      throw new Error("Menu administrateur indisponible.");
-
-    await Promise.all([
-      chargerBandeau(),
-      menu.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"})
-    ]);
+    // Le garde initialise le titre, le bandeau et le menu via le gabarit commun.
+    await initialiserFooter();
     $("lcdp-ficheparc-retour").addEventListener("click",()=>void retourListe());
     const idparc=new URLSearchParams(location.search).get("idparc");
     if(idparc){await afficherFiche({idparc});}else{tableInitialisee=true;await initialiserTable();}
@@ -280,16 +286,11 @@
 
   demarrer().catch(error => {
     console.error("Fiche parc admin",error);
-    const main = $("lcdp-main-admin");
-    if (main) main.hidden = false;
-    const page=$("lcdp-ficheparc-page");if(page){page.hidden=false;page.classList.remove("lcdp-hidden");}
-    const slot = $(TABLE_ID);
-    if (slot) {
-      slot.replaceChildren();
-      const message = document.createElement("p");
-      message.setAttribute("role","alert");
-      message.textContent = String(error?.message || "Impossible de charger la liste des parcs.");
-      slot.appendChild(message);
-    }
+    const page = $("lcdp-ficheparc-page");
+    const message = document.createElement("p");
+    message.className = "lcdp-page-container";
+    message.setAttribute("role", "alert");
+    message.textContent = "Impossible de charger la page Fiche Parc. Rechargez la page. Si le problème persiste, reconnectez-vous à l’espace admin.";
+    page?.before(message);
   });
 })();
