@@ -86,7 +86,7 @@
           td.append(lien);
         }else if(k==="signataire"){
           const b=action(valeur(p,k),async()=>{await ouvrir(p,b);if(parcChoisi===p.idparc)await ouvrirSignataire();},"Fiche signataire de "+p.parc);td.append(b);
-        }else if(k==="parc"||k==="convention"){
+        }else if(k==="parc"){
           const libelle=schema.find(c=>c.key===k)?.label||k;
           const b=action(valeur(p,k),()=>ouvrir(p,b),"Consulter "+p.parc+" — "+libelle+" : "+valeur(p,k));td.append(b);
         }else td.textContent=valeur(p,k);

@@ -892,7 +892,13 @@
   }
   function afficherVersionsCgParc(data){
     const liste=parCgv("[data-cgv-versions-liste]");liste.replaceChildren();
-    parCgv("[data-cgv-versions-etat]").textContent=data.versions.length?"Révisions archivées pour "+parcCgChoisi.parc+".":"Aucune révision officielle pour ce parc.";
+    parCgv("[data-cgv-versions-etat]").textContent=data.versions.length?"Révisions archivées pour "+parcCgChoisi.parc+".":"Aucune révision officielle publiée pour ce parc. Le modèle commun ne constitue pas une révision du parc.";
+    if(CG_INDIVIDUEL){
+      const lien=elementCgv("a","lcdp-link-secondary","Consulter les versions officielles du modèle CG commun");
+      lien.href=urlAdmin(CHEMIN_ROUTE)+"?referentiel=1#lcdp-cgv-versions";
+      lien.target="_blank";lien.rel="noopener noreferrer";
+      const acces=elementCgv("p");acces.append(lien);liste.append(acces);
+    }
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
       card.append(elementCgv("h2","lcdp-boxtext__title",LIBELLE_REVISION+" "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?" — Remplacée le "+dateHeureCg(v.remplace_le):" — À valider")));
@@ -995,7 +1001,8 @@
 
     document.querySelector("[data-cgv-creer-version]")?.addEventListener("click", creerVersionCgv);
     document.querySelectorAll("[data-cgv-onglet]").forEach(b=>b.addEventListener("click",()=>montrerOngletCgv(b.dataset.cgvOnglet)));
-    void actualiserVersionsCgv();
+    if(CONVENTION_CG&&!DOCUMENT_INDIVIDUEL&&location.hash==="#lcdp-cgv-versions")montrerOngletCgv("versions");
+    else void actualiserVersionsCgv();
 
     actualiserMeta();
     afficherEtatBrouillonLocal();
