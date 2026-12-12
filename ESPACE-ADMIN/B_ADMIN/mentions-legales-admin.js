@@ -336,18 +336,21 @@
         const commandesPublication=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
         barreVersion.className="lcdp-stack-large";
         barreVersion.replaceChildren(commandesRedaction,commandesPublication);
+        const afficherRedaction=visible=>{
+          for(const n of [enteteRedaction,blocsRedaction,comparer]){n.hidden=!visible;n.classList.toggle("lcdp-hidden",!visible);}
+        };
         const ouvrir=boutonCgv("Dossier numérique des annexes",async()=>{
           if(ouvrir.disabled||requeteEnCours)return;
           if(!dossier.hidden){
             if(controleurDossierAnnexes&&!controleurDossierAnnexes.peutQuitter())return;
-            dossier.hidden=true;enteteRedaction.hidden=false;blocsRedaction.hidden=false;comparer.hidden=false;
+            dossier.hidden=true;afficherRedaction(true);
             ouvrir.textContent="Dossier numérique des annexes";
             return;
           }
           ouvrir.disabled=true;
           try{
             if(!await synchroniserBrouillon())return;
-            panneau.hidden=true;enteteRedaction.hidden=true;blocsRedaction.hidden=true;comparer.hidden=true;
+            panneau.hidden=true;afficherRedaction(false);
             dossier.hidden=false;ouvrir.textContent="Retour à la rédaction";
             controleurDossierAnnexes=null;
             controleurDossierAnnexes=await monterDossierAnnexesAdmin(dossier);
@@ -681,8 +684,9 @@
     etat.setAttribute("role","status");etat.setAttribute("aria-live","polite");
     let signataire=null,occupe=false;
     const ouvrir=boutonCgv("Renseigner le signataire",()=>void afficherFiche());
-    const commandesFiche=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
-    commandesFiche.append(ouvrir);
+    const commandesFiche=elementCgv("div");
+    const actionsFiche=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+    actionsFiche.append(ouvrir);commandesFiche.append(actionsFiche);
     zoneFiche.append(commandesFiche,zoneForm);
     zone.replaceChildren(etat,zoneFiche,zoneRubriques);
     async function lireFiche(){
