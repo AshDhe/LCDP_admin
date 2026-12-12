@@ -29,12 +29,12 @@
     return matches.length===1?matches[0]:null;
   }
   function etatDocument(c){
-    if(!c)return "Non raccordé";
+    if(!c)return "En cours";
     // Le brouillon ne constitue jamais une publication officielle.
     // Une proposition archivée non acceptée prévaut sur la dernière version acceptée.
     if(c.proposition)return "En cours";
     if(c.acceptee?.id&&c.acceptee?.valide_le)return "Validé";
-    return "Non publié";
+    return "En cours";
   }
   function etatConvention(p){
     return documents.every(([k])=>etatDocument(composant(p,k))==="Validé")?"Validée":"En cours";
@@ -132,7 +132,7 @@
     const body=el("documents");body.replaceChildren();
     for(const [k,,libelle] of documents){
       const c=composant(p,k);
-      if(!c){const tr=elem("tr");tr.append(elem("td",libelle),elem("td","—"),elem("td","Non raccordé"),elem("td","—"));body.append(tr);continue;}
+      if(!c){const tr=elem("tr");tr.append(elem("td",libelle),elem("td","—"),elem("td",etatDocument(c)),elem("td","—"));body.append(tr);continue;}
       const v=c.proposition||c.acceptee,tr=elem("tr"),etat=elem("td"),consulter=elem("td");
       tr.append(elem("td",libelle),elem("td",v?"Rév. "+v.revision:"—"));
       etat.append(elem("strong",etatDocument(c)));
