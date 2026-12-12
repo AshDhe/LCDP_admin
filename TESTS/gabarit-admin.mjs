@@ -37,23 +37,45 @@ for (const page of pages(espace)) {
   const titre = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   assert.ok(titre && titreDepuisMetadonnees(titre[1]), page + " : titre documentaire obligatoire");
   assert.doesNotMatch(html, /data-lcdp-titre-page-admin|data-lcdp-entete-page-admin|id=["']lcdp-titre-page-admin["']/i, page + " : ne pas recréer le titre commun localement");
+  assert.match(html, /\bid=["'](?:lcdp-bandeau-slot|bandeau)["']/i, page + " : emplacement du bandeau commun absent");
+  if (/\bid=["']lcdp-menu-gauche-admin-slot["']/i.test(html)) {
+    assert.match(html, /<script\b[^>]*\bsrc=["'][^"']*\/menu-gauche-admin\.js["']/i, page + " : module commun du menu absent");
+  }
+  const mainHTML = html.slice(main.index, html.indexOf("</main>", main.index));
+  assert.ok((mainHTML.match(/<h1\b/gi)||[]).length <= 1, page + " : plusieurs titres principaux locaux");
   total++;
 }
 assert.ok(total > 0);
 const garde = readFileSync(join(espace, "A_STRUCTURE/guard-admin.js"), "utf8");
 assert.match(garde, /await import\("\.\/gabarit-page-admin\.js"\)/);
 assert.match(garde, /monterGabaritPageAdmin\(\{ normaliserCheminPage \}\)/);
+assert.match(garde, /await gabarit\.initialiserNavigationAdmin\(cheminPage\)/);
 assert.match(garde, /monterGabaritPageAdmin[\s\S]*?return false;[\s\S]*?return true;/);
 const accueil = readFileSync(join(espace, "accueil-admin.html"), "utf8");
 assert.match(accueil, /return chargerCatalogueAdmin\(\)/);
+assert.match(accueil, /LCDP_MENU_GAUCHE_ADMIN\.preparer\(/);
+assert.match(accueil, /LCDP_MENU_GAUCHE_ADMIN\.getCategories\(\)/);
+function* sources(dossier) {
+  for (const e of readdirSync(dossier,{withFileTypes:true})) {
+    const f=join(dossier,e.name);
+    if(e.isDirectory()) yield* sources(f);
+    else if(/\.(?:html|js|mjs)$/i.test(e.name)) yield f;
+  }
+}
+for(const fichier of sources(espace)){
+  if(fichier.endsWith("/A_STRUCTURE/gabarit-page-admin.js") || fichier.endsWith("/connexion-admin.html") || fichier.endsWith("/activation-admin.html")) continue;
+  assert.doesNotMatch(readFileSync(fichier,"utf8"), /box-bandeau-nav-admin\.html/i, fichier + " : chargement local du bandeau interdit");
+}
 
-// DOM minimal : contrôle du contrat de montage, sans requête réseau ni écriture métier.
+// Contrat de montage isolé : conserve l'identité des nœuds historiques.
 class Element {
-  constructor(tagName) { this.tagName = tagName.toUpperCase(); this.children=[]; this.attributes=new Map(); this.hidden=false; this.isConnected=true; }
-  append(element) { element.parentElement=this; this.children.push(element); }
-  prepend(element) { element.parentElement=this; this.children.unshift(element); }
+  constructor(tagName) { this.tagName = tagName.toUpperCase(); this.children=[]; this.attributes=new Map(); this.hidden=false; this.isConnected=true; this.textContent=""; }
+  detach(element) { if(element.parentElement) element.parentElement.children=element.parentElement.children.filter(x=>x!==element); }
+  append(element) { this.detach(element); element.parentElement=this; this.children.push(element); }
+  prepend(element) { this.detach(element); element.parentElement=this; this.children.unshift(element); }
   setAttribute(n,v) { this.attributes.set(n,v); }
   hasAttribute(n) { return this.attributes.has(n); }
+  querySelectorAll(tag) { return this.children.flatMap(x=>[...(x.tagName===tag.toUpperCase()?[x]:[]),...x.querySelectorAll(tag)]); }
   get firstElementChild() { return this.children[0] || null; }
 }
 const normaliser = p => p.slice(p.indexOf("/ESPACE-ADMIN/"));
@@ -88,6 +110,18 @@ await montage.actualisation;
 assert.equal(montage.titre.textContent,"Planning coach");
 assert.equal(monterGabaritPageAdmin({document:doc,adresse,normaliserCheminPage:normaliser}).titre,montage.titre);
 assert.equal(main.children.length,2);
+assert.equal(main.querySelectorAll("h1").length,1);
+const adoption=documentTest();
+const ancien=new Element("h1");ancien.id="titre-metier";ancien.textContent="Titre historique";adoption.panneau.append(ancien);
+const adopte=monterGabaritPageAdmin({document:adoption.doc,adresse,normaliserCheminPage:normaliser,chargerCatalogue:async()=>slots});
+assert.equal(adopte.titre,ancien);
+assert.equal(adopte.titre.id,"titre-metier");
+assert.equal(adoption.main.querySelectorAll("h1").length,1);
+assert.equal(adoption.panneau.children.length,0);
+assert.equal(adoption.main.attributes.get("aria-labelledby"),"titre-metier");
+await adopte.actualisation;
+const multiple=documentTest();multiple.panneau.append(new Element("h1"));multiple.panneau.append(new Element("h1"));
+assert.throws(()=>monterGabaritPageAdmin({document:multiple.doc,adresse,normaliserCheminPage:normaliser}),/Plusieurs titres/);
 const erreur=documentTest();
 const secours=monterGabaritPageAdmin({document:erreur.doc,adresse,normaliserCheminPage:normaliser,chargerCatalogue:async()=>{throw Error("Test hors ligne");}});
 await secours.actualisation;

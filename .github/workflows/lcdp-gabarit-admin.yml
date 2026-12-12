@@ -20,3 +20,18 @@ jobs:
           node-version: "22"
       - name: Vérifier le contrat des pages et le montage commun
         run: node TESTS/gabarit-admin.mjs
+      - name: Vérifier la syntaxe des modules ADMIN
+        run: find ESPACE-ADMIN -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Charger les ressources graphiques publiques
+        uses: actions/checkout@v4
+        with:
+          repository: AshDhe/LCDP_public
+          ref: main
+          path: public-verification
+          persist-credentials: false
+      - name: Installer le navigateur de test
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Vérifier toutes les pages en navigateur
+        run: node TESTS/gabarit-admin-navigateur.mjs

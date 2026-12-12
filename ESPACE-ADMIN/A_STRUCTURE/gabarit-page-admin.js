@@ -82,7 +82,7 @@ export function appliquerRoutesAdmin(racine) {
 }
 
 export function initialiserBandeauAdmin(doc = document) {
-  const slot = doc.getElementById("lcdp-bandeau-slot");
+  const slot = doc.getElementById("lcdp-bandeau-slot") || doc.getElementById("bandeau");
   if (!slot) return Promise.reject(new Error("Emplacement du bandeau ADMIN absent."));
   if (bandeaux.has(slot)) return bandeaux.get(slot);
   const chargement = (async () => {
@@ -152,7 +152,7 @@ export function monterGabaritPageAdmin({
   if (!titre.id) titre.id = "lcdp-titre-page-admin";
   titre.setAttribute("data-lcdp-titre-page-admin", "");
   titre.hidden = false;
-  titre.textContent = titre.textContent.trim() || secours;
+  titre.textContent = String(titre.textContent || "").trim() || secours;
   entete.append(titre);
   contenu.forEach(element => {
     if (element !== titre) element.setAttribute("data-lcdp-contenu-page-admin", "");

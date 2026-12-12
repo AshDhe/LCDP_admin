@@ -139,9 +139,10 @@
       try {
         const gabarit = await import("./gabarit-page-admin.js");
         window.LCDP_GABARIT_ADMIN = gabarit;
-        if (gabarit.estPageAdminInterieure(chemin)) {
+        const cheminPage = normaliserCheminPage(window.location.pathname);
+        if (gabarit.estPageAdminInterieure(cheminPage)) {
           gabarit.monterGabaritPageAdmin({ normaliserCheminPage });
-          await gabarit.initialiserNavigationAdmin(chemin);
+          await gabarit.initialiserNavigationAdmin(cheminPage);
         }
       } catch (error) {
         console.error("Gabarit ADMIN indisponible.", error);
