@@ -12,7 +12,7 @@
   const documents=[
     ["cg","convention-parc-cg","Conditions générales"],
     ["cp","convention-parc-cp","Conditions particulières"],
-    ["annexes",null,"Annexes"]
+    ["annexes","convention-parc-annexes","Annexes"]
   ];
   const schema=[
     ["parc","Parc"],["convention","Convention"],["cg","CG"],["cp","CP"],["annexes","Annexes"],["statut","Statut du parc"],
@@ -24,8 +24,8 @@
   function composant(p,k){
     const definition=documents.find(d=>d[0]===k);
     if(!definition||!Array.isArray(p.composants))return null;
-    const [,code,libelle]=definition;
-    const matches=p.composants.filter(c=>code?c.code===code:String(c.libelle||"").trim().toLowerCase()===libelle.toLowerCase());
+    const [,code]=definition;
+    const matches=p.composants.filter(c=>c.code===code);
     return matches.length===1?matches[0]:null;
   }
   function etatDocument(c){
