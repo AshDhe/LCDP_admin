@@ -40,11 +40,12 @@ const server=createServer((req,res)=>{
   if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-fiches"){
     const columns=[{key:"dptmt",label:"Département"},{key:"nom",label:"Nom du parc"},{key:"localite",label:"Localité"},{key:"statut",label:"Statut"},{key:"fiche",label:"Fiche"}];
     // Contrat de la vue réelle : UUID dans fiche, pas de colonne idparc dans la réponse.
-    return send(200,JSON.stringify({success:true,columns,rows:[{dptmt:"49",nom:"BOUMOIS TEST",localite:"Angers",statut:"prepa",fiche:idFicheTest}],total:1}),"application/json");
+    return send(200,JSON.stringify({success:true,columns,rows:[{dptmt:"49",nom:"BOUMOIS TEST",localite:"Angers",statut:"2-aqualifier",fiche:idFicheTest}],total:1}),"application/json");
   }
+  if(u.pathname==="/test-public/fiche-parc" || u.pathname==="/test-parc/photoeditorial-public")return send(404,JSON.stringify({success:false,message:"Parc introuvable."}),"application/json");
   if(u.pathname==="/test-parc/edition-parc"){
     if(u.searchParams.get("idparc")!==idFicheTest)return send(400,JSON.stringify({success:false,message:"Identifiant invalide"}),"application/json");
-    return send(200,JSON.stringify({success:true,parc:{idparc:idFicheTest,nom:"BOUMOIS TEST",dptmt:"49",statut:"prepa",prez:"Présentation de test du parc.",exterieur:"Description de test des extérieurs.",accesfiche:{entree:"Entrée de test."},photoseditorial:{}}}),"application/json");
+    return send(200,JSON.stringify({success:true,parc:{idparc:idFicheTest,nom:"BOUMOIS TEST",dptmt:"49",statut:"2-aqualifier",prez:"Présentation de test du parc.",exterieur:"Description de test des extérieurs.",accesfiche:{entree:"Entrée de test."},photoseditorial:{}}}),"application/json");
   }
   if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-planning-lecture"){
     const columns=[{key:"dptmt",label:"Dptmt"},{key:"nom",label:"Parc"}];
@@ -203,8 +204,12 @@ try{
     window.LCDP_urlPublic=window.LCDP_urlAdmin;
     window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).split("/").filter(Boolean).join("/");
     window.SITE_CONFIG.workerParcAdminUrl=origin+"/test-parc";
+    window.SITE_CONFIG.workerFicheParcUrl=origin+"/test-public";
     window.SITE_CONFIG.membreUrl=window.LCDP_urlAdmin;
   },{origin});
+  const appelsPublicsFiche=[];
+  const releverPublicFiche=req=>{if(/\/test-public\/fiche-parc|\/test-parc\/photoeditorial-public|\/ESPACE-PUBLIC\/fiche-parc\.html/.test(req.url()))appelsPublicsFiche.push(req.url());};
+  page.on("request",releverPublicFiche);
   await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/FicheParc.js"});
   const ouvrirFiche=page.getByRole("button",{name:"Afficher la fiche du parc BOUMOIS TEST",exact:true});
   await ouvrirFiche.waitFor({state:"visible",timeout:10000});
@@ -229,11 +234,28 @@ try{
   await page.locator("#lcdp-ficheparc-apercu [data-lcdp-shift-detail-parc-close]").click();
   await ouvrirFiche.waitFor({state:"visible",timeout:10000});
   assert.equal(await ficheCommune.count(),0);
-  console.log("Fiche Parc : clic direct, fiche commune sans cadre ni lien intermédiaire, fermeture native et retour à la liste vérifiés.");
+  assert.deepEqual(appelsPublicsFiche,[], "Un parc de statut 2 ne doit jamais solliciter le service PUBLIC");
+  const sourceMiseAJour=readFileSync(join(espace,"B_PARCS/MiseAJourParc.html"),"utf8");
+  assert.ok(sourceMiseAJour.includes("LCDP_APERCU_PARC_ADMIN.monter"));
+  assert.ok(!sourceMiseAJour.includes('urlPublic("/ESPACE-PUBLIC/fiche-parc.html'));
+  await preparer("B_PARCS/FicheParc.html","?idparc=11111111-2222-4333-8444-555555555555");
+  await page.evaluate(({origin})=>{
+    window.LCDP_urlAdmin=p=>new URL(String(p),origin+"/").href;
+    window.LCDP_urlPublic=window.LCDP_urlAdmin;
+    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).split("/").filter(Boolean).join("/");
+    window.SITE_CONFIG.workerParcAdminUrl=origin+"/test-parc";
+    window.SITE_CONFIG.workerFicheParcUrl=origin+"/test-public";
+  },{origin});
+  await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/FicheParc.js"});
+  await ficheCommune.waitFor({state:"visible",timeout:20000});
+  assert.match(await ficheCommune.locator("[data-lcdp-fiche-parc-title]").textContent(),/BOUMOIS TEST/i);
+  assert.deepEqual(appelsPublicsFiche,[], "Le lien ADMIN direct ne doit pas consulter PUBLIC");
+  page.off("request",releverPublicFiche);
+  console.log("Fiche Parc : statut 2, clic direct et URL directe sans consultation publique, fermeture native vérifiés.");
   try {
     const rep=await fetch("https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js",{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
     const source=await rep.text(),destination=new URL(rep.url);
-    console.log("Fiche Parc production",JSON.stringify({status:rep.status,destination:destination.origin+destination.pathname,contentType:rep.headers.get("content-type"),identique:source===readFileSync(join(espace,"B_PARCS/FicheParc.js"),"utf8"),constructeurCommun:source.includes("LCDP_FicheParc.monterPageDansConteneur"),onglets:source.includes("05-wraper-onglets"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age")}));
+    console.log("Fiche Parc production",JSON.stringify({status:rep.status,destination:destination.origin+destination.pathname,contentType:rep.headers.get("content-type"),identique:source===readFileSync(join(espace,"B_PARCS/FicheParc.js"),"utf8"),constructeurCommun:source.includes("LCDP_APERCU_PARC_ADMIN.monter"),onglets:source.includes("05-wraper-onglets"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age")}));
   } catch(e) {console.log("Fiche Parc production : "+e.message);}
   // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
   await preparer("B_PARCS/PlanningParc.html");

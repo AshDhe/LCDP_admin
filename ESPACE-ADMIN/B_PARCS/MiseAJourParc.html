@@ -496,8 +496,7 @@
           throw new Error("Formulaire du parc non créé.");
         }
 
-        // Aperçu réel de la fiche publique, avant toute modification.
-        // Le public et les membres réutilisent les composants de fiche Parc.
+        // Aperçu de la fiche commune à partir des données ADMIN autorisées.
         const slotEdition = document.getElementById(EDITION_SLOT_ID);
         const apercu = document.createElement("section");
         apercu.className = "lcdp-box-formulaire";
@@ -522,25 +521,15 @@
         });
         apercu.appendChild(retourListeHaut);
 
-        if (["prepa", "enligne"].includes(String(parc.statut || ""))) {
-          const url = urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc=" +
-            encodeURIComponent(String(parc.idparc || "")));
-          const frame = document.createElement("iframe");
-          frame.src = url;
-          frame.title = "Aperçu de la fiche du parc " + String(parc.nom || "");
-          frame.setAttribute("loading", "lazy");
-          frame.setAttribute("width", "100%");
-          frame.setAttribute("height", "720");
-          frame.style.border = "1px solid var(--lcdp-color-border-strong, #ddd)";
-          frame.style.maxWidth = "100%";
-          apercu.appendChild(frame);
-        } else {
-          const information = document.createElement("p");
-          information.textContent =
-            "La fiche publique n’est pas accessible pour le statut " +
-            String(parc.statut || "non renseigné") +
-            ". Les champs administratifs restent modifiables ci-dessous.";
-          apercu.appendChild(information);
+        const ficheSlot = document.createElement("div");
+        apercu.appendChild(ficheSlot);
+        try {
+          await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/apercu-parc-admin.js");
+          await window.LCDP_APERCU_PARC_ADMIN.monter(ficheSlot, parc, {
+            onErreur: message => { ficheSlot.textContent = message; }
+          });
+        } catch (error) {
+          ficheSlot.textContent = String(error?.message || "Aperçu ADMIN indisponible.");
         }
         slotEdition.prepend(apercu);
         const editeurPhotosSlot = document.createElement("div");

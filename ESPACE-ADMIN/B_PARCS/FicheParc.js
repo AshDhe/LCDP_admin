@@ -8,7 +8,6 @@
   const $ = id => document.getElementById(id);
 
   const urlAdmin = path => typeof window.LCDP_urlAdmin === "function" ? window.LCDP_urlAdmin(path) : path;
-  const urlPublic = path => typeof window.LCDP_urlPublic === "function" ? window.LCDP_urlPublic(path) : path;
   const urlObjet = path => typeof window.LCDP_urlObjet === "function" ? window.LCDP_urlObjet(path) : path;
 
   async function chargerFragment(url, titre) {
@@ -47,7 +46,7 @@
     const r = await fetch(endpoint + chemin, {credentials:"include",cache:"no-store",
       headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});
     const d = await r.json().catch(()=>null);
-    if (!r.ok || d?.success !== true) throw Error(d?.message || "Lecture refusée (HTTP " + r.status + ").");
+    if (!r.ok || d?.success !== true) throw Error("Lecture ADMIN (" + r.status + ") : " + (d?.message || "Service indisponible."));
     return d;
   }
   async function retourListe(restauration=false) {
@@ -65,49 +64,6 @@
     }
     if(!tableInitialisee){await initialiserTable();tableInitialisee=true;}
     $(LISTE_ID).scrollIntoView({block:"start"});
-  }
-
-  let composantsEnCours;
-  function chargerComposantsParc() {
-    if(composantsEnCours)return composantsEnCours;
-    composantsEnCours=(async()=>{
-      const ancienneBase = window.SITE_BASE;
-      window.SITE_BASE = String(config.publicBaseUrl || config.PUBLIC_BASE || "").replace(/\/+$/, "");
-      try {
-        await chargerScript(urlObjet("/JSBASE/03-galerie.js"),"galerie-officielle");
-        await chargerScript(urlPublic("/ESPACE-PUBLIC/fiche-parc.js"),"fiche-commune");
-      } finally { window.SITE_BASE = ancienneBase; }
-      if (typeof window.LCDP_FicheParc?.monterPageDansConteneur!=="function")
-        throw Error("Constructeur commun de fiche indisponible.");
-    })().catch(e=>{composantsEnCours=null;throw e;});
-    return composantsEnCours;
-  }
-
-  async function chargerFicheAutorisee(p) {
-    const idparc = p.idparc;
-    const accesfiche = {};
-    const cles = ["entree","zonereservee1","zonereservee2"];
-    if (p.accesfiche && typeof p.accesfiche==="object"&&!Array.isArray(p.accesfiche)) {
-      for(const cle of cles) if(typeof p.accesfiche[cle]==="string") accesfiche[cle]=p.accesfiche[cle];
-    } else {
-      let detail = p.accesdetail;
-      if (!detail || typeof detail!=="object" || Array.isArray(detail)) {
-        const r = await fetch(endpointParc()+"/accesdetail?idparc="+encodeURIComponent(idparc),{
-          credentials:"include",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(20000)});
-        if(r.status===403) detail={};
-        else {
-          const d=await r.json().catch(()=>null);
-          if(!r.ok||d?.success!==true||d.parc?.idparc!==idparc) throw Error("Impossible de lire les textes d’accès autorisés.");
-          detail=d.parc.accesdetail||{};
-        }
-      }
-      for(const cle of cles) if(typeof detail?.[cle]?.texte==="string") accesfiche[cle]=detail[cle].texte;
-    }
-    const parc = {idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,
-      texteOuvertureMois:p.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,
-      localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,
-      statut:p.statut,photoseditorial:p.photoseditorial,accesfiche};
-    return {parc,nomDepartement:p.nomDepartement||p.nomdepartement||""};
   }
 
   async function afficherFiche(row) {
@@ -130,25 +86,11 @@
       const data=await lireJson(endpointParc(),"/edition-parc?idparc="+encodeURIComponent(idparc));
       if(operation!==operationApercu)return;
       if(data.parc?.idparc!==idparc)throw Error("Identifiant du parc retourné non conforme.");
-      const p=data.parc;
-      await chargerComposantsParc();
-      const fiche=await chargerFicheAutorisee(p);
+      await chargerScript(urlAdmin("/ESPACE-ADMIN/B_PARCS/apercu-parc-admin.js"),"apercu-admin");
       if(operation!==operationApercu)return;
-      // Le constructeur PUBLIC reste l'unique source de composition de la fiche.
-      // Les données proviennent exclusivement du service ADMIN déjà autorisé.
       const slot=document.createElement("div");
-      const controleur=await window.LCDP_FicheParc.monterPageDansConteneur(slot,fiche.parc,{
-        vueInitiale:"fiche",
-        sansSubstitution:true,
-        partageAutorise:false,
+      const controleur=await window.LCDP_APERCU_PARC_ADMIN.monter(slot,data.parc,{
         onFermer:()=>void retourListe(),
-        construireUrlObjet:urlObjet,
-        chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),
-        appliquerRoutes:racine=>window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(racine),
-        chargerFicheParc:identifiant=>{
-          if(identifiant!==idparc)throw Error("Identifiant de fiche inattendu.");
-          return fiche;
-        },
         onErreur:message=>{
           if(operation===operationApercu){statut.textContent=message;statut.hidden=false;}
         }
