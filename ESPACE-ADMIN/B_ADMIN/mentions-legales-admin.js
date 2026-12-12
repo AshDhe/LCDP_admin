@@ -330,8 +330,7 @@
           dossier.hidden=!dossier.hidden;if(dossier.hidden)return;
           if(ouvrir.disabled)return;ouvrir.disabled=true;
           try{
-            await chargerModuleAnnexes();
-            await window.LCDP_ANNEXES_DOSSIER.monter({zone:dossier,admin:true,requete:requeteAnnexes});
+            await monterDossierAnnexesAdmin(dossier);
           }catch(e){dossier.textContent=e.message||"Dossier indisponible.";}finally{ouvrir.disabled=false;}
         });
         barreVersion.append(ouvrir);racine.insertBefore(dossier,panneau);
@@ -642,6 +641,77 @@
       await afficherAlerte(message);
     }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
     finally{verrouillerActions(false);}
+  }
+
+  async function monterDossierAnnexesAdmin(zone){
+    if(!ANNEXES_INDIVIDUEL||!CG_UUID(PARC_DOCUMENT))throw Error("Dossier individuel non confirmé.");
+    await chargerModuleAnnexes();
+    if(!window.LCDP_creerFormulaire)await chargerScriptObjetUneFois("/JSBASE/03-formulaire.js");
+    if(!window.LCDP_FICHE_SIGNATAIRE)await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/fiche-signataire.js");
+    const fiche=window.LCDP_FICHE_SIGNATAIRE;
+    if(!fiche||!window.LCDP_creerFormulaire)throw Error("Formulaire Signataire indisponible.");
+    const api=String(config.workerAdminDataUrl||config.WORKER_ADMIN_DATA_URL||window.ADMIN_CONFIG?.API_ADMIN_DATA||"").replace(/\/+$/,"");
+    const appel=body=>fiche.appel(api,{idparc:PARC_DOCUMENT,...body},redirigerConnexion);
+    const zoneFiche=elementCgv("section","lcdp-component lcdp-boxtext"),zoneForm=elementCgv("div"),etat=elementCgv("p");
+    const zoneRubriques=elementCgv("div");
+    etat.setAttribute("role","status");etat.setAttribute("aria-live","polite");
+    let signataire=null,occupe=false;
+    const ouvrir=boutonCgv("Renseigner le signataire",()=>void afficherFiche());
+    zoneFiche.append(elementCgv("h2","lcdp-boxtext__title","Signataire"),ouvrir,etat,zoneForm);
+    zone.replaceChildren(zoneFiche,zoneRubriques);
+    async function lireFiche(){
+      const suivi=await chargerParcSignature(PARC_DOCUMENT);
+      const d=await appel({action:"lire"});
+      parcCgChoisi=suivi;signataire=d.signataire;
+      ouvrir.textContent=signataire?"Fiche signataire":"Renseigner le signataire";
+      return signataire;
+    }
+    async function afficherRubriques(){
+      if(!signataire){zoneRubriques.replaceChildren();return;}
+      try{await window.LCDP_ANNEXES_DOSSIER.monter({zone:zoneRubriques,admin:true,requete:requeteAnnexes});}
+      catch(e){zoneRubriques.textContent=e.message||"Dossier indisponible.";}
+    }
+    async function afficherFiche(){
+      if(occupe||requeteEnCours)return;
+      occupe=true;ouvrir.disabled=true;etat.textContent="Chargement du signataire…";
+      try{
+        await lireFiche();
+        const verrouille=parcCgChoisi.statut_convention==="valide";
+        const conteneur=elementCgv("div");
+        const form=await fiche.monter(conteneur,{signataire,parc:parcCgChoisi.parc,verrouille});
+        zoneForm.replaceChildren(...conteneur.childNodes);
+        zoneRubriques.hidden=true;ouvrir.hidden=true;
+        etat.textContent=verrouille?"Convention validée — fiche verrouillée.":"";
+        const fermer=form.querySelector("#lcdp-signature-signataire-fermer");
+        fermer.addEventListener("click",()=>{
+          if(occupe)return;
+          zoneForm.replaceChildren();ouvrir.hidden=false;zoneRubriques.hidden=false;
+          etat.textContent=signataire?"Signataire enregistré dans le dossier.":"Renseignez le signataire pour constituer le dossier.";
+          ouvrir.focus();
+        });
+        if(!verrouille)form.addEventListener("submit",async e=>{
+          e.preventDefault();
+          if(occupe||requeteEnCours||!form.reportValidity())return;
+          const donnees=fiche.lireDonnees(form);
+          occupe=true;verrouillerActions(true);etat.textContent="Enregistrement du signataire…";
+          let sauvegarde=false;
+          try{
+            const d=await appel({action:"enregistrer",donnees,datemaj:signataire?.datemaj??null});
+            if(!CG_UUID(d.signataire?.idsignataire)||!d.signataire.datemaj)throw Error("Enregistrement non confirmé.");
+            signataire=d.signataire;parcCgChoisi={...parcCgChoisi,signataire};
+            zoneForm.replaceChildren();ouvrir.hidden=false;ouvrir.textContent="Fiche signataire";
+            zoneRubriques.hidden=false;etat.textContent="Signataire enregistré. La rubrique Signataire du dossier est actualisée.";
+            sauvegarde=true;
+          }catch(e){etat.textContent=e.message||"Enregistrement non confirmé.";}
+          finally{occupe=false;verrouillerActions(false);}
+          if(sauvegarde)await afficherRubriques();
+        });
+      }catch(e){etat.textContent=e.message||"Formulaire indisponible.";}
+      finally{occupe=false;ouvrir.disabled=false;}
+    }
+    await lireFiche();
+    if(signataire){etat.textContent="Signataire enregistré dans le dossier.";await afficherRubriques();}
+    else await afficherFiche();
   }
 
   let moduleAnnexes=null;
