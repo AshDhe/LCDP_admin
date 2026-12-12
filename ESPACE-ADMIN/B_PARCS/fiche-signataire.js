@@ -17,7 +17,7 @@
     if(d.idparc!==body.idparc||(d.signataire!==null&&d.signataire?.idparc!==body.idparc))throw Error("Fiche du parc non confirmée.");
     return d;
   }
-  async function monter(conteneur,{signataire:s,parc,verrouille=false}){
+  async function monter(conteneur,{signataire:s,parc,verrouille=false,compact=true}){
     if(typeof window.LCDP_creerFormulaire!=="function")throw Error("Générateur de formulaire commun indisponible.");
     const champs=champsSignataire.filter(([key])=>!verrouille||s?.nature==="morale"||!["raison_sociale","forme_juridique"].includes(key)).map(([key,label,requis,max])=>({
       id:"lcdp-signataire-"+key,name:key,label,required:!verrouille&&requis,validationNative:true,
@@ -32,7 +32,15 @@
       boutons:[...(!verrouille?[{type:"submit",label:"Enregistrer",style:"lcdp-button-primary"}]:[]),{id:"lcdp-signature-signataire-fermer",type:"button",label:"Fermer",style:"lcdp-button-secondary"}]
     });
     if(!form)throw Error("Formulaire commun indisponible.");
-    conteneur.querySelector("[data-lcdp-box-formulaire-page]")?.classList.add("lcdp-box-formulaire-page--compact");
+    if(compact)conteneur.querySelector("[data-lcdp-box-formulaire-page]")?.classList.add("lcdp-box-formulaire-page--compact");
+    else{
+      const titre=conteneur.querySelector("[data-lcdp-formulaire-title]");
+      if(titre?.tagName==="H1"){
+        const h=document.createElement("h2");
+        for(const a of titre.attributes)h.setAttribute(a.name,a.value);
+        h.textContent=titre.textContent;titre.replaceWith(h);
+      }
+    }
     if(!verrouille){
       const nature=form.elements.namedItem("nature");
       form.elements.namedItem("siret").pattern="[0-9]{14}";
