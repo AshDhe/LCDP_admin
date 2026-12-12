@@ -28,16 +28,18 @@
     const matches=p.composants.filter(c=>c.code===code);
     return matches.length===1?matches[0]:null;
   }
-  function etatDocument(c){
-    if(!c)return "En cours";
-    // Le brouillon ne constitue jamais une publication officielle.
-    // Une proposition archivée non acceptée prévaut sur la dernière version acceptée.
-    if(c.proposition)return "En cours";
-    if(c.acceptee?.id&&c.acceptee?.valide_le)return "Validé";
-    return "En cours";
+  function libelleStatutDocumentaire(v){
+    if(v==="en_cours")return "En cours";
+    if(v==="valide")return "Validé";
+    throw Error("Statut documentaire serveur non confirmé.");
   }
-  function etatConvention(p){
-    return documents.every(([k])=>etatDocument(composant(p,k))==="Validé")?"Validée":"En cours";
+  function etatDocument(c){return libelleStatutDocumentaire(c?.statut);}
+  function etatConvention(p){return libelleStatutDocumentaire(p.statut_convention);}
+  function verifierLigne(p){
+    if(!p?.idparc||typeof p.statut!=="string"||!p.statut.trim())throw Error("Statut du parc non confirmé.");
+    if(!Array.isArray(p.composants)||p.composants.length!==documents.length)throw Error("Les trois documents du parc ne sont pas confirmés.");
+    etatConvention(p);
+    for(const [k] of documents)etatDocument(composant(p,k));
   }
   function valeur(p,k){
     if(["nomresp","prenomresp","emailresp"].includes(k))return responsables(p).map(r=>texte(r[k])).join(" / ")||"—";
@@ -118,22 +120,21 @@
       statut("Chargement…");const rows=[];const ids=new Set();
       for(let offset=0;offset<=100000;offset+=100){
         const d=await appel({offset});if(!Array.isArray(d.rows)||!Number.isInteger(d.total))throw Error("Liste inexploitable.");
-        for(const p of d.rows){if(!p.idparc||ids.has(p.idparc))throw Error("Doublon de parc dans le suivi.");ids.add(p.idparc);rows.push(p);}
+        for(const p of d.rows){verifierLigne(p);if(ids.has(p.idparc))throw Error("Doublon de parc dans le suivi.");ids.add(p.idparc);rows.push(p);}
         if(rows.length>=d.total||!d.rows.length){lignes=rows;tableau.actualiser();statut(rows.length+" parc(s) rattaché(s).");return;}
       }
       throw Error("Liste trop volumineuse.");
-    }catch(e){statut(e.message,true);}
+    }catch(e){lignes=[];tableau.actualiser();statut(e.message,true);}
     finally{occupe=false;el("actualiser").disabled=false;}
   }
   function afficherDetail(p){
     el("detail-titre").textContent=p.parc+" — Suivi de la convention";
     el("detail-identite").textContent="Département : "+texte(p.dptmt)+" · Signataire : "+nomSignataire(p.signataire);
-    const manquants=documents.filter(([k])=>!composant(p,k)).map(d=>d[2]);
-    note("Convention : "+etatConvention(p)+". "+(p.signataire?"":"Signataire non renseigné. ")+(manquants.length?"Suivi non raccordé : "+manquants.join(", ")+". ":"")+"Le statut du parc et l'envoi automatique dépendent du service serveur.");
+    note("Convention : "+etatConvention(p)+". "+(p.signataire?"":"Signataire non renseigné. "));
     const body=el("documents");body.replaceChildren();
     for(const [k,,libelle] of documents){
       const c=composant(p,k);
-      if(!c){const tr=elem("tr");tr.append(elem("td",libelle),elem("td","—"),elem("td",etatDocument(c)),elem("td","—"));body.append(tr);continue;}
+      if(!c)throw Error("Document du parc non confirmé.");
       const v=c.proposition||c.acceptee,tr=elem("tr"),etat=elem("td"),consulter=elem("td");
       tr.append(elem("td",libelle),elem("td",v?"Rév. "+v.revision:"—"));
       etat.append(elem("strong",etatDocument(c)));
@@ -142,7 +143,7 @@
         if(a.invitation)etat.append(elem("p",({preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
-      }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le)));if(c.code==="convention-parc-cp"&&c.acceptee.cg_id!==(p.composants.find(x=>x.code==="convention-parc-cg")?.acceptee?.id||null))etat.append(elem("p","Rattachement aux CG à actualiser."));}
+      }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
       else etat.append(elem("p","Aucune version officielle publiée."));
       if(c.brouillon)etat.append(elem("p","Brouillon sans effet sur le statut."));
       if(v)consulter.append(action("Consulter la révision "+v.revision,()=>lireArchive(p,v,c.libelle)));
@@ -154,7 +155,7 @@
   async function ouvrir(p,b,restauration=false){
     if(restauration!==true&&history.state?.lcdpSignatureParc!==p.idparc)history.pushState({...history.state,lcdpSignatureParc:p.idparc,lcdpRetourVue:true},"");
     const t=++ticket;parcChoisi=p.idparc;retourFocus=b;archive=null;el("archive").hidden=true;el("pdf").disabled=true;el("liste").hidden=true;el("detail").hidden=false;el("retour").focus();afficherDetail(p);
-    try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
+    try{const d=await appel({idparc:p.idparc});if(t!==ticket)return;if(d.rows?.length!==1||d.rows[0].idparc!==p.idparc)throw Error("Parc introuvable.");verifierLigne(d.rows[0]);afficherDetail(d.rows[0]);}catch(e){if(t===ticket)note(e.message,true);}
   }
   function fermer(restauration=false){if(restauration!==true&&history.state?.lcdpSignatureParc){history.back();return;}ticket++;parcChoisi=null;archive=null;el("archive").hidden=true;el("detail").hidden=true;el("liste").hidden=false;tableau?.actualiser();if(retourFocus?.isConnected)retourFocus.focus();else el("actualiser").focus();}
   // Lecture sûre : conservation de la structure textuelle, sans scripts, liens actifs ni HTML arbitraire.
