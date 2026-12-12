@@ -486,7 +486,7 @@
         document.head.appendChild(feuille);
       });
     }
-    slot.replaceChildren(await chargerFragmentObjet("/HTMLBASE/02-dialogue-reference-choix.html"));
+    slot.replaceChildren(await chargerFragmentObjet("/HTMLBASE/02-dialogue-question-choix.html"));
     const dialogue = slot.querySelector('[data-lcdp-dialogue-reference="choix"]');
     const titre = slot.querySelector("[data-lcdp-dialogue-titre]");
     const texte = slot.querySelector("[data-lcdp-dialogue-message]");

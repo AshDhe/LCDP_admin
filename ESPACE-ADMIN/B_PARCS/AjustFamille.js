@@ -294,7 +294,7 @@
       });
     }
     slot.replaceChildren(await chargerFragment(
-      urlObjet("/HTMLBASE/02-dialogue-reference-choix.html"), "Boîte de dialogue"
+      urlObjet("/HTMLBASE/02-dialogue-question-choix.html"), "Boîte de dialogue"
     ));
     const dialogue = slot.querySelector('[data-lcdp-dialogue-reference="choix"]');
     const titre = slot.querySelector("[data-lcdp-dialogue-titre]");

@@ -661,7 +661,7 @@
       }
       slotChoix.replaceChildren();
       try {
-        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-reference-choix.html'));
+        slotChoix.appendChild(await chargerFragmentObjet('/HTMLBASE/02-dialogue-question-choix.html'));
         const dialogue = slotChoix.querySelector('[data-lcdp-dialogue-reference="choix"]');
         const heading = slotChoix.querySelector('[data-lcdp-dialogue-titre]');
         const texte = slotChoix.querySelector('[data-lcdp-dialogue-message]');
