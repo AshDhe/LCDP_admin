@@ -98,7 +98,7 @@
       await chargerScript(urlPublic("/ESPACE-PUBLIC/fiche-parc.js"),"fiche-commune");
       if(operation!==operationApercu)return;
       const module=window.LCDP_FicheParc;
-      if(typeof module?.monterPageDansConteneur!=="function")throw Error("Montage de la fiche commune indisponible.");
+      if(typeof module?.monterPageDansConteneur!=="function"&&typeof module?.monterDansConteneur!=="function")throw Error("Contrôleur commun de fiche indisponible.");
       // L'aperçu administratif n'est pas conditionné au statut de publication.
       // Seuls les trois textes autorisés pour la fiche sont transmis au moteur.
       const fichePubliqueDisponible=["enligne","prepa"].includes(p.statut);
@@ -123,7 +123,7 @@
       const parc={idparc:p.idparc,nom:p.nom,dptmt:p.dptmt,prez:p.prez,exterieur:p.exterieur,texteOuvertureMois:p.texteOuvertureMois,latparc:p.latparc,lngparc:p.lngparc,localite:p.localite,latloc:p.latloc,lngloc:p.lngloc,validcarte:p.validcarte,statut:p.statut,photoseditorial:p.photoseditorial,accesfiche};
       const slot=document.createElement("div");slot.id="lcdp-fiche-parc-slot";
       // L'Admin fournit les données autorisées, pas une composition de fiche.
-      const controleur=await module.monterPageDansConteneur(slot,parc,{
+      const optionsFiche={
         vueInitiale:"fiche",
         sansSubstitution:true,
         partageAutorise:false,
@@ -137,7 +137,39 @@
         onErreur:message=>{
           if(operation===operationApercu){statut.textContent=message;statut.hidden=false;}
         }
-      });
+      };
+      let controleur;
+      if(typeof module.monterPageDansConteneur==="function"){
+        controleur=await module.monterPageDansConteneur(slot,parc,optionsFiche);
+      }else{
+        // Compatibilité avec le contrôleur commun déjà publié lorsque les
+        // déploiements Public et Admin ne sont pas simultanés.
+        // Aucun gabarit ni moteur de fiche local : même objet Shift et contrôleur.
+        const fragment=await optionsFiche.chargerFragmentObjet("/HTMLBASE/04-shift-detail-parc.html");
+        if(operation!==operationApercu)return;
+        const shift=fragment.querySelector("[data-lcdp-box-shift-detail-parc]");
+        const hote=fragment.querySelector("[data-lcdp-shift-detail-parc-content]");
+        if(!shift||!hote)throw Error("Enveloppe commune de fiche indisponible.");
+        shift.classList.add("lcdp-box-shift-detail-parc--page");
+        shift.dataset.lcdpShiftVue="fiche";
+        shift.removeAttribute("role");shift.removeAttribute("aria-modal");
+        shift.querySelector("[data-lcdp-shift-detail-parc-close]")?.remove();
+        slot.replaceChildren(shift);
+        controleur=await module.monterDansConteneur(hote,parc,{
+          ...optionsFiche,
+          modeUsage:"consultation-admin",
+          onPartager:()=>{},
+          onPlanning:()=>{},
+          onReserver:()=>{},
+          onReserverParc:()=>{},
+          onVueChange:vue=>{
+            shift.dataset.lcdpShiftVue=vue;
+            // Le module antérieur ne connaît pas les options de partage ni
+            // la politique sans substitution de la vue Carte dédiée.
+            hote.querySelectorAll("[data-lcdp-fiche-parc-action-partager],[data-lcdp-fiche-parc-action-carte],[data-lcdp-fiche-parc-action-planning],[data-lcdp-fiche-parc-action-planifier]").forEach(n=>n.remove());
+          }
+        });
+      }
       if(operation!==operationApercu){controleur?.detruire?.();return;}
       controleurFiche=controleur;
       contenu.replaceChildren(slot);
