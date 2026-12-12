@@ -55,101 +55,6 @@
   }
 
 
-  // Les intitulés proviennent du même catalogue serveur que le damier ADMIN.
-  async function chargerBoutonsAdmin() {
-    const endpoint = nettoyerBaseUrl(
-      config.workerAdminDataUrl ||
-      config.WORKER_ADMIN_DATA_URL ||
-      window.ADMIN_CONFIG?.API_ADMIN_DATA ||
-      ""
-    );
-
-    if (!endpoint) throw new Error("Endpoint admin data non configuré.");
-
-    const response = await fetch(endpoint + "/menu", {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-      headers: { Accept: "application/json" }
-    });
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok || data?.success !== true) {
-      throw new Error(data?.message || data?.detail || "Impossible de charger le menu admin.");
-    }
-    if (!Array.isArray(data.slots) || data.slots.length !== 192) {
-      throw new Error("Le catalogue du menu ADMIN est indisponible.");
-    }
-    return data.slots;
-  }
-
-  function libellePageAdmin(slots, adresse) {
-    const courante = new URL(adresse);
-    const chemin = normaliserCheminPage(courante.pathname);
-    const correspondances = [];
-
-    for (const slot of slots) {
-      if (slot?.disponible !== true || typeof slot.href !== "string" ||
-          !slot.href.startsWith("/ESPACE-ADMIN/") || !Array.isArray(slot.label)) continue;
-      const cible = new URL(slot.href, courante.origin);
-      if (normaliserCheminPage(cible.pathname) !== chemin) continue;
-      const parametres = [...cible.searchParams];
-      if (!parametres.every(([nom, valeur]) => courante.searchParams.getAll(nom).includes(valeur))) continue;
-      const libelle = slot.label.map(ligne => String(ligne)).join(" ").trim();
-      if (libelle) correspondances.push({ libelle, precision: parametres.length });
-    }
-
-    const precision = Math.max(-1, ...correspondances.map(item => item.precision));
-    const libelles = new Set(correspondances.filter(item => item.precision === precision).map(item => item.libelle));
-    return libelles.size === 1 ? [...libelles][0] : "";
-  }
-
-  function afficherTitrePageAdmin() {
-    const chemin = normaliserCheminPage(window.location.pathname);
-    if (!/^\/ESPACE-ADMIN\/[BCD]_[^/]+\/[^/]+\.html$/i.test(chemin)) return;
-    const main = document.getElementById("lcdp-main-admin");
-    const titreHtml = main?.querySelector("[data-lcdp-titre-page-admin]");
-    const estDansPanneauMasque = element => {
-      for (let noeud = element; noeud && noeud !== main; noeud = noeud.parentElement) {
-        if (noeud.hidden) return true;
-      }
-      return false;
-    };
-    const contenu = (titreHtml && !estDansPanneauMasque(titreHtml) ? titreHtml.parentElement : null) ||
-      [...(main?.querySelectorAll(".lcdp-admin-page-content") || [])]
-        .find(element => !estDansPanneauMasque(element)) ||
-      main?.querySelector(".lcdp-page-container");
-    if (!contenu) return;
-
-    const titreSecours = document.title
-      .replace(/\s*[-—]\s*(?:Administration\s*(?:[-—]\s*)?)?La Clé du Parc\s*$/i, "")
-      .trim();
-    const premier = contenu.firstElementChild;
-    const candidat = premier?.matches("h1") ? premier :
-      premier?.matches("header") ? premier.querySelector("h1") : null;
-    // Un titre de rubrique dynamique ou situé dans un panneau masquable reste intact.
-    // Le titre HTML de secours existe dès le chargement, même si le script est en cache.
-    // Le catalogue du damier reste la source de l'intitulé de référence.
-    let titre = contenu.querySelector("[data-lcdp-titre-page-admin]") ||
-      (candidat && !candidat.id && !candidat.hidden && !candidat.children.length
-        ? candidat : null);
-
-    if (!titre) {
-      titre = document.createElement("h1");
-      titre.textContent = titreSecours;
-      contenu.prepend(titre);
-    } else if (!titre.textContent.trim()) {
-      titre.textContent = titreSecours;
-    }
-    titre.setAttribute("data-lcdp-titre-page-admin", "");
-
-    // Un échec du catalogue ne bloque ni l'accès ni le fonctionnement de la page.
-    chargerBoutonsAdmin().then(slots => {
-      const libelle = libellePageAdmin(slots, window.location.href);
-      if (libelle && titre.isConnected) titre.textContent = libelle;
-    }).catch(error => console.warn("Titre de page ADMIN : catalogue indisponible.", error));
-  }
-
   function retourSession(){
     const u=new URL(window.location.href);
     const chemin=normaliserCheminPage(u.pathname);
@@ -232,9 +137,12 @@
       });
 
       try {
-        afficherTitrePageAdmin();
+        const { monterGabaritPageAdmin } = await import("./gabarit-page-admin.js");
+        monterGabaritPageAdmin({ normaliserCheminPage });
       } catch (error) {
-        console.warn("Titre de page ADMIN indisponible.", error);
+        console.error("Gabarit ADMIN indisponible.", error);
+        afficherAccesIndisponible("Le gabarit de cette page ADMIN est indisponible. Réessayez.");
+        return false;
       }
       return true;
     } catch (error) {
