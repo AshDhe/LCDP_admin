@@ -219,7 +219,11 @@
         permission: data.permission
       });
 
-      afficherTitrePageAdmin();
+      try {
+        afficherTitrePageAdmin();
+      } catch (error) {
+        console.warn("Titre de page ADMIN indisponible.", error);
+      }
       return true;
     } catch (error) {
       console.error("Erreur garde admin :", error);
@@ -230,7 +234,6 @@
 
   window.LCDP_GUARD_ADMIN = Object.freeze({
     verifierAccesPageAdmin,
-    chargerBoutonsAdmin,
     normaliserCheminPage,
     redirigerConnexion
   });
