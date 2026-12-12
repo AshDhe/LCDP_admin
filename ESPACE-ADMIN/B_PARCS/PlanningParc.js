@@ -262,51 +262,8 @@
         ouvrirPlanningParc(row).catch(console.error);
       }
     });
-    installerDefilementHorizontalHaut(slot);
-  }
-
-  function installerDefilementHorizontalHaut(slot) {
-    const scroll = slot.querySelector("[data-lcdp-table-lecture-admin-scroll]");
-    const tableau = scroll?.querySelector("table");
-    if (!scroll || !tableau) return;
-
-    const barre = document.createElement("div");
-    barre.className = "lcdp-planning-parc-admin__scroll-haut";
-    barre.setAttribute("role", "region");
-    barre.setAttribute("aria-label", "Défilement horizontal du tableau");
-    barre.tabIndex = 0;
-    const contenu = document.createElement("div");
-    contenu.className = "lcdp-planning-parc-admin__scroll-haut-interieur";
-    barre.appendChild(contenu);
-    scroll.before(barre);
-
-    let synchronisation = false;
-    barre.addEventListener("scroll", () => {
-      if (synchronisation) return;
-      synchronisation = true;
-      scroll.scrollLeft = barre.scrollLeft;
-      synchronisation = false;
-    });
-    scroll.addEventListener("scroll", () => {
-      if (synchronisation) return;
-      synchronisation = true;
-      barre.scrollLeft = scroll.scrollLeft;
-      synchronisation = false;
-    });
-
-    const redimensionner = () => {
-      const largeur = Math.max(tableau.scrollWidth, tableau.offsetWidth);
-      contenu.style.width = largeur + "px";
-      barre.hidden = scroll.hidden || largeur <= scroll.clientWidth + 1;
-    };
-    if (typeof ResizeObserver === "function") {
-      const observateur = new ResizeObserver(redimensionner);
-      observateur.observe(scroll);
-      observateur.observe(tableau);
-    }
-    new MutationObserver(redimensionner).observe(scroll, {attributes:true,attributeFilter:["hidden"]});
-    window.addEventListener("resize", redimensionner);
-    redimensionner();
+    const tableau = slot.querySelector(".lcdp-table-lecture-admin__table");
+    if (tableau) tableau.dataset.lcdpFrozenColumns = "2";
   }
 
   async function initialiserObjetsPlanning() {
@@ -382,8 +339,7 @@
 
     shift.hidden = false;
     shift.classList.add(
-      "lcdp-box-shift-detail-parc--visible",
-      "lcdp-planning-parc-admin__shift"
+      "lcdp-box-shift-detail-parc--visible"
     );
     slot.replaceChildren(shift);
 
@@ -437,6 +393,7 @@
           onReserver: () => {}
         }
       );
+      contenu.querySelector(".lcdp-box-fiche-parc__actions-barre")?.remove();
 
     } catch (error) {
       afficherMessagePlanning(
@@ -479,8 +436,8 @@
 
     const texte = document.createElement("p");
     texte.className = erreur
-      ? "lcdp-planning-parc-admin__message lcdp-planning-parc-admin__message--erreur"
-      : "lcdp-planning-parc-admin__message";
+      ? "lcdp-table-lecture-admin__status lcdp-table-lecture-admin__status--error"
+      : "lcdp-table-lecture-admin__status";
     texte.textContent = String(message || "");
     slot.appendChild(texte);
   }
@@ -607,8 +564,8 @@
         document.querySelectorAll("[data-planning-categorie]").forEach(b => {
           const actif = b.dataset.planningCategorie === categorie;
           b.setAttribute("aria-pressed", String(actif));
-          b.classList.toggle("lcdp-button-primary", actif);
-          b.classList.toggle("lcdp-button-secondary", !actif);
+          b.classList.toggle("lcdp-button--foret", actif);
+          b.classList.toggle("lcdp-button--neutre", !actif);
         });
         await window.LCDP_TABLE_LECTURE_ADMIN.premierePage(TABLE_SLOT_ID);
       });

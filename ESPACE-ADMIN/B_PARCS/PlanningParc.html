@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-lcdp-css="c034 c044 c046 c051 c052 c070 c071 c075">
+<html lang="fr">
 <head>
   <meta charset="utf-8">
 
@@ -68,19 +68,7 @@
       };
 
       [
-        "/CSSBASE/cssbase.css",
-        "/CSSBASE/lcdp-bouton-lien-picto.css",
-        "/CSSBASE/lcdp-filtre.css",
-        "/CSSBASE/lcdp-boite-dialogue.css",
-        "/CSSBASE/lcdp-bandeau-nav.css",
-        "/CSSBASE/lcdp-central-module-02.css",
-        "/CSSBASE/lcdp-central-module-03.css",
-        "/CSSBASE/lcdp-central-module-04.css",
-        "/CSSBASE/lcdp-central-module-05.css",
-        "/CSSBASE/lcdp-central-module-07.css",
-        "/CSSBASE/lcdp-central-module-09-fondations.css",
-        "/CSSBASE/lcdp-central-module-11-etats-dynamiques.css",
-        "/CSSBASE/lcdp-central-module-14-document-planifier.css"
+        "/CSSBASE/lcdp-central-mobile-first.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -90,9 +78,7 @@
       });
 
       [
-        "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css",
-        "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css",
-        "/ESPACE-ADMIN/B_PARCS/PlanningParc.css"
+        "/ESPACE-ADMIN/A_STRUCTURE/css-admin.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -106,7 +92,7 @@
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
 </head>
-<body class="lcdp-page-admin-interieure lcdp-page-planning-parc-admin">
+<body class="lcdp-page-admin-interieure lcdp-formulaire-unifie">
   <div class="lcdp-site-page">
 
     <div id="lcdp-bandeau-slot"></div>
@@ -118,31 +104,25 @@
 
             <div id="lcdp-menu-gauche-admin-slot"></div>
 
-            <div class="lcdp-admin-page-content">
-              <header class="lcdp-planning-parc-admin__entete">
-                <h1 class="lcdp-planning-parc-admin__titre">Planning Parc</h1>
-              </header>
-
-              <div class="lcdp-stack-large">
-              <nav aria-label="Catégorie de planning">
-                <button type="button" class="lcdp-button lcdp-button-primary" data-planning-categorie="total" aria-pressed="true">Total</button>
-                <button type="button" class="lcdp-button lcdp-button-secondary" data-planning-categorie="duo" aria-pressed="false">Duo seul</button>
-                <button type="button" class="lcdp-button lcdp-button-secondary" data-planning-categorie="famille" aria-pressed="false">Famille</button>
-                <button type="button" class="lcdp-button lcdp-button-secondary" data-planning-categorie="coach" aria-pressed="false">Coach</button>
-                <button type="button" class="lcdp-button lcdp-button-secondary" data-planning-categorie="famillecoach" aria-pressed="false">Famille + Coach</button>
+            <div class="lcdp-stack-large">
+              <nav class="lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales" aria-label="Catégorie de planning">
+                <button type="button" class="lcdp-button--compact lcdp-button--foret" data-planning-categorie="total" aria-pressed="true">Total</button>
+                <button type="button" class="lcdp-button--compact lcdp-button--neutre" data-planning-categorie="duo" aria-pressed="false">Duo seul</button>
+                <button type="button" class="lcdp-button--compact lcdp-button--neutre" data-planning-categorie="famille" aria-pressed="false">Famille</button>
+                <button type="button" class="lcdp-button--compact lcdp-button--neutre" data-planning-categorie="coach" aria-pressed="false">Coach</button>
+                <button type="button" class="lcdp-button--compact lcdp-button--neutre" data-planning-categorie="famillecoach" aria-pressed="false">Famille + Coach</button>
               </nav>
-              <nav class="lcdp-planning-parc-admin__mois-nav" aria-label="Mois de synthèse">
-                <button type="button" data-planning-mois-prev aria-label="Mois précédent">‹</button>
-                <strong data-planning-mois-label></strong>
-                <button type="button" data-planning-mois-next aria-label="Mois suivant">›</button>
+              <nav class="lcdp-box-calendrier-mois__navigation" aria-label="Mois de synthèse">
+                <button type="button" class="lcdp-box-calendrier-mois__nav-button" data-planning-mois-prev aria-label="Mois précédent">←</button>
+                <strong class="lcdp-box-calendrier-mois__month" data-planning-mois-label></strong>
+                <button type="button" class="lcdp-box-calendrier-mois__nav-button" data-planning-mois-next aria-label="Mois suivant">→</button>
               </nav>
-              </div>
-              <div class="lcdp-planning-parc-admin__outils">
-                <label class="lcdp-planning-parc-admin__ouvertures">
+              <div>
+                <label>
                   <input type="checkbox" data-planning-avec-ouvertures checked>
                   Avec ouvertures uniquement
                 </label>
-                <span class="lcdp-planning-parc-admin__indice">Les compteurs correspondent aux ouvertures du mois sélectionné.</span>
+                <p>Les compteurs correspondent aux ouvertures du mois sélectionné.</p>
               </div>
               <div id="lcdp-planning-parc-table-slot"></div>
             </div>
