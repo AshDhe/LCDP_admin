@@ -1,0 +1,72 @@
+/* STRUCTURE DES PAGES ADMIN */
+
+/* Paramètres de densité du gabarit Admin, consommés par les objets génériques. */
+body.lcdp-page-admin-interieure {
+  --lcdp-button-action-width: auto;
+  --lcdp-button-action-margin: 0;
+  --lcdp-button-action-radius: 8px;
+  --lcdp-button-action-font-size: 15px;
+  --lcdp-action-height: 40px;
+  --lcdp-action-padding: 8px 12px;
+  --lcdp-action-secondary-border: var(--lcdp-color-espace-accent, var(--lcdp-color-logo-green));
+  --lcdp-form-title-font: 700 22px/1.35 var(--lcdp-font-main);
+  --lcdp-form-subtitle-font: 400 13px/1.5 var(--lcdp-font-main);
+  --lcdp-form-label-font: 600 13px/1.4 var(--lcdp-font-main);
+  --lcdp-form-field-font: 400 16px/1.5 var(--lcdp-font-main);
+  --lcdp-form-field-color: var(--lcdp-color-text);
+  --lcdp-form-compact-title-font: var(--lcdp-form-title-font);
+  --lcdp-form-compact-label-font: var(--lcdp-form-label-font);
+  --lcdp-form-compact-label-line-height: 19px;
+  --lcdp-form-compact-label-color: var(--lcdp-color-text-muted);
+  --lcdp-form-compact-field-font: var(--lcdp-form-field-font);
+  --lcdp-form-compact-field-color: var(--lcdp-color-text);
+  --lcdp-form-compact-field-height: 24px;
+  --lcdp-form-description-font: 400 12px/1.5 var(--lcdp-font-main);
+  --lcdp-form-description-color: var(--lcdp-color-text-muted);
+  --lcdp-boxtext-title-compact-size: 18px;
+  --lcdp-galerie-padding-block: 4px;
+  --lcdp-galerie-colonnes-mobile: repeat(2, minmax(0,1fr));
+  --lcdp-galerie-colonnes: repeat(3, minmax(0,1fr));
+  --lcdp-galerie-gap: 6px;
+  --lcdp-galerie-card-padding: 5px;
+  --lcdp-galerie-card-title-size: 12px;
+  --lcdp-image-figure-margin: 0 auto 0 0;
+}
+
+.lcdp-page-accueil-admin .lcdp-page-section,
+.lcdp-page-admin-interieure .lcdp-page-section {
+  padding-top: var(--lcdp-space-3);
+  padding-bottom: var(--lcdp-space-4);
+}
+
+.lcdp-page-accueil-admin .lcdp-page-container,
+.lcdp-page-admin-interieure .lcdp-page-container {
+  max-width: 1500px;
+}
+
+.lcdp-admin-accueil-layout,
+.lcdp-admin-page-layout {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
+  gap: var(--lcdp-space-3);
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .lcdp-admin-accueil-layout,
+  .lcdp-admin-page-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lcdp-admin-page-content {
+  width: 100%;
+  min-width: 0;
+  padding: var(--lcdp-space-3);
+  border: 1px solid var(--lcdp-color-border);
+  border-radius: var(--lcdp-radius-medium);
+  background: var(--lcdp-color-surface);
+  box-shadow: var(--lcdp-shadow-soft);
+}
+
