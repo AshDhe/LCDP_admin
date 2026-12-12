@@ -604,14 +604,19 @@
     for(const v of data.versions){
       const tr=elementCgv("tr");
       const nom=elementCgv("td");
+      const libelle=elementCgv("span","",v.nom);
       const input=elementCgv("input","lcdp-editeur-contenu__titre");
-      input.type="text";input.maxLength=160;input.value=v.nom;input.setAttribute("aria-label","Nom de la version "+v.nom);
-      nom.append(input);
+      input.type="text";input.maxLength=160;input.value=v.nom;input.hidden=true;input.setAttribute("aria-label","Nom de la version");
+      nom.append(libelle,input);
       const renommer=elementCgv("td"),consulter=elementCgv("td"),pdf=elementCgv("td");
-      renommer.append(commandeVersion("Renommer",()=>operationCgv(async()=>{
+      const ouvrir=commandeVersion("Renommer",()=>{libelle.hidden=true;input.hidden=false;ouvrir.hidden=true;enregistrer.hidden=false;annuler.hidden=false;input.focus();});
+      const enregistrer=commandeVersion("Enregistrer",()=>operationCgv(async()=>{
         const nom=input.value.trim();if(!nom)throw Error("Nom de version obligatoire.");
         await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();
-      })));
+      }));
+      const annuler=commandeVersion("Annuler",()=>{input.value=v.nom;input.hidden=true;libelle.hidden=false;enregistrer.hidden=true;annuler.hidden=true;ouvrir.hidden=false;ouvrir.focus();});
+      enregistrer.hidden=true;annuler.hidden=true;
+      renommer.append(ouvrir,enregistrer,annuler);
       consulter.append(commandeVersion("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
       pdf.append(commandeVersion("PDF",()=>operationCgv(async()=>{
         const res=await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(v.id)+"/pdf",{credentials:"include",cache:"no-store"});
