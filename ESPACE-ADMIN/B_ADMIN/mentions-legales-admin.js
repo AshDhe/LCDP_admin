@@ -319,7 +319,7 @@
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
     if(DOCUMENT_INDIVIDUEL){
-      barreVersion.append(boutonCgv("Comparer avec le modèle officiel actuel",ouvrirRapprochement));
+      barreVersion.append(boutonCgv("Comparer avec le modèle officiel actuel",ouvrirRapprochement),boutonCgv("Télécharger le PDF en projet",previsualiserPdfConvention));
       const reference=elementCgv("p","lcdp-editeur-contenu__aide","Référence du modèle : lecture en cours…");reference.setAttribute("data-cgv-source-modele","");reference.setAttribute("role","status");
       const panneau=elementCgv("section","lcdp-editeur-contenu__bloc");panneau.setAttribute("data-cgv-rapprochement","");panneau.hidden=true;
       racine.prepend(barreVersion,reference,panneau);
@@ -624,16 +624,40 @@
     finally{verrouillerActions(false);}
   }
 
+  async function chargerContenuContractuel(){
+    const d=await appelerJson("/admin/"+CODE_DOCUMENT+"/contenu-contractuel");
+    if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.version!==documentCharge.version||!Array.isArray(d.contenu?.blocs)||!CG_UUID(d.contenu.identite_contractuelle?.signataire?.id)||typeof d.contenu.identite_contractuelle?.lcdp?.demo!=="boolean"||! /^[0-9a-f]{64}$/.test(d.empreinte_identite||""))throw Error("Document contractuel ou identité non confirmé.");
+    return d;
+  }
   async function previsualiser() {
+    if(requeteEnCours)return;
+    if(DOCUMENT_INDIVIDUEL)verrouillerActions(true);
     try {
       if (!controleurEditeur) throw new Error("Éditeur non initialisé.");
       if (!window.LCDP_APERCU_DOCUMENT_LEGAL?.ouvrir) throw new Error("Module de prévisualisation indisponible.");
-      await window.LCDP_APERCU_DOCUMENT_LEGAL.ouvrir(CODE_DOCUMENT, {
-        blocs: controleurEditeur.lireBrouillon()
-      });
+      let blocs=controleurEditeur.lireBrouillon();
+      if(DOCUMENT_INDIVIDUEL){
+        if(!await synchroniserBrouillon())return;
+        blocs=(await chargerContenuContractuel()).contenu.blocs;
+      }
+      await window.LCDP_APERCU_DOCUMENT_LEGAL.ouvrir(CODE_DOCUMENT,{blocs});
     } catch (error) {
       afficherStatus(String(error?.message || error || ""), "error");
-    }
+      if(DOCUMENT_INDIVIDUEL)await afficherAlerte(String(error?.message||error));
+    }finally{if(DOCUMENT_INDIVIDUEL)verrouillerActions(false);}
+  }
+  async function previsualiserPdfConvention(){
+    if(requeteEnCours||!DOCUMENT_INDIVIDUEL)return;
+    verrouillerActions(true);
+    try{
+      if(!await synchroniserBrouillon())return;
+      const d=await appelerJson("/admin/"+CODE_DOCUMENT+"/apercu-pdf");
+      if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.version!==documentCharge.version||typeof d.pdf_base64!=="string"||!d.pdf_base64.startsWith("JVBERi0"))throw Error("PDF en projet non confirmé.");
+      const bytes=Uint8Array.from(atob(d.pdf_base64),x=>x.charCodeAt(0));
+      const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elementCgv("a");
+      a.href=u;a.download=CODE_DOCUMENT+"-projet.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+    }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
+    finally{verrouillerActions(false);}
   }
 
   function nettoyerHtmlPourApercu(value) {
@@ -1008,9 +1032,12 @@
     verrouillerActions(true);
     try{
       lireDocumentLocal();
-      if(!await demanderConfirmationVersion("Publier une version officielle ?","La publication concerne uniquement ce document du parc "+parcCgChoisi.parc+". Elle déclenche une demande de validation au signataire contractuel. La rédaction seule ne modifie aucun statut."))return;
       if(!await synchroniserBrouillon())return;
-      const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,...(propositionCg?{remplacer_id:propositionCg.id}:{})}});
+      const contrat=await chargerContenuContractuel(),identite=contrat.contenu.identite_contractuelle,s=identite.signataire;
+      const nom=[s.prenom,s.nom].filter(Boolean).join(" ");
+      const avertissement=identite.lcdp.demo?" ATTENTION : les données juridiques de LCDP sont en mode démonstration ; ce document n’est pas destiné à une contractualisation réelle.":"";
+      if(!await demanderConfirmationVersion("Publier une version officielle ?","La publication concerne uniquement ce document du parc "+parcCgChoisi.parc+". Elle incorpore les deux parties et déclenche une demande de validation à "+nom+" ("+s.email+")."+avertissement))return;
+      const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,empreinte_identite:contrat.empreinte_identite,...(propositionCg?{remplacer_id:propositionCg.id}:{})}});
       if(!CG_UUID(d.id)||d.idparc!==PARC_DOCUMENT||d.document_code!==CODE_DOCUMENT)throw Error("Publication du document du parc non confirmée.");
       await actualiserVersionsCgv();
       const base=d.deja_creee?"Version officielle inchangée.":"Version officielle enregistrée.";
@@ -1036,7 +1063,7 @@
       parcCgChoisi=await chargerParcSignature(PARC_DOCUMENT);
       if(CG_INDIVIDUEL)document.getElementById("lcdp-cg-contexte").textContent="Parc : "+parcCgChoisi.parc+" — CG individualisées.";
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=TITRE_DOCUMENT+" — "+parcCgChoisi.parc;
-      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La première ouverture importe le modèle officiel. La rédaction reste propre à ce parc. Seule la publication individuelle déclenche une demande de validation.";
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La première ouverture initialise le brouillon depuis le modèle officiel. La rédaction reste propre à ce parc. Les deux parties enregistrées sont intégrées automatiquement dans l’aperçu et le PDF. Seule la publication déclenche une demande de validation.";
       document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des versions officielles propres à ce parc.";
     }else if(MODELE_CONVENTION){
       document.title=LIBELLE_MODELE+" - Administration - La Clé du Parc";
