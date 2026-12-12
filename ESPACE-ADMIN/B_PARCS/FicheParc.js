@@ -324,7 +324,7 @@
           {value:"horsligne",label:"horsligne"}
         ]
       },
-      onCellActivate: ({row}) => afficherFiche(row)
+      onCellActivate: ({row, value}) => afficherFiche({...row, idparc: row.idparc || value})
     });
     installerPictogrammes(slot);
   }
