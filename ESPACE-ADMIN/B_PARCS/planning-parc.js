@@ -219,7 +219,7 @@ async function demanderChoixPlanningAdmin(titre, message, libelleConfirmer = 'Co
   const conteneur = document.createElement('div');
   document.body.appendChild(conteneur);
   try {
-    const reponse = await fetch(window.LCDP_urlObjet('/HTMLBASE/02-dialogue-reference-choix.html'), {
+    const reponse = await fetch(window.LCDP_urlObjet('/HTMLBASE/02-dialogue-question-choix.html'), {
       credentials: 'omit', cache: 'no-cache'
     });
     if (!reponse.ok) throw new Error('Dialogue CHOIX indisponible.');
@@ -327,7 +327,7 @@ async function confirmerAncienneJournee(date) {
   const conteneur = document.createElement('div');
   document.body.appendChild(conteneur);
   try {
-    const chemin = window.LCDP_urlObjet('/HTMLBASE/02-dialogue-reference-choix.html');
+    const chemin = window.LCDP_urlObjet('/HTMLBASE/02-dialogue-question-choix.html');
     const reponse = await fetch(chemin,{credentials:'omit',cache:'no-cache'});
     if (!reponse.ok) throw new Error('Dialogue CHOIX indisponible.');
     const template = document.createElement('template');

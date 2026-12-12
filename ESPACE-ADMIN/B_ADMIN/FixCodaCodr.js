@@ -80,7 +80,7 @@
   }
   async function dialogue(titreTexte,contenu,libelle,validation){
     const slot=document.getElementById("lcdp-lightbox-slot");
-    slot.replaceChildren(await fragment(urlObjet("/HTMLBASE/02-dialogue-reference-choix.html"),"Dialogue"));
+    slot.replaceChildren(await fragment(urlObjet("/HTMLBASE/02-dialogue-question-choix.html"),"Dialogue"));
     const box=slot.querySelector('[data-lcdp-dialogue-reference="choix"]');
     const titre=slot.querySelector("[data-lcdp-dialogue-titre]"),texte=slot.querySelector("[data-lcdp-dialogue-message]"),non=slot.querySelector('[data-lcdp-dialogue-action="annuler"]'),oui=slot.querySelector('[data-lcdp-dialogue-action="confirmer"]');
     if(!box||!titre||!texte||!non||!oui){slot.replaceChildren();throw Error("Dialogue indisponible.");}

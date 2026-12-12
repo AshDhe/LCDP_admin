@@ -29,7 +29,7 @@
         document.head.appendChild(lien);
       });
     }
-    slot.replaceChildren(await fragment(objet('/HTMLBASE/02-dialogue-reference-choix.html')));
+    slot.replaceChildren(await fragment(objet('/HTMLBASE/02-dialogue-question-choix.html')));
     const box=slot.querySelector('[data-lcdp-dialogue-reference="choix"]'),
       titre=slot.querySelector('[data-lcdp-dialogue-titre]'),
       texte=slot.querySelector('[data-lcdp-dialogue-message]'),
