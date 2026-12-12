@@ -539,7 +539,14 @@
       const titre=elementCgv("h2","lcdp-boxtext__title",bloc.titre);
       const texte=elementCgv("div","lcdp-boxtext__content");
       texte.innerHTML=nettoyerHtmlPourApercu(bloc.html);
-      box.append(titre,texte); contenu.append(box);
+      box.append(titre,texte);
+      if(ANNEXES_INDIVIDUEL&&Array.isArray(bloc.pieces)&&bloc.pieces.length){
+        await chargerModuleAnnexes();
+        const pieces=elementCgv("div","lcdp-boxtext__content");
+        window.LCDP_ANNEXES_DOSSIER.listePieces(pieces,bloc.pieces,p=>requeteAnnexes({action:"piece",piece:p.id,idversion:v.id}));
+        box.append(pieces);
+      }
+      contenu.append(box);
     }
     appliquerRoutes(contenu);
     parCgv("[data-cgv-archive-titre]").textContent=(PARC_DOCUMENT?LIBELLE_REVISION+" "+v.revision:v.nom)+" — "+dateCgv(v.datecreation);
