@@ -288,7 +288,35 @@
       }
 
       async function chargerBoutonsAdmin() {
-        return window.LCDP_GUARD_ADMIN.chargerBoutonsAdmin();
+        const endpoint = endpointAdminData();
+
+        if (!endpoint) {
+          throw new Error("Endpoint admin data non configuré.");
+        }
+
+        const response = await fetch(endpoint + "/menu", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json"
+          }
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok || !data || data.success !== true) {
+          throw new Error(
+            data?.message ||
+            data?.detail ||
+            "Impossible de charger le menu admin."
+          );
+        }
+
+        if (!Array.isArray(data.slots) || data.slots.length !== 192) {
+          throw new Error("Le catalogue du menu ADMIN est indisponible.");
+        }
+        return data.slots;
       }
 
       function estSlotOrange(categorie, position) {
