@@ -58,6 +58,128 @@ function apres(d){if(d.jours)jours=d.jours;if(d.operations)operations=d.operatio
 // Ne jamais annoncer une sauvegarde réussie sans vérifier les valeurs relues.
 const CHAMPS_A_VERIFIER=['capacite','capacite_lcdp','ferme','ouvert','demi','hiver','famille','coach'];
 function valeursIdentiques(attendu,relus){return CHAMPS_A_VERIFIER.every(k=>JSON.stringify(attendu[k])===JSON.stringify(relus[k]));}
+// Prévisualisation en lecture seule : un ancien worker sans /impact ne peut
+// pas enregistrer une fermeture sans avoir présenté ses conséquences.
+function verifierImpactPlanning(impact) {
+  if(!impact || !Number.isSafeInteger(impact.total) || impact.total<0 ||
+    !['acces','invitations','ig'].every(k=>Number.isSafeInteger(impact[k])&&impact[k]>=0) ||
+    impact.total!==impact.acces+impact.invitations+impact.ig ||
+    !/^[a-f0-9]{32}$/.test(impact.empreinte||'') ||
+    !Array.isArray(impact.synthese) || !Array.isArray(impact.detail)) throw Error('Contrôle des accès concernés incomplet. Aucune modification enregistrée.');
+  for(const liste of [impact.synthese,impact.detail]) {
+    if(!liste.every(r=>typeof r.public==='string'&&typeof r.abonnement==='string'&&['acces','invitations','ig'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)) ||
+      ['acces','invitations','ig'].some(k=>liste.reduce((n,r)=>n+r[k],0)!==impact[k])) throw Error('Compteurs des accès concernés incohérents.');
+  }
+  return impact;
+}
+function libelleAbonnementImpact(code) {
+  const libelles={'1J':'Journée','1M':'1 mois','3M':'3 mois','5M':'5 mois','6M':'6 mois','10M':'10 mois','11M':'11 mois','12M':'12 mois','1A':'1 an','NON_RATTACHE':'Abonnement non rattaché'};
+  return Object.prototype.hasOwnProperty.call(libelles,code)?libelles[code]:code;
+}
+function texteImpactPlanning(impact) {
+  return impact.acces+' accès principaux, '+impact.invitations+' invitations'+(impact.ig?' et '+impact.ig+' inscriptions garanties (IG)':'')+' — '+impact.total+' accès concernés au total.';
+}
+async function demanderImpactPlanning(impact) {
+  const conteneur=document.createElement('div'),focusInitial=document.activeElement;
+  let fermerClavier=null;
+  try {
+    const rep=await fetch(window.LCDP_urlObjet('/HTMLBASE/02-dialogue-question-choix.html'),{credentials:'omit',cache:'no-cache'});
+    if(!rep.ok)throw Error('Dialogue CHOIX indisponible.');
+    const tpl=document.createElement('template');tpl.innerHTML=(await rep.text()).trim();
+    conteneur.replaceChildren(tpl.content.cloneNode(true));
+    const dialogue=conteneur.querySelector('[data-lcdp-dialogue-reference="choix"]');
+    const titre=conteneur.querySelector('[data-lcdp-dialogue-titre]');
+    const message=conteneur.querySelector('[data-lcdp-dialogue-message]');
+    const annuler=conteneur.querySelector('[data-lcdp-dialogue-action="annuler"]');
+    const confirmer=conteneur.querySelector('[data-lcdp-dialogue-action="confirmer"]');
+    if(!dialogue||!titre||!message||!annuler||!confirmer)throw Error('Structure CHOIX incomplète.');
+    const detail=document.createElement('div');detail.hidden=true;message.after(detail);
+    const zone=document.createElement('div');zone.className='planning-scroll';detail.append(zone);
+    const table=document.createElement('table');table.className='planning-table';zone.append(table);
+    const pagination=document.createElement('div');pagination.className='lcdp-dialogue-ref__actions lcdp-dialogue-ref__actions--choix';detail.append(pagination);
+    const bouton=(texte)=>{const b=document.createElement('button');b.type='button';b.className=annuler.className;b.textContent=texte;return b;};
+    const precedent=bouton('Précédent'),suivant=bouton('Suivant'),changer=bouton('Détail par date');
+    const pageLabel=document.createElement('p');pageLabel.className='planning-note';pageLabel.setAttribute('aria-live','polite');
+    pagination.append(precedent,suivant);detail.append(pageLabel,changer);
+    let parDate=false,page=0,phase='alerte';const taille=5;
+    function afficherDetail() {
+      const liste=parDate?impact.detail:impact.synthese,nb=Math.max(1,Math.ceil(liste.length/taille));
+      page=Math.min(Math.max(0,page),nb-1);
+      table.replaceChildren();
+      const caption=table.createCaption();caption.textContent=parDate?'Détail des accès par date et plage':'Synthèse par public et abonnement';
+      const tr=table.createTHead().insertRow();
+      for(const texte of [parDate?'Date, plage, abonnement':'Public / abonnement','Accès','Invités',...(impact.ig?['IG']:[])]) {
+        const th=document.createElement('th');th.scope='col';th.textContent=texte;tr.append(th);
+      }
+      const tbody=table.createTBody();
+      for(const r of liste.slice(page*taille,(page+1)*taille)) {
+        const ligne=tbody.insertRow(),th=document.createElement('th');th.scope='row';
+        th.textContent=(parDate?dateLisible(r.jour)+' — '+String(r.plagebookd||'').replace(/^plage([1-5])$/,'Plage $1')+' — ':'')+r.public+' · '+libelleAbonnementImpact(r.abonnement);
+        ligne.append(th);
+        for(const n of [r.acces,r.invitations,...(impact.ig?[r.ig]:[])])ligne.insertCell().textContent=String(n);
+      }
+      precedent.disabled=page===0;suivant.disabled=page>=nb-1;
+      pagination.hidden=nb===1;pageLabel.textContent='Page '+(page+1)+' / '+nb+' — '+liste.length+' ligne(s)';
+      changer.textContent=parDate?'Retour à la synthèse':'Détail par date';
+    }
+    precedent.addEventListener('click',()=>{page--;afficherDetail();});
+    suivant.addEventListener('click',()=>{page++;afficherDetail();});
+    changer.addEventListener('click',()=>{parDate=!parDate;page=0;afficherDetail();});
+    const focusTitre=()=>{titre.tabIndex=-1;titre.focus({preventScroll:true});};
+    function afficherAlerte() {
+      titre.textContent='Attention — Accès planifiés';
+      message.textContent='Des accès sont planifiés sur la période concernée par votre modification. '+texteImpactPlanning(impact);
+      annuler.textContent='Annuler';confirmer.textContent='Voir';confirmer.hidden=false;detail.hidden=true;focusTitre();
+    }
+    function ouvrirDetail() {
+      phase='detail';titre.textContent='Conséquences de la modification';
+      message.textContent=texteImpactPlanning(impact);
+      annuler.textContent='Fermer';confirmer.hidden=true;detail.hidden=false;afficherDetail();focusTitre();
+    }
+    function confirmationFinale() {
+      phase='confirmation';detail.hidden=true;confirmer.hidden=false;
+      titre.textContent='Confirmer la modification ?';
+      message.textContent=texteImpactPlanning(impact)+' Les accès concernés sont annulés et les notifications prévues sont déclenchées. La réouverture ne rétablit pas les accès annulés.';
+      annuler.textContent='Annuler';confirmer.textContent='Confirmer';focusTitre();
+    }
+    document.body.appendChild(conteneur);
+    return await new Promise(resolve=>{
+      let termine=false;
+      const terminer=valeur=>{if(termine)return;termine=true;document.removeEventListener('keydown',fermerClavier);resolve(valeur);};
+      fermerClavier=e=>{
+        if(e.key==='Escape'){e.preventDefault();terminer(false);return;}
+        if(e.key!=='Tab')return;
+        const actifs=[...dialogue.querySelectorAll('button:not([disabled]), a[href], input:not([disabled])')].filter(el=>!el.closest('[hidden]'));
+        if(!actifs.length){e.preventDefault();return;}
+        const premier=actifs[0],dernier=actifs[actifs.length-1],actif=document.activeElement;
+        if(!actifs.includes(actif)||(e.shiftKey&&actif===premier)||(!e.shiftKey&&actif===dernier)){
+          e.preventDefault();(e.shiftKey?dernier:premier).focus();
+        }
+      };
+      document.addEventListener('keydown',fermerClavier);
+      annuler.addEventListener('click',()=>{if(phase==='detail')confirmationFinale();else terminer(false);});
+      confirmer.addEventListener('click',()=>{if(phase==='alerte')ouvrirDetail();else if(phase==='confirmation')terminer(true);});
+      dialogue.addEventListener('click',e=>{if(e.target===dialogue)terminer(false);});
+      afficherAlerte();
+    });
+  } finally {
+    if(fermerClavier)document.removeEventListener('keydown',fermerClavier);
+    conteneur.remove();
+    if(focusInitial?.isConnected&&!focusInitial.disabled&&typeof focusInitial.focus==='function')focusInitial.focus();
+  }
+}
+async function enregistrerAvecImpact(action,corps) {
+  let impact=verifierImpactPlanning((await api('/impact',{...corps,action})).impact);
+  for(let essai=0;essai<3;essai++) {
+    if(impact.total>0&&!await demanderImpactPlanning(impact)){
+      statut('Modification non enregistrée. Aucun accès annulé.');return null;
+    }
+    const resultat=await api(action,{...corps,confirmationImpact:impact.empreinte});
+    if(resultat.confirmationRequise!==true)return resultat;
+    impact=verifierImpactPlanning(resultat.impact);
+  }
+  throw Error('Les accès concernés changent. Rechargez le planning et contrôlez de nouveau la modification.');
+}
 async function enregistrer(){
   if(saving)return saving;
   const cible=onglet;
@@ -82,7 +204,8 @@ async function enregistrer(){
   saving=(async()=>{
     busy=true;bloquer(true);boutons();statut('Enregistrement de '+cible+' et vérification…');
     try{
-      const d=await api('/enregistrer',{...contexte(),jours:snapshot});
+      const d=await enregistrerAvecImpact('/enregistrer',{...contexte(),jours:snapshot});
+      if(!d)return false;
       const relu=await api('/verifier?'+new URLSearchParams(contexte()));
       if(!Array.isArray(relu.jours))throw Error('Relecture impossible après enregistrement.');
       const manquantes=snapshot.filter(l=>{
@@ -159,12 +282,12 @@ async function navigation(action){
     if(choix==='rester')return;
     if(choix==='enregistrer'){
       if(dirty.size){
-        if(dirtyParOnglet[onglet]?.size)await enregistrer();
+        if(dirtyParOnglet[onglet]?.size && await enregistrer()===false)return;
         // Ne pas perdre les changements des autres onglets.
         if(dirty.size)memoriserBrouillon();
       }
       if(baseDirty)await enregistrerBase();
-      if(ia&&proposition)await appliquerIA();
+      if(ia&&proposition && await appliquerIA()===false)return;
     }else{
       // Aucune écriture serveur : conserver le brouillon du mois quitté.
       if(dirty.size)memoriserBrouillon();
@@ -471,7 +594,7 @@ async function appliquerIA(){
   if(!proposition||busy)return;
   if(!await demanderChoixPlanningAdmin('Enregistrer cette opération ?', 'Enregistrer cette opération pour '+parc.nom+' — département '+parc.dptmt+' ? Une réduction d’accès annule les réservations concernées.', 'Enregistrer'))return;
   busy=true;boutons();
-  try{const d=await api('/operation',{...contexte(),operation:proposition});apres(d);effacerProposition();afficherOperations();statut('Opération enregistrée.'+(d.annulations?' '+d.annulations+' réservation(s) annulée(s).':'')+(d.emailsEnAttente?' Des emails d’annulation sont en attente d’envoi.':''));}
+  try{const d=await enregistrerAvecImpact('/operation',{...contexte(),operation:proposition});if(!d)return false;apres(d);effacerProposition();afficherOperations();statut('Opération enregistrée.'+(d.annulations?' '+d.annulations+' réservation(s) annulée(s).':'')+(d.emailsEnAttente?' Des emails d’annulation sont en attente d’envoi.':''));}
   finally{busy=false;boutons();}
 }
 async function micro(){
@@ -523,7 +646,7 @@ async function initialiser(){
   $('departement').addEventListener('change',()=>{const next=$('departement').value;$('departement').value=selected.dptmt;navigation(async()=>{selected.dptmt=next;selected.idparc='';parc=null;jours=[];$('departement').value=next;$('edition').hidden=true;$('ia').hidden=true;$('identite').textContent='Choisir un parc — Département '+next;options($('parc'),[],'Choisir un parc');$('parc').disabled=true;if(next)await chargerParcs(next);boutons();}).catch(e=>statut(e.message,true));});
   $('parc').addEventListener('change',()=>{const next=$('parc').value;$('parc').value=selected.idparc;navigation(async()=>{selected.idparc=next;$('parc').value=next;selected.mois=today.slice(0,7);$('mois').value=selected.mois;parc=null;jours=[];bases=[];moisOuverts=[];$('edition').hidden=true;$('ia').hidden=true;$('identite').textContent=next?'Chargement du parc…':'Choisir un parc';boutons();if(next)await chargerSelection();else{parc=null;$('edition').hidden=true;$('ia').hidden=true;$('identite').textContent='Choisir un parc';boutons();}}).catch(e=>statut(e.message,true));});
   $('micro').addEventListener('click',()=>micro().catch(e=>statut(e.message,true)));$('rejeter').addEventListener('click',effacerProposition);
-  $('operations').addEventListener('click',async e=>{const id=e.target.dataset.delete;if(!id||busy)return;if(!await demanderSuppressionOperation(parc.nom))return;busy=true;boutons();try{const d=await api('/supprimer-operation',{...contexte(),id});apres(d);afficherOperations();statut('Opération supprimée.'+(d.annulations?' '+d.annulations+' réservation(s) annulée(s).':''));}catch(e){statut(e.message,true);}finally{busy=false;boutons();}});
+  $('operations').addEventListener('click',async e=>{const id=e.target.dataset.delete;if(!id||busy)return;if(!await demanderSuppressionOperation(parc.nom))return;busy=true;boutons();try{const d=await enregistrerAvecImpact('/supprimer-operation',{...contexte(),id});if(!d)return;apres(d);afficherOperations();statut('Opération supprimée.'+(d.annulations?' '+d.annulations+' réservation(s) annulée(s).':''));}catch(e){statut(e.message,true);}finally{busy=false;boutons();}});
   document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a||e.defaultPrevented||a.target==='_blank'||(!dirty.size&&!existeBrouillon()&&!saving&&!proposition&&!baseDirty&&!busy))return;
     e.preventDefault();e.stopImmediatePropagation();navigation(async()=>{if(existeBrouillon()){statut('Des modifications non enregistrées restent dans un autre mois. Enregistrez-les avant de quitter cette page.',true);return;}location.href=a.href;}).catch(e=>statut(e.message,true));},true);
   window.addEventListener('beforeunload',e=>{if(dirty.size||existeBrouillon()||saving||proposition||baseDirty||busy){e.preventDefault();e.returnValue='';}});
