@@ -1,0 +1,40 @@
+name: Recette navigateur Fiche Parc
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/recette-fiche-parc.yml"
+      - "TESTS/recette-fiche-parc.mjs"
+permissions:
+  contents: read
+jobs:
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: AshDhe/LCDP_public
+          ref: main
+          path: reference-public
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Préparer le navigateur
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium
+          git -C reference-public fetch --depth=1 origin 69955a9634192712d45a3d66daa0b5d8ee3880c2
+          git -C reference-public show FETCH_HEAD:ESPACE-PUBLIC/fiche-parc.js > "$RUNNER_TEMP/fiche-parc-deployee.js"
+      - name: Recette complète
+        run: node TESTS/recette-fiche-parc.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-recette-fiche-parc
+          path: /tmp/lcdp-recette/*.png
+          retention-days: 1
