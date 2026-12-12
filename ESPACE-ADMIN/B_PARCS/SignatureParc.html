@@ -46,6 +46,16 @@
                   <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-retour">Retour à la liste</button>
                 </header>
                 <p id="lcdp-signature-detail-etat" role="status" aria-live="polite"></p>
+                <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-signataire-ouvrir">Fiche signataire</button>
+                <section id="lcdp-signature-signataire-zone" hidden aria-labelledby="lcdp-signature-signataire-titre">
+                  <h2 class="lcdp-boxtext__title" id="lcdp-signature-signataire-titre">Signataire contractuel</h2>
+                  <p id="lcdp-signature-signataire-etat" role="status" aria-live="polite"></p>
+                  <form id="lcdp-signature-signataire-form" hidden>
+                    <div id="lcdp-signature-signataire-champs"></div>
+                    <button type="submit" class="lcdp-button lcdp-button-secondary">Enregistrer</button>
+                    <button type="button" class="lcdp-button lcdp-button-secondary" id="lcdp-signature-signataire-fermer">Fermer</button>
+                  </form>
+                </section>
                 <div id="lcdp-signature-composants" class="lcdp-table-lecture-admin__scroll">
                   <table class="lcdp-table-lecture-admin__table">
                     <thead><tr><th>Document</th><th>Révision</th><th>État / éléments à valider</th><th>Consultation</th></tr></thead>
