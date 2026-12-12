@@ -42,15 +42,7 @@
   }
 
   async function initialiserStructure() {
-    const bandeau = byId("bandeau") || document.getElementById("lcdp-bandeau-slot");
-    bandeau.replaceChildren(await fragment(ROOT+"A_STRUCTURE/box-bandeau-nav-admin.html"));
-    bandeau.querySelectorAll("[data-site-href]").forEach(el => {
-      el.href = el.dataset.space === "admin"
-        ? urlAdmin(el.dataset.siteHref) : urlPublic(el.dataset.siteHref);
-    });
-    bandeau.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = urlObjet(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/,"/"));
-    });
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     const menu = window.LCDP_MENU_GAUCHE_ADMIN;
     if (!menu || typeof menu.initialiser !== "function")
       throw Error("Menu gauche de l’espace admin indisponible.");

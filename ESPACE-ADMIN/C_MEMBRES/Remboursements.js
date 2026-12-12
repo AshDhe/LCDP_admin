@@ -141,11 +141,7 @@
     const garde=window.LCDP_GUARD_ADMIN;
     if(!garde||!await garde.verifierAccesPageAdmin({path:CHEMIN})||window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")return;
     document.getElementById("lcdp-main-admin").hidden=false;
-    const r=await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});
-    if(!r.ok)throw Error("Bandeau indisponible.");
-    const t=document.createElement("template");t.innerHTML=(await r.text()).trim();const slot=document.getElementById("lcdp-bandeau-slot");slot.replaceChildren(t.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(el=>{el.href=el.dataset.space==="admin"?window.LCDP_urlAdmin(el.dataset.siteHref):window.LCDP_urlPublic(el.dataset.siteHref);});
-    slot.querySelectorAll("[data-site-src]").forEach(el=>{el.src=window.LCDP_urlObjet(String(el.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/"));});
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"});
     $("actualiser").addEventListener("click",charger);
     $("filtre-stripe").addEventListener("change",()=>{if(!occupe&&capacites.suiviStripe)rendreSuivi();});

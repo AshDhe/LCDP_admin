@@ -86,19 +86,7 @@
     }
   }
   async function bandeau() {
-    const url = urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html");
-    const response = await fetch(url, { credentials: "same-origin", cache: "no-cache" });
-    if (!response.ok) throw new Error("Bandeau administrateur indisponible.");
-    const tpl = document.createElement("template");
-    tpl.innerHTML = (await response.text()).trim();
-    const slot = element("lcdp-bandeau-slot");
-    slot.replaceChildren(tpl.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(a => {
-      if (a.dataset.space === "admin") a.href = urlAdmin(a.dataset.siteHref || "");
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(img => {
-      img.src = urlObjet(String(img.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function menu() {
     const module = window.LCDP_MENU_GAUCHE_ADMIN;

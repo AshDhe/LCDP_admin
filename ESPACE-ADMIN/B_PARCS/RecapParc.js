@@ -62,21 +62,7 @@
   }
 
   async function initialiserStructure() {
-    const bandeau = document.getElementById("lcdp-bandeau-slot");
-    const menu = document.getElementById("lcdp-menu-gauche-admin-slot");
-    if (!bandeau || !menu) throw new Error("Structure admin incomplète.");
-    bandeau.appendChild(await chargerFragment(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-    ));
-    bandeau.querySelectorAll("[data-site-href]").forEach((lien) => {
-      lien.href = (lien.dataset.space === "admin" ? urlAdmin :
-        (path) => typeof window.LCDP_urlPublic === "function" ? window.LCDP_urlPublic(path) : path)(
-          lien.dataset.siteHref || ""
-        );
-    });
-    bandeau.querySelectorAll("[data-site-src]").forEach((image) => {
-      image.src = urlObjet(String(image.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     const composant = window.LCDP_MENU_GAUCHE_ADMIN;
     if (!composant || typeof composant.initialiser !== "function") {
       throw new Error("Menu gauche admin indisponible.");

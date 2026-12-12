@@ -178,17 +178,7 @@
   }
 
   async function initialiserBandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-
-    if (!slot) return;
-
-    slot.innerHTML = "";
-    const fragment = await chargerFragmentAdmin(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-    );
-
-    slot.appendChild(fragment);
-    appliquerRoutes(slot);
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
 
   async function initialiserMenuGauche() {
@@ -1012,7 +1002,7 @@
       const parcs=await chargerParcsCg();
       parcCgChoisi=parcs.find(p=>p.idparc===PARC_DOCUMENT);
       if(!parcCgChoisi)throw Error("Ce parc n’est pas rattaché à un responsable maître.");
-      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=TITRE_DOCUMENT+" — "+parcCgChoisi.parc;
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent="Rédaction — "+parcCgChoisi.parc;
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La rédaction est sauvegardée automatiquement pour ce parc. Seule la publication explicite crée une version officielle.";
       document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des versions officielles propres à ce parc.";
     }else if(CONVENTION_CP){

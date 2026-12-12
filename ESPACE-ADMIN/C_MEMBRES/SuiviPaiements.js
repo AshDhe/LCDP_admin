@@ -123,23 +123,8 @@
     const r=await fetch(url,{cache:'no-cache',credentials:'same-origin'});if(!r.ok)throw Error('Bandeau admin indisponible.');
     const t=element('template');t.innerHTML=(await r.text()).trim();return t.content.cloneNode(true);
   }
-  async function initialiserBandeau(){
-    const slot=$('lcdp-bandeau-slot');if(!slot)return;
-    const fragment=await chargerFragment('/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html');
-    slot.appendChild(fragment);
-    slot.querySelectorAll('[data-site-href]').forEach(el=>{
-      const path=el.dataset.siteHref||'';
-      const c=window.SITE_CONFIG||{};
-      const isAdmin=el.dataset.space==='admin';
-      const cb=isAdmin?c.adminUrl:c.publicUrl;
-      const base=isAdmin?(c.adminBaseUrl||c.ADMIN_BASE||''):(c.publicBaseUrl||c.PUBLIC_BASE||'');
-      const url=typeof cb==='function'?cb(path):String(base).replace(/\/+$/,'')+'/'+path.replace(/^\/+/, '');
-      el.setAttribute('href',url);
-    });
-    slot.querySelectorAll('[data-site-src]').forEach(el=>{
-      const src=String(el.dataset.siteSrc||'').replace(/^\/?OBJET\/?/,'/');
-      el.setAttribute('src',window.LCDP_urlObjet(src));
-    });
+  async function initialiserBandeau() {
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function initialiser(){
     const guard=window.LCDP_GUARD_ADMIN;

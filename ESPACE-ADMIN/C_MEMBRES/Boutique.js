@@ -121,12 +121,7 @@
   }
   async function initialiser() {
     if (!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin({path:"/ESPACE-ADMIN/C_MEMBRES/Boutique.html"})) return;
-    const r=await fetch(config.adminUrl("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});
-    if(!r.ok)throw Error("Bandeau administrateur indisponible.");
-    const template=document.createElement("template");template.innerHTML=(await r.text()).trim();
-    const slot=q("lcdp-bandeau-slot");slot.replaceChildren(template.content.cloneNode(true));
-    slot.querySelectorAll("[data-site-href]").forEach(e=>e.href=e.dataset.space==="admin"?config.adminUrl(e.dataset.siteHref):config.publicUrl(e.dataset.siteHref));
-    slot.querySelectorAll("[data-site-src]").forEach(e=>e.src=config.objetUrl(e.dataset.siteSrc.replace(/^\/?OBJET\/?/,"/")));
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"});
     q("lcdp-main-admin").hidden=false;
     if(endpoint) await api("GET"); else texte("Service boutique non raccordé : création et modification en brouillon de session uniquement.");

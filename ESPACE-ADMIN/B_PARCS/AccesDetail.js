@@ -125,15 +125,7 @@
     return template.content.cloneNode(true);
   }
   async function initialiserBandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    slot.appendChild(await chargerFragmentAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"));
-    slot.querySelectorAll("[data-site-href]").forEach(element => {
-      const chemin = element.dataset.siteHref || "";
-      element.href = element.dataset.space === "admin" ? urlAdmin(chemin) : urlPublic(chemin);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(element => {
-      element.src = urlObjet(String(element.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function chargerFormulaire() {
     if (window.LCDP_creerFormulaire) return;

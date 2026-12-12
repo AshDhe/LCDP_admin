@@ -87,8 +87,7 @@
   async function supprimer(r){if(busy||!ready)return;if(!await window.LCDP_DIALOGUES_ADMIN.confirmer("Supprimer "+r.emailmembre+" de la liste des bienfaiteurs ? Son compte membre et ses paiements restent conservés."))return;verrou(true);let supprime=false;try{await api({action:"supprimer",idbienfaiteur:r.idbienfaiteur});supprime=true;await charger();status("Bienfaiteur supprimé.");}catch(e){status((supprime?"Bienfaiteur supprimé. Actualisation impossible : ":"")+e.message,true);}finally{verrou(false);}}
   async function init(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin({path:route}))return;
-    const r=await fetch(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"),{credentials:"same-origin",cache:"no-cache"});if(!r.ok)throw Error("Bandeau administrateur indisponible.");
-    const t=el("template");t.innerHTML=await r.text();const slot=q("lcdp-bandeau-slot");slot.replaceChildren(t.content);slot.querySelectorAll("[data-site-href]").forEach(e=>e.href=e.dataset.space==="admin"?window.LCDP_urlAdmin(e.dataset.siteHref):window.LCDP_urlPublic(e.dataset.siteHref));slot.querySelectorAll("[data-site-src]").forEach(e=>e.src=window.LCDP_urlObjet(String(e.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"});
     q("lcdp-main-admin").hidden=false;verrou(true);try{await charger();status("");}finally{verrou(false);}
   }

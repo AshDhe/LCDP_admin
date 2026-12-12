@@ -63,10 +63,8 @@
     if(!r.ok)throw Error("Composant indisponible : "+new URL(url,location.href).pathname);
     const t=document.createElement("template");t.innerHTML=(await r.text()).trim();return t.content.cloneNode(true);
   }
-  async function bandeau(){
-    const slot=document.getElementById("lcdp-bandeau-slot");slot.replaceChildren(await fragment(adm("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html")));
-    slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?adm(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
-    slot.querySelectorAll("[data-site-src]").forEach(n=>n.src=window.LCDP_urlObjet(String(n.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
+  async function bandeau() {
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function footer(){
     const slot=document.getElementById("lcdp-footer-slot");

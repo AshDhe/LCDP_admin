@@ -110,20 +110,7 @@
       }
 
       async function initialiserBandeau() {
-        const slot = document.getElementById("lcdp-bandeau-slot");
-
-        if (!slot) {
-          return;
-        }
-
-        slot.innerHTML = "";
-
-        const fragment = await chargerFragmentAdmin(
-          "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-        );
-
-        slot.appendChild(fragment);
-        appliquerRoutes(slot);
+        return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
       }
 
       async function initialiserMenuGauche() {

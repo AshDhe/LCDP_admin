@@ -61,10 +61,7 @@
   byId('lcdp-regles-ajouter').addEventListener('click',()=>open(null));
   async function init(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
-    const b=await fetch(window.LCDP_urlAdmin('/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html'),{cache:'no-cache'});if(!b.ok)throw Error('Bandeau indisponible.');
-    const slot=byId('lcdp-bandeau-slot'),tpl=document.createElement('template');tpl.innerHTML=(await b.text()).trim();slot.append(tpl.content);
-    slot.querySelectorAll('[data-site-href]').forEach(e=>e.href=e.dataset.space==='admin'?window.LCDP_urlAdmin(e.dataset.siteHref):window.LCDP_urlPublic(e.dataset.siteHref));
-    slot.querySelectorAll('[data-site-src]').forEach(e=>e.src=window.LCDP_urlObjet(String(e.dataset.siteSrc).replace(/^\/?OBJET\/?/, '/')));
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     await window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:'lcdp-menu-gauche-admin-slot',categorieActive:'admin'});
     byId('lcdp-main-admin').hidden=false;byId('lcdp-regles-ajouter').disabled=true;
     rows=await api();ready=true;render();

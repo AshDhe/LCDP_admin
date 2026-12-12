@@ -18,14 +18,7 @@
     return t.content.cloneNode(true);
   }
   async function bandeau() {
-    const slot = document.getElementById("lcdp-bandeau-slot");
-    slot.replaceChildren(await fragment("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"));
-    slot.querySelectorAll("[data-site-href]").forEach(el => {
-      el.href = el.dataset.space === "admin" ? window.LCDP_urlAdmin(el.dataset.siteHref) : window.LCDP_urlPublic(el.dataset.siteHref);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = window.LCDP_urlObjet(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function moduleOnglets() {
     if (window.LCDP_WRAPER_ONGLETS) return;

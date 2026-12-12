@@ -97,21 +97,7 @@
   }
 
   async function bandeauMenu() {
-    const r = await fetch(urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"), {
-      credentials: "same-origin", cache: "no-cache"
-    });
-    if (!r.ok) throw new Error("Bandeau administrateur indisponible.");
-    const template = document.createElement("template");
-    template.innerHTML = (await r.text()).trim();
-    const zone = document.getElementById("lcdp-bandeau-slot");
-    zone.replaceChildren(template.content.cloneNode(true));
-    zone.querySelectorAll("[data-site-href]").forEach(el => {
-      el.href = el.dataset.space === "admin"
-        ? urlAdmin(el.dataset.siteHref) : urlPublic(el.dataset.siteHref);
-    });
-    zone.querySelectorAll("[data-site-src]").forEach(el => {
-      el.src = urlObjet(String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/"));
-    });
+    await window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
     const menu = window.LCDP_MENU_GAUCHE_ADMIN;
     if (!menu || typeof menu.initialiser !== "function") {
       throw new Error("Menu administrateur indisponible.");

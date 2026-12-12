@@ -188,18 +188,7 @@
     return template.content.cloneNode(true);
   }
   async function afficherBandeau() {
-    const slot = $("lcdp-bandeau-slot");
-    slot.replaceChildren(await chargerFragment(
-      "/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html"
-    ));
-    slot.querySelectorAll("[data-site-href]").forEach(el => {
-      const cible = el.dataset.siteHref;
-      if (cible) el.href = el.dataset.space === "admin" ? urlAdmin(cible) : urlPublic(cible);
-    });
-    slot.querySelectorAll("[data-site-src]").forEach(el => {
-      const cible = String(el.dataset.siteSrc || "").replace(/^\/?OBJET\/?/, "/");
-      el.src = urlObjet(cible);
-    });
+    return window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin();
   }
   async function afficherMenu() {
     const menu = window.LCDP_MENU_GAUCHE_ADMIN;

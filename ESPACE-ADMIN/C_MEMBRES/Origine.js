@@ -14,11 +14,7 @@
   async function init(){
     if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin({path:"/ESPACE-ADMIN/C_MEMBRES/Origine.html"}))return;
     await Promise.all([
-      fragment("/ESPACE-ADMIN/A_STRUCTURE/box-bandeau-nav-admin.html").then(f=>{
-        const slot=q("lcdp-bandeau-slot");slot.replaceChildren(f);
-        slot.querySelectorAll("[data-site-href]").forEach(e=>e.href=e.dataset.space==="admin"?admin(e.dataset.siteHref):publicUrl(e.dataset.siteHref));
-        slot.querySelectorAll("[data-site-src]").forEach(e=>e.src=objet(String(e.dataset.siteSrc||"").replace(/^\/?OBJET\/?/,"/")));
-      }),
+      window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin(),
       window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"membres"})
     ]);
     q("lcdp-main-admin").hidden=false;
