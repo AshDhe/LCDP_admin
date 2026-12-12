@@ -324,7 +324,18 @@
           {value:"horsligne",label:"horsligne"}
         ]
       },
-      onCellActivate: ({row, value}) => afficherFiche({...row, idparc: row.idparc || value})
+      onCellActivate: async ({row, value}) => {
+        try {
+          const idparc = [row?.idparc, value].find(v =>
+            typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()));
+          if(!idparc) throw Error("Identifiant du parc absent de la réponse du service de lecture.");
+          await afficherFiche({...row, idparc:idparc.trim()});
+        } catch(e) {
+          const erreur=slot.querySelector("[data-lcdp-table-lecture-admin-error]");
+          if(erreur){erreur.textContent=e.message||"Impossible d’ouvrir la fiche du parc.";erreur.hidden=false;}
+          else throw e;
+        }
+      }
     });
     installerPictogrammes(slot);
   }

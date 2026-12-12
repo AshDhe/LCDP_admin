@@ -36,6 +36,17 @@ const server=createServer((req,res)=>{
     slots[0]={disponible:true,href:referer.pathname,label:[titreFixture(rel)]};
     return send(200,JSON.stringify({success:true,slots}),"application/json");
   }
+  const idFicheTest="11111111-2222-4333-8444-555555555555";
+  if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-fiches"){
+    const columns=[{key:"dptmt",label:"Département"},{key:"nom",label:"Nom du parc"},{key:"localite",label:"Localité"},{key:"statut",label:"Statut"},{key:"fiche",label:"Fiche"}];
+    // Contrat de la vue réelle : UUID dans fiche, pas de colonne idparc dans la réponse.
+    return send(200,JSON.stringify({success:true,columns,rows:[{dptmt:"49",nom:"BOUMOIS TEST",localite:"Angers",statut:"prepa",fiche:idFicheTest}],total:1}),"application/json");
+  }
+  if(u.pathname==="/test-parc/edition-parc"){
+    if(u.searchParams.get("idparc")!==idFicheTest)return send(400,JSON.stringify({success:false,message:"Identifiant invalide"}),"application/json");
+    return send(200,JSON.stringify({success:true,parc:{idparc:idFicheTest,nom:"BOUMOIS TEST",dptmt:"49",statut:"prepa",accesfiche:{}}}),"application/json");
+  }
+  if(u.pathname==="/ESPACE-PARC/rubrique-parc.js")return send(200,'window.LCDP_RUBRIQUES_PARC={vues:[{id:"presentation",cle:"presentation",label:"Présentation",libelle:"Présentation",titre:"Présentation"}],rendreVue:async()=>true};',"text/javascript");
   if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-planning-lecture"){
     const columns=[{key:"dptmt",label:"Dptmt"},{key:"nom",label:"Parc"}];
     return send(200,JSON.stringify({success:true,columns,rows:[{idparc:"parc-test",dptmt:"49",nom:"PARC TEST CALENDRIER"}],total:1}),"application/json");
@@ -186,6 +197,34 @@ try{
       console.log("Planning production",JSON.stringify({nom,status:rep.status,destination:destination.origin+destination.pathname,accesProtege,identique:accesProtege?null:source===readFileSync(local,"utf8"),marqueur:accesProtege?null:source.includes(marqueur),ancienConstructeur:accesProtege?null:source.includes("LCDP_FicheParc"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age"),etag:rep.headers.get("etag"),lastModified:rep.headers.get("last-modified")}));
     } catch(e) {console.log("Planning production",nom,String(e));}
   }
+  // Régression Fiche Parc : véritable bouton du tableau, réponse identique à la projection API.
+  await preparer("B_PARCS/FicheParc.html");
+  await page.evaluate(({origin})=>{
+    window.LCDP_urlAdmin=p=>new URL(String(p),origin+"/").href;
+    window.LCDP_urlPublic=window.LCDP_urlAdmin;
+    window.LCDP_urlObjet=p=>origin+"/OBJET/"+String(p).split("/").filter(Boolean).join("/");
+    window.SITE_CONFIG.workerParcAdminUrl=origin+"/test-parc";
+    window.SITE_CONFIG.membreUrl=window.LCDP_urlAdmin;
+  },{origin});
+  await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/FicheParc.js"});
+  const ouvrirFiche=page.getByRole("button",{name:"Afficher la fiche du parc BOUMOIS TEST",exact:true});
+  await ouvrirFiche.waitFor({state:"visible",timeout:10000});
+  assert.equal(await ouvrirFiche.locator("img").count(),1);
+  assert.match(await ouvrirFiche.locator("img").getAttribute("src"),/picto-presentation\.svg$/);
+  const lectureFiche=page.waitForResponse(r=>r.url().includes("/test-parc/edition-parc?")&&r.status()===200,{timeout:10000});
+  await ouvrirFiche.click();
+  const repFiche=await lectureFiche;
+  assert.equal(new URL(repFiche.url()).searchParams.get("idparc"),"11111111-2222-4333-8444-555555555555");
+  await page.locator("#lcdp-ficheparc-nom").waitFor({state:"visible",timeout:10000});
+  assert.equal(await page.locator("#lcdp-ficheparc-nom").textContent(),"BOUMOIS TEST");
+  assert.equal(await page.locator("#lcdp-ficheparc-liste").isVisible(),false);
+  assert.equal(new URL(page.url()).searchParams.get("idparc"),"11111111-2222-4333-8444-555555555555");
+  console.log("Fiche Parc : clic sur pictogramme, UUID transmis à edition-parc et aperçu du bon parc vérifiés.");
+  try {
+    const rep=await fetch("https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js",{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
+    const source=await rep.text(),destination=new URL(rep.url);
+    console.log("Fiche Parc production",JSON.stringify({status:rep.status,destination:destination.origin+destination.pathname,contentType:rep.headers.get("content-type"),identique:source===readFileSync(join(espace,"B_PARCS/FicheParc.js"),"utf8"),raccordement:source.includes("idparc: row.idparc || value"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age")}));
+  } catch(e) {console.log("Fiche Parc production : "+e.message);}
   // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
   await preparer("B_PARCS/PlanningParc.html");
   await page.evaluate(({origin})=>{
