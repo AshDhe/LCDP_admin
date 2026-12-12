@@ -1036,7 +1036,7 @@
       const contrat=await chargerContenuContractuel(),identite=contrat.contenu.identite_contractuelle,s=identite.signataire;
       const nom=[s.prenom,s.nom].filter(Boolean).join(" ");
       const avertissement=identite.lcdp.demo?" ATTENTION : les données juridiques de LCDP sont en mode démonstration ; ce document n’est pas destiné à une contractualisation réelle.":"";
-      if(!await demanderConfirmationVersion("Publier une version officielle ?","La publication concerne uniquement ce document du parc "+parcCgChoisi.parc+". Elle incorpore les deux parties et déclenche une demande de validation à "+nom+" ("+s.email+")."+avertissement))return;
+      if(!await demanderConfirmationVersion("Publier une version officielle ?","La publication concerne uniquement ce document du parc "+parcCgChoisi.parc+". Elle incorpore les deux parties, dont "+nom+", et transmet la demande de validation au responsable maître du parc."+avertissement))return;
       const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,empreinte_identite:contrat.empreinte_identite,...(propositionCg?{remplacer_id:propositionCg.id}:{})}});
       if(!CG_UUID(d.id)||d.idparc!==PARC_DOCUMENT||d.document_code!==CODE_DOCUMENT)throw Error("Publication du document du parc non confirmée.");
       await actualiserVersionsCgv();
