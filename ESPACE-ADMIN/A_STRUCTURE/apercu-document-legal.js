@@ -9,6 +9,7 @@
   const types={
     "convention-parc-cp":{titre:"Convention — Conditions particulières",parc:true,path:"/ESPACE-PARC/convention-parc.html",slot:"lcdp-convention-cp-contenu"},
     "convention-parc-cg":{titre:"Convention — Conditions générales",parc:true,path:"/ESPACE-PARC/convention-parc.html",slot:"lcdp-convention-cg-contenu"},
+    "convention-parc-annexes":{titre:"Convention — Annexes",parc:true,path:"/ESPACE-PARC/convention-parc.html",slot:"lcdp-convention-annexes-contenu"},
     "conditions-utilisation-parc":{titre:"Conditions d’utilisation",parc:true,path:"/ESPACE-PARC/conditions-utilisation-parc.html",slot:"lcdp-conditions-parc-contenu"},
     cgv:{titre:"CGV",membre:true,path:"/ESPACE-MEMBRE/cgv-lcdp.html",slot:"lcdp-cgv-contenu"},
     "reglement-app":{titre:"Règlement application",path:"/ESPACE-PUBLIC/reglement-app.html",slot:"lcdp-boxtext-reglement-app-slot"},
