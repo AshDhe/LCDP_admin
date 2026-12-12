@@ -7,16 +7,22 @@
   const CONDITIONS_PARC = document.body.hasAttribute("data-lcdp-conditions-parc");
   const CG_PARAMS=CONVENTION_CG?new URLSearchParams(location.search):null;
   const CG_PARC=CG_PARAMS?.get("idparc")||"";
+  const CP_PARAMS=CONVENTION_CP?new URLSearchParams(location.search):null;
+  const CP_INDIVIDUEL=CP_PARAMS?.has("idparc")===true;
+  const CP_PARC=CP_PARAMS?.get("idparc")||"";
+  const PARC_DOCUMENT=CG_PARC||CP_PARC;
+  const LIBELLE_REVISION=CP_INDIVIDUEL?"Révision CP":"Révision CG";
   const CG_REFERENCE=CONVENTION_CG&&!CG_PARC&&CG_PARAMS.get("referentiel")==="1";
   const CG_LISTE=CONVENTION_CG&&!CG_PARC&&!CG_REFERENCE;
   const CG_UUID=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
   let parcCgChoisi=null, listeCgOccupee=false, propositionCg=null;
   function cheminEditing(path){
-    if(!CONVENTION_CG||!CG_PARC)return path;
-    const base="/admin/convention-parc-cg";
-    if(path!==base&&!path.startsWith(base+"/"))throw Error("Chemin CG invalide.");
+    if(!CG_PARC&&!CP_INDIVIDUEL)return path;
+    if(!CG_UUID(PARC_DOCUMENT))throw Error("Identifiant de parc invalide.");
+    const base="/admin/"+CODE_DOCUMENT;
+    if(path!==base&&!path.startsWith(base+"/"))throw Error("Chemin documentaire invalide.");
     const u=new URL(path.replace(base,base+"/parc"),"https://admin.lacleduparc.fr");
-    u.searchParams.set("idparc",CG_PARC);return u.pathname+u.search;
+    u.searchParams.set("idparc",PARC_DOCUMENT);return u.pathname+u.search;
   }
   const CODE_DOCUMENT = CONVENTION_CP ? "convention-parc-cp" : CONVENTION_CG ? "convention-parc-cg" : CONDITIONS_PARC ? "conditions-utilisation-parc" : "mentions-legales";
   const TITRE_DOCUMENT = CONVENTION_CP ? "Convention — Conditions particulières" : CONVENTION_CG ? "Convention — Conditions générales" : CONDITIONS_PARC ? "Conditions d’utilisation" : "Mentions légales";
@@ -258,7 +264,9 @@
   }
 
   async function chargerDocument() {
-    return appelerJson("/admin/" + CODE_DOCUMENT, CG_PARC ? {method:"POST",body:{}} : {});
+    const d=await appelerJson("/admin/" + CODE_DOCUMENT, PARC_DOCUMENT ? {method:"POST",body:{}} : {});
+    if(CP_INDIVIDUEL&&(d.idparc!==CP_PARC||d.code!==CODE_DOCUMENT||!Array.isArray(d.brouillon?.blocs)))throw Error("Brouillon CP individualisé non confirmé. Aucune édition du référentiel commun.");
+    return d;
   }
 
   async function initialiserEditeur(data) {
@@ -298,7 +306,7 @@
     controleurEditeur = await moduleEditeur.initialiser({
       root: racine,
       blocs: data?.brouillon?.blocs,
-      brouillon: { code: CG_PARC ? CODE_DOCUMENT+":"+CG_PARC : CODE_DOCUMENT, version: data.version, sauvegardeAuto: true },
+      brouillon: { code: PARC_DOCUMENT ? CODE_DOCUMENT+":"+PARC_DOCUMENT : CODE_DOCUMENT, version: data.version, sauvegardeAuto: true },
       onChange: signalerModificationLocale
     });
 
@@ -311,7 +319,7 @@
     boutonVersion.type = "button";
     boutonVersion.className = "lcdp-button lcdp-button-orange";
     boutonVersion.setAttribute("data-cgv-creer-version","");
-    boutonVersion.textContent = CG_PARC ? "Enregistrer et envoyer pour validation" : CG_REFERENCE ? "Archiver une version du référentiel" : "Créer une version";
+    boutonVersion.textContent = CP_INDIVIDUEL ? "Publier une version officielle" : CG_PARC ? "Enregistrer et envoyer pour validation" : CG_REFERENCE ? "Archiver une version du référentiel" : "Créer une version";
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
     racine.prepend(barreVersion);
@@ -440,6 +448,7 @@
         const data = await appelerJson("/admin/" + CODE_DOCUMENT + "/brouillon", {
           method: "POST", body: { version, titre: TITRE_DOCUMENT, blocs }
         });
+        if (CP_INDIVIDUEL&&(data.idparc!==CP_PARC||data.code!==CODE_DOCUMENT))throw Error("Sauvegarde CP du parc non confirmée.");
         if (Number(data.version) !== version + 1 || !Array.isArray(data.brouillon?.blocs) ||
             JSON.stringify(data.brouillon.blocs.map(b => b.id)) !== JSON.stringify(blocs.map(b => b.id))) {
           throw new Error("Le Worker ne confirme pas la totalité du brouillon.");
@@ -508,6 +517,7 @@
     const d=await appelerJson(cgvBase+"/"+encodeURIComponent(id));
     const v=d.version, contenu=parCgv("[data-cgv-archive-contenu]");
     if(!v||!Array.isArray(v.contenu?.blocs))throw new Error("Archive officielle inexploitable.");
+    if(CP_INDIVIDUEL&&(v.id!==id||v.idparc!==CP_PARC||v.document_code!==CODE_DOCUMENT))throw Error("Archive CP du parc non confirmée.");
     contenu.replaceChildren();
     for(const bloc of v.contenu.blocs){
       const box=elementCgv("section","lcdp-component lcdp-boxtext");
@@ -517,7 +527,7 @@
       box.append(titre,texte); contenu.append(box);
     }
     appliquerRoutes(contenu);
-    parCgv("[data-cgv-archive-titre]").textContent=(CG_PARC?"Révision CG "+v.revision:v.nom)+" — "+dateCgv(v.datecreation);
+    parCgv("[data-cgv-archive-titre]").textContent=(PARC_DOCUMENT?LIBELLE_REVISION+" "+v.revision:v.nom)+" — "+dateCgv(v.datecreation);
     const panneau=parCgv("[data-cgv-archive]");panneau.hidden=false;
     panneau.scrollIntoView({behavior:"smooth",block:"start"});
   }
@@ -529,7 +539,7 @@
     finally{verrouillerActions(false);}
   }
   function afficherListeCgv(data) {
-    if(CG_PARC){afficherVersionsCgParc(data);return;}
+    if(PARC_DOCUMENT){afficherVersionsCgParc(data);return;}
     const liste=parCgv("[data-cgv-versions-liste]");
     liste.replaceChildren();
     const etat=parCgv("[data-cgv-versions-etat]");
@@ -570,14 +580,18 @@
     const travail=(async()=>{
       try{
         let data=await appelerJson(cgvBase);
-        if(data.initialisationNecessaire){
+        if(CP_INDIVIDUEL&&(data.idparc!==CP_PARC||data.document_code!==CODE_DOCUMENT))throw Error("Historique CP du parc non confirmé.");
+        if(!CP_INDIVIDUEL&&data.initialisationNecessaire){
           // Reprendre à l'identique l'ancienne publication, pas le brouillon courant.
           await appelerJson(cgvBase+"/initialiser",{method:"POST",body:{}});
           data=await appelerJson(cgvBase);
         }
         if(!Array.isArray(data.versions))throw new Error("Inventaire des versions inexploitable.");
         afficherListeCgv(data);
-        if(CG_PARC){
+        if(CP_INDIVIDUEL){
+          propositionCg=data.versions.find(v=>!v.valide_le&&!v.remplace_le)||null;
+          rendreDisponibiliteCgv(true);
+        }else if(CG_PARC){
           propositionCg=data.versions.find(v=>!v.valide_le&&!v.remplace_le)||null;
           const disponible=parcCgChoisi?.eligible===true;
           const b=parCgv("[data-cgv-creer-version]");
@@ -598,6 +612,7 @@
   }
   async function creerVersionCgv() {
     if(requeteEnCours||!documentCharge||!versionnementDisponible)return;
+    if(CP_INDIVIDUEL){await publierVersionCpParc();return;}
     if(CG_PARC){await creerVersionCgParc();return;}
     verrouillerActions(true);
     try{
@@ -900,19 +915,33 @@
     parCgv("[data-cgv-versions-etat]").textContent=data.versions.length?"Révisions archivées pour "+parcCgChoisi.parc+".":"Aucune révision officielle pour ce parc.";
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
-      card.append(elementCgv("h2","lcdp-boxtext__title","Révision CG "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?" — Remplacée le "+dateHeureCg(v.remplace_le):" — À valider")));
+      card.append(elementCgv("h2","lcdp-boxtext__title",LIBELLE_REVISION+" "+v.revision),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(v.valide_le?" — Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?" — Remplacée le "+dateHeureCg(v.remplace_le):" — À valider")));
       const actions=elementCgv("div","lcdp-editeur-contenu__ordre");
       actions.append(boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id))));
       actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
         const res=await fetch(endpointEditingAdmin()+cheminEditing(cgvBase+"/"+encodeURIComponent(v.id)+"/pdf"),{credentials:"include",cache:"no-store"});
         if(!res.ok||!String(res.headers.get("Content-Type")||"").startsWith("application/pdf"))throw Error("PDF indisponible.");
         const blob=await res.blob();if(!blob.size)throw Error("PDF vide.");
-        const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download="convention-parc-cg.pdf";
+        const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download=CODE_DOCUMENT+".pdf";
         document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
       })));
       card.append(actions);liste.append(card);
     }
     if(data.suite)liste.append(elementCgv("p","","Les 100 révisions les plus récentes sont affichées."));
+  }
+  async function publierVersionCpParc(){
+    verrouillerActions(true);
+    try{
+      lireDocumentLocal();
+      if(!await demanderConfirmationVersion("Publier une version officielle ?","La publication concerne uniquement les CP du parc "+parcCgChoisi.parc+". La rédaction seule ne modifie aucun statut."))return;
+      if(!await synchroniserBrouillon())return;
+      const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,...(propositionCg?{remplacer_id:propositionCg.id}:{})}});
+      if(!CG_UUID(d.id)||d.idparc!==CP_PARC||d.document_code!==CODE_DOCUMENT)throw Error("Publication CP du parc non confirmée.");
+      await actualiserVersionsCgv();
+      const msg=d.deja_creee?"Version officielle inchangée.":"Version officielle CP enregistrée.";
+      afficherStatus(msg,"saved");await afficherAlerte(msg);
+    }catch(error){const msg=String(error?.message||error);afficherStatus(msg,"error");await afficherAlerte(msg);}
+    finally{verrouillerActions(false);}
   }
   async function creerVersionCgParc(){
     verrouillerActions(true);
@@ -970,7 +999,19 @@
       }
     }
 
-    if(CONVENTION_CP){
+    if(CP_INDIVIDUEL){
+      // Aucun chargement de la liste d'invitations ou de l'éditeur commun dans ce contexte.
+      document.querySelector('[aria-label="Convention CP"]').hidden=true;
+      document.getElementById("lcdp-cp-membres").hidden=true;
+      document.getElementById("lcdp-cp-editeur").hidden=false;
+      if(!CG_UUID(CP_PARC))throw Error("Identifiant de parc invalide.");
+      const parcs=await chargerParcsCg();
+      parcCgChoisi=parcs.find(p=>p.idparc===CP_PARC);
+      if(!parcCgChoisi)throw Error("Ce parc n’est pas rattaché à un responsable maître.");
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=TITRE_DOCUMENT+" — "+parcCgChoisi.parc;
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La rédaction est sauvegardée automatiquement pour ce parc. Seule la publication explicite crée une version officielle.";
+      document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des versions officielles propres à ce parc.";
+    }else if(CONVENTION_CP){
       if(typeof window.LCDP_SIGNATURE_PARC?.initialiserCP!=="function")throw Error("Module de signatures CP indisponible.");
       window.LCDP_SIGNATURE_PARC.initialiserCP();
     }
