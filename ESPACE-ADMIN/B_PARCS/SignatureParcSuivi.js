@@ -14,6 +14,7 @@
     ["cp","convention-parc-cp","Conditions particulières"],
     ["annexes","convention-parc-annexes","Annexes"]
   ];
+  const classeActionRequise="lcdp-ui-badge lcdp-ui-badge--compact lcdp-ui-badge--action lcdp-ui-badge--amber";
   const schema=[
     ["parc","Parc"],["convention","Convention"],["cg","CG"],["cp","CP"],["annexes","Annexes"],["statut","Statut du parc"],
     ["signataire","Signataire"],["nomresp","Nom RESPARC"],["prenomresp","Prénom RESPARC"],["emailresp","E-mail RESPARC"],["dptmt","Département"]
@@ -72,7 +73,7 @@
     slot.replaceChildren(await fragment(window.LCDP_urlObjet("/HTMLBASE/02-footer.html")));
     slot.querySelectorAll("[data-site-href]").forEach(n=>n.href=n.dataset.space==="admin"?adm(n.dataset.siteHref):window.LCDP_urlPublic(n.dataset.siteHref));
   }
-  function action(t,fn,libelle){const b=elem("button",t,"lcdp-table-lecture-admin__cell-action");b.type="button";if(libelle)b.setAttribute("aria-label",libelle);b.addEventListener("click",fn);return b;}
+  function action(t,fn,libelle,classe="lcdp-table-lecture-admin__cell-action"){const b=elem("button",t,classe);b.type="button";if(libelle)b.setAttribute("aria-label",libelle);b.addEventListener("click",fn);return b;}
   function afficherLignes(rows,cols){
     const body=document.querySelector("#lcdp-table-lecture-admin-slot [data-lcdp-table-lecture-admin-body]"),f=document.createDocumentFragment();
     for(const p of rows){
@@ -86,7 +87,7 @@
           lien.setAttribute("aria-label","Éditer les "+libelle+" de "+p.parc+" — "+valeur(p,k));
           td.append(lien);
         }else if(k==="convention"&&actionConventionRequise(p)){
-          const b=elem("button","⚠ Action requise","lcdp-ui-badge lcdp-ui-badge--compact lcdp-ui-badge--action lcdp-ui-badge--amber");
+          const b=elem("button","⚠ Action requise",classeActionRequise);
           b.type="button";b.setAttribute("aria-label","Action requise — convention de "+p.parc);b.addEventListener("click",()=>ouvrir(p,b));td.append(b);
         }else if(k==="signataire"){
           const b=p.signataire?action(valeur(p,k),()=>ouvrirSignataire(p.idparc,b),"Fiche signataire de "+p.parc):elem("a","Renseigner","lcdp-link-secondary");
@@ -272,7 +273,7 @@
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
         if(a.invitation)etat.append(elem("p",({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
-        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const b=action("Relancer l’envoi",()=>reemettreLien(p,c,b),"Relancer l’envoi de la révision publiée des "+libelle.toLowerCase()+" de "+p.parc);etat.append(b);}
+        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const b=action("Relancer l’envoi",()=>reemettreLien(p,c,b),"Relancer l’envoi de la révision publiée des "+libelle.toLowerCase()+" de "+p.parc,classeActionRequise);etat.append(b);}
         if(a.invitation?.statut==="expiree"&&p.signataire){const b=action("Réémettre le lien",()=>reemettreLien(p,c,b),"Réémettre le lien expiré des "+libelle.toLowerCase()+" de "+p.parc);etat.append(elem("p","Les choix déjà enregistrés restent acquis pour cette version."),b);}
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
