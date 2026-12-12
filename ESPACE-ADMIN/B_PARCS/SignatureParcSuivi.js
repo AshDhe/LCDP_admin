@@ -165,7 +165,7 @@
     const form=el("signataire-form"),nature=form.elements.namedItem("nature");
     function adapter(){const morale=nature.value==="morale";for(const k of ["raison_sociale","forme_juridique"]){const n=form.elements.namedItem(k);n.disabled=!morale;n.parentElement.hidden=!morale;n.required=morale&&k==="raison_sociale";}form.elements.namedItem("qualite").required=morale;}
     nature.addEventListener("change",adapter);adapter();
-    ficheDate=s?.datemaj??null;form.hidden=false;
+    ficheDate=s?.datemaj??null;form.querySelector('[type="submit"]').disabled=false;form.hidden=false;
   }
   async function ouvrirSignataire(){
     if(!parcChoisi)return;
@@ -182,12 +182,13 @@
     ficheOccupee=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
       const d=await appelSignataire({idparc:p,action:"enregistrer",donnees,datemaj:ficheDate});
-      if(t!==ficheTicket||parcChoisi!==p)return;
       if(!d.signataire?.idsignataire||!d.signataire.datemaj)throw Error("Enregistrement non confirmé.");
-      afficherFiche(d.signataire);
       lignes=lignes.map(x=>x.idparc===p?{...x,signataire:d.signataire}:x);
+      tableau?.actualiser();
+      if(t!==ficheTicket||parcChoisi!==p)return;
+      afficherFiche(d.signataire);
       el("detail-identite").textContent="Département : "+texte(lignes.find(x=>x.idparc===p)?.dptmt)+" · Signataire : "+nomSignataire(d.signataire);
-      ficheEtat("Signataire enregistré.");tableau?.actualiser();
+      ficheEtat("Signataire enregistré.");
       const row=lignes.find(x=>x.idparc===p);if(row)note("Convention : "+etatConvention(row)+".");
     }catch(error){if(t===ficheTicket)ficheEtat(error.message,true);}
     finally{if(t===ficheTicket){ficheOccupee=false;submit.disabled=false;}}
