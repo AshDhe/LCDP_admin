@@ -11,12 +11,14 @@
   const CG_PARC=CG_PARAMS?.get("idparc")||"";
   const CP_PARAMS=CONVENTION_CP?new URLSearchParams(location.search):null;
   const CP_INDIVIDUEL=CP_PARAMS?.has("idparc")===true;
-  const ANNEXES_PARC=CONVENTION_ANNEXES?(new URLSearchParams(location.search).get("idparc")||""):"";
-  const DOCUMENT_INDIVIDUEL=CG_INDIVIDUEL||CP_INDIVIDUEL||CONVENTION_ANNEXES;
+  const ANNEXES_PARAMS=CONVENTION_ANNEXES?new URLSearchParams(location.search):null;
+  const ANNEXES_INDIVIDUEL=ANNEXES_PARAMS?.has("idparc")===true;
+  const ANNEXES_PARC=ANNEXES_PARAMS?.get("idparc")||"";
+  const DOCUMENT_INDIVIDUEL=CG_INDIVIDUEL||CP_INDIVIDUEL||ANNEXES_INDIVIDUEL;
   const PARC_DOCUMENT=CG_PARC||(CP_PARAMS?.get("idparc")||"")||ANNEXES_PARC;
   const LIBELLE_REVISION=CONVENTION_ANNEXES?"Révision des annexes":CP_INDIVIDUEL?"Révision CP":"Révision CG";
-  const CG_REFERENCE=CONVENTION_CG&&!CG_INDIVIDUEL&&CG_PARAMS.get("referentiel")==="1";
-  const CG_LISTE=CONVENTION_CG&&!CG_INDIVIDUEL&&!CG_REFERENCE;
+  const MODELE_CONVENTION=(CONVENTION_CG||CONVENTION_CP||CONVENTION_ANNEXES)&&!DOCUMENT_INDIVIDUEL;
+  const LIBELLE_MODELE=CONVENTION_ANNEXES?"Modèle Annexes":CONVENTION_CP?"Modèle CP":"Modèle CG";
   const CG_UUID=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
   let parcCgChoisi=null, listeCgOccupee=false, propositionCg=null;
   function cheminEditing(path){
@@ -312,9 +314,10 @@
     boutonVersion.type = "button";
     boutonVersion.className = "lcdp-button lcdp-button-orange";
     boutonVersion.setAttribute("data-cgv-creer-version","");
-    boutonVersion.textContent = DOCUMENT_INDIVIDUEL ? "Publier une version officielle" : CG_REFERENCE ? "Archiver une version du référentiel" : "Créer une version";
+    boutonVersion.textContent = (DOCUMENT_INDIVIDUEL||MODELE_CONVENTION) ? "Publier une version officielle" : "Créer une version";
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
+    if(DOCUMENT_INDIVIDUEL)barreVersion.append(boutonCgv("Importer le modèle officiel",importerModeleOfficiel));
     racine.prepend(barreVersion);
     slot.hidden = false;
   }
@@ -391,6 +394,7 @@
       );
     }
 
+    if(DOCUMENT_INDIVIDUEL&&documentCharge.source_modele_id)morceaux.push("Copie du modèle officiel, personnalisable pour ce parc");
     meta.textContent = morceaux.join(" — ");
     afficherHeureSauvegarde(documentCharge.datemaj);
   }
@@ -536,11 +540,11 @@
     const liste=parCgv("[data-cgv-versions-liste]");
     liste.replaceChildren();
     const etat=parCgv("[data-cgv-versions-etat]");
-    etat.textContent=CG_REFERENCE?(data.versions.length?"Archives du référentiel commun — aucune ne constitue une convention signée.":"Aucune version du référentiel archivée."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
+    etat.textContent=MODELE_CONVENTION?(data.applicable?"Modèle officiel disponible pour les nouvelles initialisations et les rappels volontaires.":"Aucun modèle officiel publié."):data.versions.length?(data.applicable?"Version applicable désignée.":"Aucune version applicable sélectionnée."):"Aucune version officielle créée.";
     for(const v of data.versions){
       const card=elementCgv("article","lcdp-editeur-contenu__bloc");
-      const actif=!CG_REFERENCE&&v.id===data.applicable;
-      card.append(elementCgv("h2","lcdp-boxtext__title",v.nom),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(actif?" — Version applicable":"")));
+      const actif=v.id===data.applicable;
+      card.append(elementCgv("h2","lcdp-boxtext__title",v.nom),elementCgv("p","lcdp-editeur-contenu__aide",dateCgv(v.datecreation)+(actif?(MODELE_CONVENTION?" — Modèle officiel actuel":" — Version applicable"):"")));
       const label=elementCgv("label","lcdp-editeur-contenu__titre-zone");
       label.append(elementCgv("span","lcdp-editeur-contenu__label","Nom de la version"));
       const input=elementCgv("input","lcdp-editeur-contenu__titre");input.type="text";input.maxLength=160;input.value=v.nom;label.append(input);
@@ -549,18 +553,18 @@
         boutonCgv("Renommer",()=>operationCgv(async()=>{const nom=input.value.trim();if(!nom)throw new Error("Nom de version obligatoire.");await appelerJson(cgvBase+"/"+v.id+"/renommer",{method:"POST",body:{nom}});await actualiserVersionsCgv();})),
         boutonCgv("Consulter",()=>operationCgv(()=>consulterVersionCgv(v.id)))
       );
-      if (CONDITIONS_PARC || CONVENTION_CG || CONVENTION_CP) actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
+      if (CONDITIONS_PARC || MODELE_CONVENTION) actions.append(boutonCgv("PDF",()=>operationCgv(async()=>{
         const res = await fetch(endpointEditingAdmin()+cgvBase+"/"+encodeURIComponent(v.id)+"/pdf",{credentials:"include",cache:"no-store"});
         if (!res.ok || !String(res.headers.get("Content-Type")||"").startsWith("application/pdf")) throw new Error("Export PDF indisponible.");
         const blob = await res.blob();
         if (!blob.size) throw new Error("PDF vide.");
         const url = URL.createObjectURL(blob);
         const lien = document.createElement("a");
-        lien.href=url; lien.download=CONVENTION_CP ? "convention-parc-cp.pdf" : CONVENTION_CG ? "convention-parc-cg.pdf" : "conditions-utilisation-parc.pdf";
+        lien.href=url; lien.download=CODE_DOCUMENT+".pdf";
         document.body.append(lien); lien.click(); lien.remove();
         setTimeout(()=>URL.revokeObjectURL(url),1000);
       })));
-      if(!CG_REFERENCE&&!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
+      if(!MODELE_CONVENTION&&!actif)actions.append(boutonCgv("Rendre applicable",()=>operationCgv(async()=>{
         if(!await demanderConfirmationVersion("Rendre cette version applicable ?",CONVENTION_CP ? "Cette version devient le cadre type de référence interne à l’administration." : "Cette version devient celle consultable sur le site."))return;
         await appelerJson(cgvBase+"/"+v.id+"/activer",{method:"POST",body:{}});
         await actualiserVersionsCgv();
@@ -603,12 +607,12 @@
     verrouillerActions(true);
     try{
       lireDocumentLocal();
-      if(!await demanderConfirmationVersion(CG_REFERENCE?"Archiver le référentiel commun ?":"Créer une version de ce document ?",CG_REFERENCE?"Le brouillon est archivé sans envoyer de demande de signature et sans modifier les conventions des parcs.":"Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
+      if(!await demanderConfirmationVersion(MODELE_CONVENTION?"Publier le modèle officiel ?":"Créer une version de ce document ?",MODELE_CONVENTION?"Cette publication rend le modèle disponible pour les nouvelles initialisations et les rappels volontaires. Elle ne modifie aucun dossier de parc, statut ou invitation.":"Le contenu de la rédaction est archivé dans une version indépendante. Il ne devient pas automatiquement applicable."))return;
       if(!await synchroniserBrouillon())return;
       const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version}});
       if(!d.id)throw new Error("Création de la version non confirmée.");
       await actualiserVersionsCgv();
-      const message=CG_REFERENCE?"Version du référentiel archivée.":"Version officielle créée.";
+      const message=MODELE_CONVENTION?"Modèle officiel publié. Aucun dossier de parc modifié.":"Version officielle créée.";
       afficherStatus(message,"saved");
       await afficherAlerte(message);
     }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
@@ -905,6 +909,24 @@
     }
     if(data.suite)liste.append(elementCgv("p","","Les 100 révisions les plus récentes sont affichées."));
   }
+  async function importerModeleOfficiel(){
+    if(requeteEnCours||!DOCUMENT_INDIVIDUEL||!documentCharge||!controleurEditeur)return;
+    verrouillerActions(true);
+    try{
+      if(!await demanderConfirmationVersion("Importer le modèle officiel ?","La dernière version officielle du modèle remplace uniquement la rédaction en cours de ce document pour "+parcCgChoisi.parc+". Les personnalisations du brouillon sont remplacées. Les archives, signatures et invitations existantes restent inchangées."))return;
+      if(!await synchroniserBrouillon())return;
+      const version=documentCharge.version;
+      const d=await appelerJson("/admin/"+CODE_DOCUMENT+"/modele",{method:"POST",body:{version,confirmation:true}});
+      if(d.idparc!==PARC_DOCUMENT||d.code!==CODE_DOCUMENT||d.version!==version+1||!CG_UUID(d.source_modele_id)||!Array.isArray(d.brouillon?.blocs))throw Error("Import du modèle non confirmé.");
+      annulerMinuteur();
+      documentCharge=d;modificationsLocales=false;conflitVersion=false;prochaineTentative=0;
+      controleurEditeur.definirBlocs(d.brouillon.blocs);
+      const secours=controleurEditeur.confirmerBrouillon(d.version,false);
+      actualiserMeta();
+      afficherStatus(secours?"Modèle officiel importé dans le brouillon. Aucune publication individuelle.":"Modèle officiel importé en base ; stockage de secours local indisponible.",secours?"saved":"error");
+    }catch(error){afficherStatus(String(error?.message||error),"error");await afficherAlerte(String(error?.message||error));}
+    finally{verrouillerActions(false);}
+  }
   async function publierVersionDocumentParc(){
     verrouillerActions(true);
     try{
@@ -926,41 +948,26 @@
 
     if (!autorise) return;
 
-    if(CONVENTION_CG){
-      if(CG_LISTE){
-        await Promise.all([initialiserBandeau(),initialiserMenuGauche()]);
-        document.getElementById("lcdp-cg-liste").hidden=false;
-        document.getElementById("lcdp-main-admin").hidden=false;
-        document.getElementById("lcdp-cg-actualiser").addEventListener("click",()=>actualiserListeCg());
-        await actualiserListeCg();
-        return;
-      }
-      document.getElementById("lcdp-cg-editeur").hidden=false;
-      const contexte=document.getElementById("lcdp-cg-contexte");
-      if(!CG_INDIVIDUEL){
-        contexte.textContent="Référentiel commun de rédaction — aucune demande de signature n’est déclenchée ici.";
-        document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Archives du référentiel commun. Elles ne constituent ni une convention signée ni une version applicable à un parc.";
-        document.querySelector('[data-cgv-onglet="versions"]').textContent="Versions archivées";
-        document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="Ce brouillon commun sert de base à la première ouverture de l’éditeur de chaque parc. Sa modification n’écrase pas les brouillons individualisés.";
-      }
+    if(CONVENTION_CG)document.getElementById("lcdp-cg-editeur").hidden=false;
+    if(CONVENTION_CP){
+      document.querySelector('[aria-label="Convention CP"]').hidden=true;
+      document.getElementById("lcdp-cp-membres").hidden=true;
+      document.getElementById("lcdp-cp-editeur").hidden=false;
     }
-
     if(DOCUMENT_INDIVIDUEL){
-      // Les CP et les annexes utilisent le même éditeur individualisé.
-      if(CP_INDIVIDUEL){
-        document.querySelector('[aria-label="Convention CP"]').hidden=true;
-        document.getElementById("lcdp-cp-membres").hidden=true;
-        document.getElementById("lcdp-cp-editeur").hidden=false;
-      }
       if(!CG_UUID(PARC_DOCUMENT))throw Error("Identifiant de parc invalide.");
       parcCgChoisi=await chargerParcSignature(PARC_DOCUMENT);
       if(CG_INDIVIDUEL)document.getElementById("lcdp-cg-contexte").textContent="Parc : "+parcCgChoisi.parc+" — CG individualisées.";
-      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent="Rédaction — "+parcCgChoisi.parc;
-      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La rédaction est sauvegardée automatiquement pour ce parc. Seule la publication officielle déclenche une demande de validation au signataire contractuel.";
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=TITRE_DOCUMENT+" — "+parcCgChoisi.parc;
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La première ouverture importe le modèle officiel. La rédaction reste propre à ce parc. Seule la publication individuelle déclenche une demande de validation.";
       document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des versions officielles propres à ce parc.";
-    }else if(CONVENTION_CP){
-      if(typeof window.LCDP_SIGNATURE_PARC?.initialiserCP!=="function")throw Error("Module de signatures CP indisponible.");
-      window.LCDP_SIGNATURE_PARC.initialiserCP();
+    }else if(MODELE_CONVENTION){
+      document.title=LIBELLE_MODELE+" - Administration - La Clé du Parc";
+      if(CONVENTION_CG)document.getElementById("lcdp-cg-contexte").textContent="Modèle autonome — aucune demande de signature n’est déclenchée ici.";
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=LIBELLE_MODELE;
+      document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent="La publication rend le modèle officiel disponible. Elle ne modifie aucun parc ni dossier Signature.";
+      document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__titre").textContent=LIBELLE_MODELE+" — Versions officielles";
+      document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique autonome du modèle. La version officielle actuelle sert aux premières initialisations et aux rappels volontaires.";
     }
 
     const [data] = await Promise.all([
@@ -1015,7 +1022,6 @@
       if(etat&&etat.textContent==="Chargement…")etat.textContent=String(error?.message||"Initialisation CP indisponible.");
     }
 
-    if(CG_LISTE){const etat=document.getElementById("lcdp-cg-etat");if(etat){document.getElementById("lcdp-cg-liste").hidden=false;etat.textContent=String(error?.message||"Liste indisponible.");}}
     if (loading) {
       loading.textContent = String(
         error?.message ||
