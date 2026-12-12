@@ -108,7 +108,16 @@
     const chemin = normaliserCheminPage(window.location.pathname);
     if (!/^\/ESPACE-ADMIN\/[BCD]_[^/]+\/[^/]+\.html$/i.test(chemin)) return;
     const main = document.getElementById("lcdp-main-admin");
-    const contenu = main?.querySelector(".lcdp-admin-page-content") ||
+    const titreHtml = main?.querySelector("[data-lcdp-titre-page-admin]");
+    const estDansPanneauMasque = element => {
+      for (let noeud = element; noeud && noeud !== main; noeud = noeud.parentElement) {
+        if (noeud.hidden) return true;
+      }
+      return false;
+    };
+    const contenu = (titreHtml && !estDansPanneauMasque(titreHtml) ? titreHtml.parentElement : null) ||
+      [...(main?.querySelectorAll(".lcdp-admin-page-content") || [])]
+        .find(element => !estDansPanneauMasque(element)) ||
       main?.querySelector(".lcdp-page-container");
     if (!contenu) return;
 
