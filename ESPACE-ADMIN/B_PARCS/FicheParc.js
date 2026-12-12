@@ -180,7 +180,10 @@
     const dessiner = () => {
       tbody.querySelectorAll(".lcdp-table-lecture-admin__cell-action").forEach(bouton => {
         if (bouton.dataset.ficheparcIcone === "oui") return;
-        const nom = bouton.closest("tr")?.cells?.[1]?.textContent?.trim() || "sélectionné";
+        const entetes = tableSlot.querySelector("[data-lcdp-table-lecture-admin-head]");
+        const indexNom = Array.from(entetes?.cells || []).findIndex(cellule =>
+          (cellule.querySelector("span")?.textContent || cellule.textContent).trim() === "Nom du parc");
+        const nom = bouton.closest("tr")?.cells?.[indexNom]?.textContent?.trim() || "sélectionné";
         const icone = document.createElement("img");
         icone.src = urlObjet("/IMAG/PICTO/picto-presentation.svg");
         icone.alt = "";
