@@ -241,10 +241,21 @@ try{
   await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/PlanningParc.js"});
   const parcPlanning=page.getByRole("button",{name:/PARC TEST CALENDRIER/});
   await parcPlanning.waitFor({state:"visible",timeout:10000});
+  const tablePlanning=page.locator("#lcdp-planning-parc-table-slot");
+  const tableauAvant=await tablePlanning.boundingBox();
   await parcPlanning.click();
   const mois=page.locator("#lcdp-planifier-calendrier-slot [data-lcdp-box-calendrier-mois]");
   await mois.waitFor({state:"visible",timeout:10000});
   assert.equal(await mois.getAttribute("role"),"region");
+  const dialogue=page.getByRole("dialog",{name:"Consultation du planning du parc"});
+  assert.equal(await dialogue.count(),1);
+  assert.equal(await tablePlanning.isVisible(),true,"Le tableau ADMIN doit rester visible");
+  assert.equal(await page.locator("#lcdp-main-admin").evaluate(n=>n.closest(".lcdp-site-page").inert),true);
+  const tableauPendant=await tablePlanning.boundingBox();
+  assert.ok(tableauAvant&&tableauPendant&&Math.abs(tableauAvant.x-tableauPendant.x)<2&&Math.abs(tableauAvant.y-tableauPendant.y)<2&&Math.abs(tableauAvant.width-tableauPendant.width)<2,"Le tableau ne doit pas être déplacé par PLANIFIER");
+  assert.equal(await dialogue.evaluate(n=>getComputedStyle(n).position),"fixed");
+  assert.match(await dialogue.evaluate(n=>getComputedStyle(n).backgroundColor),/^rgba\(/);
+  assert.equal(await dialogue.evaluate(n=>document.elementFromPoint(10,10)===n),true,"Le calque doit couvrir le tableau sans le masquer");
   assert.equal(await page.locator("[data-lcdp-box-shift-detail-parc]").count(),0);
   assert.equal(await page.locator(".lcdp-planifier-wrapper").count(),1);
   assert.equal(await mois.locator(".lcdp-planifier-entete-photo[data-lcdp-parc-selectionne] img").count(),1);
@@ -276,6 +287,7 @@ try{
   const detail=page.locator("#lcdp-planifier-jour-overlay-slot [data-lcdp-box-calendrier-jour]");
   await detail.waitFor({state:"visible",timeout:10000});
   assert.equal(await mois.isVisible(),false);
+  assert.equal(await tablePlanning.isVisible(),true);
   assert.equal(await detail.locator(".lcdp-planifier-entete-photo img").count(),1);
   const horaire=detail.locator("[data-lcdp-card-heure-jour]");
   assert.equal(await horaire.count(),1);
@@ -289,7 +301,14 @@ try{
   await mois.locator("[data-lcdp-calendrier-mois-close]").click();
   assert.equal(await mois.count(),0);
   assert.equal(await parcPlanning.isVisible(),true);
-  console.log("Planning Parc : même constructeur des objets PLANIFIER, filtres, jauges, horaires en lecture seule et retour au tableau vérifiés.");
+  assert.equal(await dialogue.count(),0);
+  assert.equal(await page.locator("#lcdp-main-admin").evaluate(n=>n.closest(".lcdp-site-page").inert),false);
+  assert.equal(await parcPlanning.evaluate(n=>document.activeElement===n),true);
+  await parcPlanning.click();
+  await mois.waitFor({state:"visible"});
+  await page.keyboard.press("Escape");
+  assert.equal(await dialogue.count(),0);
+  console.log("Planning Parc : objets PLANIFIER inchangés, tableau visible en arrière-plan, fermeture et restitution du focus vérifiées.");
   const rel="B_PARCS/statutparc.html";
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{

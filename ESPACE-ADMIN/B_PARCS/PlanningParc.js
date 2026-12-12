@@ -355,19 +355,34 @@
     if (!parc.idparc) throw new Error("Identifiant du parc absent de la ligne.");
     fermerPlanningParc();
     const admin=document.getElementById("lcdp-main-admin").closest(".lcdp-site-page");
+    const calque=element("div","lcdp-box-dialogue-bouton");
+    calque.setAttribute("role","dialog");
+    calque.setAttribute("aria-modal","true");
+    calque.setAttribute("aria-label","Consultation du planning du parc");
+    calque.tabIndex=-1;
     const contenu=element("div","lcdp-site-page lcdp-app-wrapper lcdp-planifier-wrapper");
+    calque.append(contenu);
     contenu.innerHTML='<main class="lcdp-site-main"><section class="lcdp-page-section lcdp-box-workflow-planning" aria-label="Consultation du planning du parc" data-lcdp-workflow-planning><div class="lcdp-page-container"><div class="lcdp-page-content lcdp-page-content--avec-entete lcdp-stack-large"><div id="lcdp-planifier-calendrier-slot" aria-label="Planning mensuel"></div><div id="lcdp-planifier-jour-overlay-slot" aria-label="Horaires du parc" hidden></div></div></div></section></main>';
-    const etat={parc,admin,contenu,mensuel:contenu.querySelector("#lcdp-planifier-calendrier-slot"),journalier:contenu.querySelector("#lcdp-planifier-jour-overlay-slot"),
+    const etat={parc,admin,calque,contenu,adminInert:admin.inert,mensuel:contenu.querySelector("#lcdp-planifier-calendrier-slot"),journalier:contenu.querySelector("#lcdp-planifier-jour-overlay-slot"),
       focusInitial:document.activeElement,bodyClasses:document.body.className,cssAttribut:document.documentElement.getAttribute("data-lcdp-css"),
       pretInitial:document.documentElement.classList.contains("lcdp-planifier-pret"),
       scroll:window.scrollY,filtres:new Set(presentation().definitionsAutorisationsPlanifier().map(d=>d[0])),generation:0,jours:[]};
-    etat.gererEchap=event=>{if(event.key!=="Escape")return;event.preventDefault();if(!etat.journalier.hidden)fermerVueJour(etat);else fermerPlanningParc();};
+    etat.gererEchap=event=>{
+      if(event.key==="Escape"){event.preventDefault();if(!etat.journalier.hidden)fermerVueJour(etat);else fermerPlanningParc();return;}
+      if(event.key!=="Tab")return;
+      const actifs=Array.from(calque.querySelectorAll("button:not(:disabled),input:not(:disabled),a[href],[tabindex='0']")).filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=="hidden");
+      if(!actifs.length){event.preventDefault();calque.focus();return;}
+      const premier=actifs[0],dernier=actifs.at(-1),focus=document.activeElement;
+      if(!actifs.includes(focus)||(event.shiftKey&&focus===premier)||(!event.shiftKey&&focus===dernier)){event.preventDefault();(event.shiftKey?dernier:premier).focus();}
+    };
+    calque.addEventListener("click",event=>{if(event.target===calque)fermerPlanningParc();});
     planningOuvert=etat;
-    admin.classList.add("lcdp-hidden");
-    document.body.className="lcdp-app-page lcdp-page-reserver";
+    admin.inert=true;
+    document.body.classList.add("lcdp-page-reserver");
     document.documentElement.setAttribute("data-lcdp-css",classesCssPlanifier);
     etat.mensuel.append(element("p","lcdp-boxtext__paragraph","Chargement du planning…"));
-    document.body.append(contenu);
+    document.body.append(calque);
+    calque.focus({preventScroll:true});
     document.documentElement.classList.add("lcdp-planifier-pret");
     document.addEventListener("keydown",etat.gererEchap);
     try {
@@ -495,12 +510,12 @@
   function fermerPlanningParc() {
     const etat=planningOuvert;if(!etat)return;
     ++etat.generation;planningOuvert=null;
-    document.removeEventListener("keydown",etat.gererEchap);etat.contenu.remove();
+    document.removeEventListener("keydown",etat.gererEchap);etat.calque.remove();
     document.body.className=etat.bodyClasses;
     if(etat.cssAttribut===null)document.documentElement.removeAttribute("data-lcdp-css");
     else document.documentElement.setAttribute("data-lcdp-css",etat.cssAttribut);
     document.documentElement.classList.toggle("lcdp-planifier-pret",etat.pretInitial);
-    etat.admin.classList.remove("lcdp-hidden");
+    etat.admin.inert=etat.adminInert;
     window.scrollTo(0,etat.scroll);etat.focusInitial?.focus({preventScroll:true});
   }
 
