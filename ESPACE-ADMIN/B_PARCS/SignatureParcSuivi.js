@@ -229,13 +229,14 @@
   async function reemettreLien(p,c,b){
     if(reemissionEnCours||parcChoisi!==p.idparc)return;
     const v=c.proposition;
-    if(!v||v.invitation?.statut!=="expiree")return;
+    if(!v||!["expiree","a_envoyer"].includes(v.invitation?.statut))return;
+    const premierEnvoi=v.invitation.statut==="a_envoyer";
     reemissionEnCours=true;b.disabled=true;
     const t=ticket;
-    note("Réémission du lien au responsable maître du parc…");
+    note(premierEnvoi?"Envoi de la révision publiée au responsable maître du parc…":"Réémission du lien au responsable maître du parc…");
     try{
       const payload={idparc:p.idparc,idversion:v.id,document_code:c.code};
-      const r=await fetch(api+"/parcs/signatures/renvoi",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
+      const r=await fetch(api+"/parcs/signatures/"+(premierEnvoi?"envoi":"renvoi"),{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
       const d=await r.json().catch(()=>null);
       if(r.status===401){location.replace(adm("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
       if(!r.ok||d?.success!==true)throw Error(d?.message||"Réémission non confirmée.");
@@ -246,8 +247,9 @@
       lignes=lignes.map(x=>x.idparc===ligne.idparc?ligne:x);tableau?.actualiser();
       if(t!==ticket||parcChoisi!==p.idparc)return;
       afficherDetail(ligne);
-      if(d.statut!=="envoyee"||d.expedition!==true){note("Réémission non confirmée. Vérifiez le suivi avant une nouvelle action.",true);return;}
-      note("Nouveau lien envoyé au responsable maître, valable 72 heures. Les choix enregistrés sont conservés.");
+      const suivi=ligne.composants.find(x=>x.code===c.code)?.proposition;
+      if(d.statut!=="envoyee"||suivi?.id!==v.id||suivi.invitation?.statut!=="envoyee"||(!premierEnvoi&&d.expedition!==true)){note("Envoi non confirmé. Vérifiez le suivi avant une nouvelle action.",true);return;}
+      note(premierEnvoi?"Invitation envoyée au responsable maître, valable 72 heures. Révision inchangée.":"Nouveau lien envoyé au responsable maître, valable 72 heures. Les choix enregistrés sont conservés.");
     }catch(e){if(t===ticket&&parcChoisi===p.idparc)note(e.message+" Actualisez le suivi avant toute nouvelle tentative.",true);}
     finally{reemissionEnCours=false;b.disabled=false;}
   }
@@ -266,6 +268,7 @@
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
         if(a.invitation)etat.append(elem("p",({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
+        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const b=action("Envoyer l’invitation",()=>reemettreLien(p,c,b),"Envoyer la révision publiée des "+libelle.toLowerCase()+" de "+p.parc);etat.append(b);}
         if(a.invitation?.statut==="expiree"&&p.signataire){const b=action("Réémettre le lien",()=>reemettreLien(p,c,b),"Réémettre le lien expiré des "+libelle.toLowerCase()+" de "+p.parc);etat.append(elem("p","Les choix déjà enregistrés restent acquis pour cette version."),b);}
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
