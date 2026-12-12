@@ -44,9 +44,8 @@ const server=createServer((req,res)=>{
   }
   if(u.pathname==="/test-parc/edition-parc"){
     if(u.searchParams.get("idparc")!==idFicheTest)return send(400,JSON.stringify({success:false,message:"Identifiant invalide"}),"application/json");
-    return send(200,JSON.stringify({success:true,parc:{idparc:idFicheTest,nom:"BOUMOIS TEST",dptmt:"49",statut:"prepa",accesfiche:{}}}),"application/json");
+    return send(200,JSON.stringify({success:true,parc:{idparc:idFicheTest,nom:"BOUMOIS TEST",dptmt:"49",statut:"prepa",prez:"Présentation de test du parc.",exterieur:"Description de test des extérieurs.",accesfiche:{entree:"Entrée de test."},photoseditorial:{}}}),"application/json");
   }
-  if(u.pathname==="/ESPACE-PARC/rubrique-parc.js")return send(200,'window.LCDP_RUBRIQUES_PARC={vues:[{id:"presentation",cle:"presentation",label:"Présentation",libelle:"Présentation",titre:"Présentation"}],rendreVue:async()=>true};',"text/javascript");
   if(u.pathname==="/test-data/read" && u.searchParams.get("resource")==="parcs-planning-lecture"){
     const columns=[{key:"dptmt",label:"Dptmt"},{key:"nom",label:"Parc"}];
     return send(200,JSON.stringify({success:true,columns,rows:[{idparc:"parc-test",dptmt:"49",nom:"PARC TEST CALENDRIER"}],total:1}),"application/json");
@@ -215,15 +214,22 @@ try{
   await ouvrirFiche.click();
   const repFiche=await lectureFiche;
   assert.equal(new URL(repFiche.url()).searchParams.get("idparc"),"11111111-2222-4333-8444-555555555555");
-  await page.locator("#lcdp-ficheparc-nom").waitFor({state:"visible",timeout:10000});
-  assert.equal(await page.locator("#lcdp-ficheparc-nom").textContent(),"BOUMOIS TEST");
+  const ficheCommune=page.locator("#lcdp-ficheparc-contenu [data-lcdp-box-fiche-parc]");
+  await ficheCommune.waitFor({state:"visible",timeout:20000});
+  assert.match(await ficheCommune.locator("[data-lcdp-fiche-parc-title]").textContent(),/BOUMOIS TEST/i);
+  assert.match(await ficheCommune.locator("[data-lcdp-fiche-parc-presentation]").textContent(),/Présentation de test du parc/);
+  assert.equal(await page.locator("#lcdp-ficheparc-contenu [data-lcdp-wraper-onglets], #lcdp-ficheparc-contenu [role=tablist], #lcdp-ficheparc-contenu [role=tab]").count(),0);
+  assert.equal(await ficheCommune.locator("[data-lcdp-fiche-parc-action-planifier], [data-lcdp-fiche-parc-action-partager]").count(),0);
   assert.equal(await page.locator("#lcdp-ficheparc-liste").isVisible(),false);
   assert.equal(new URL(page.url()).searchParams.get("idparc"),"11111111-2222-4333-8444-555555555555");
-  console.log("Fiche Parc : clic sur pictogramme, UUID transmis à edition-parc et aperçu du bon parc vérifiés.");
+  await page.locator("#lcdp-ficheparc-retour").click();
+  await ouvrirFiche.waitFor({state:"visible",timeout:10000});
+  assert.equal(await ficheCommune.count(),0);
+  console.log("Fiche Parc : clic, données autorisées, constructeur PUBLIC réel, absence d’onglets et retour à la liste vérifiés.");
   try {
     const rep=await fetch("https://admin.lacleduparc.fr/ESPACE-ADMIN/B_PARCS/FicheParc.js",{headers:{"Cache-Control":"no-cache"},signal:AbortSignal.timeout(10000)});
     const source=await rep.text(),destination=new URL(rep.url);
-    console.log("Fiche Parc production",JSON.stringify({status:rep.status,destination:destination.origin+destination.pathname,contentType:rep.headers.get("content-type"),identique:source===readFileSync(join(espace,"B_PARCS/FicheParc.js"),"utf8"),raccordement:source.includes("idparc: row.idparc || value"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age")}));
+    console.log("Fiche Parc production",JSON.stringify({status:rep.status,destination:destination.origin+destination.pathname,contentType:rep.headers.get("content-type"),identique:source===readFileSync(join(espace,"B_PARCS/FicheParc.js"),"utf8"),constructeurCommun:source.includes("LCDP_FicheParc.monterPageDansConteneur"),onglets:source.includes("05-wraper-onglets"),cache:rep.headers.get("cf-cache-status"),age:rep.headers.get("age")}));
   } catch(e) {console.log("Fiche Parc production : "+e.message);}
   // Régression Planning Parc : ouverture réelle via la ligne de tableau, avec données de test.
   await preparer("B_PARCS/PlanningParc.html");
