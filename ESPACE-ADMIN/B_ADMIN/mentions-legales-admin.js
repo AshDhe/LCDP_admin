@@ -319,21 +319,42 @@
     boutonVersion.disabled = true;
     barreVersion.append(espace,boutonVersion);
     if(DOCUMENT_INDIVIDUEL){
-      barreVersion.append(boutonCgv("Comparer avec le modèle officiel actuel",ouvrirRapprochement),boutonCgv("Télécharger le PDF en projet",previsualiserPdfConvention));
+      const comparer=boutonCgv("Comparer avec le modèle officiel actuel",ouvrirRapprochement);
+      const pdf=boutonCgv("Télécharger le PDF en projet",previsualiserPdfConvention);
+      barreVersion.append(comparer,pdf);
       const reference=elementCgv("p","lcdp-editeur-contenu__aide","Référence du modèle : lecture en cours…");reference.setAttribute("data-cgv-source-modele","");reference.setAttribute("role","status");
       const panneau=elementCgv("section","lcdp-editeur-contenu__bloc");panneau.setAttribute("data-cgv-rapprochement","");panneau.hidden=true;
       racine.prepend(barreVersion,reference,panneau);
       if(ANNEXES_INDIVIDUEL){
-        const dossier=elementCgv("section","lcdp-component lcdp-boxtext");
+        const dossier=elementCgv("section");
+        dossier.setAttribute("aria-label","Dossier numérique des annexes");
         dossier.hidden=true;
+        const enteteRedaction=racine.querySelector("[data-lcdp-editeur-ajouter]")?.parentElement;
+        const blocsRedaction=racine.querySelector("[data-lcdp-editeur-blocs]");
+        if(!enteteRedaction||!blocsRedaction)throw Error("Structure de rédaction indisponible.");
+        const commandesRedaction=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+        const commandesPublication=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+        barreVersion.replaceChildren(commandesRedaction,commandesPublication);
         const ouvrir=boutonCgv("Dossier numérique des annexes",async()=>{
-          dossier.hidden=!dossier.hidden;if(dossier.hidden)return;
-          if(ouvrir.disabled)return;ouvrir.disabled=true;
+          if(ouvrir.disabled||requeteEnCours)return;
+          if(!dossier.hidden){
+            if(controleurDossierAnnexes&&!controleurDossierAnnexes.peutQuitter())return;
+            dossier.hidden=true;enteteRedaction.hidden=false;blocsRedaction.hidden=false;comparer.hidden=false;
+            ouvrir.textContent="Dossier numérique des annexes";
+            return;
+          }
+          ouvrir.disabled=true;
           try{
-            await monterDossierAnnexesAdmin(dossier);
+            if(!await synchroniserBrouillon())return;
+            panneau.hidden=true;enteteRedaction.hidden=true;blocsRedaction.hidden=true;comparer.hidden=true;
+            dossier.hidden=false;ouvrir.textContent="Retour à la rédaction";
+            controleurDossierAnnexes=null;
+            controleurDossierAnnexes=await monterDossierAnnexesAdmin(dossier);
           }catch(e){dossier.textContent=e.message||"Dossier indisponible.";}finally{ouvrir.disabled=false;}
-        });
-        barreVersion.append(ouvrir);racine.insertBefore(dossier,panneau);
+        },true);
+        commandesRedaction.append(ouvrir,comparer);
+        commandesPublication.append(pdf,boutonVersion);
+        racine.insertBefore(dossier,panneau);
       }
     }else racine.prepend(barreVersion);
     slot.hidden = false;
@@ -643,6 +664,7 @@
     finally{verrouillerActions(false);}
   }
 
+  let controleurDossierAnnexes=null;
   async function monterDossierAnnexesAdmin(zone){
     if(!ANNEXES_INDIVIDUEL||!CG_UUID(PARC_DOCUMENT))throw Error("Dossier individuel non confirmé.");
     await chargerModuleAnnexes();
@@ -652,13 +674,16 @@
     if(!fiche||!window.LCDP_creerFormulaire)throw Error("Formulaire Signataire indisponible.");
     const api=String(config.workerAdminDataUrl||config.WORKER_ADMIN_DATA_URL||window.ADMIN_CONFIG?.API_ADMIN_DATA||"").replace(/\/+$/,"");
     const appel=body=>fiche.appel(api,{idparc:PARC_DOCUMENT,...body},redirigerConnexion);
-    const zoneFiche=elementCgv("section","lcdp-component lcdp-boxtext"),zoneForm=elementCgv("div"),etat=elementCgv("p");
+    const zoneFiche=elementCgv("div"),zoneForm=elementCgv("div"),etat=elementCgv("p","lcdp-note");
     const zoneRubriques=elementCgv("div");
+    let controleurRubriques=null;
     etat.setAttribute("role","status");etat.setAttribute("aria-live","polite");
     let signataire=null,occupe=false;
     const ouvrir=boutonCgv("Renseigner le signataire",()=>void afficherFiche());
-    zoneFiche.append(elementCgv("h2","lcdp-boxtext__title","Signataire"),ouvrir,etat,zoneForm);
-    zone.replaceChildren(zoneFiche,zoneRubriques);
+    const commandesFiche=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+    commandesFiche.append(ouvrir);
+    zoneFiche.append(commandesFiche,zoneForm);
+    zone.replaceChildren(etat,zoneFiche,zoneRubriques);
     async function lireFiche(){
       const suivi=await chargerParcSignature(PARC_DOCUMENT);
       const d=await appel({action:"lire"});
@@ -668,26 +693,27 @@
     }
     async function afficherRubriques(){
       if(!signataire){zoneRubriques.replaceChildren();return;}
-      try{await window.LCDP_ANNEXES_DOSSIER.monter({zone:zoneRubriques,admin:true,requete:requeteAnnexes});}
-      catch(e){zoneRubriques.textContent=e.message||"Dossier indisponible.";}
+      zoneFiche.hidden=true;zoneRubriques.hidden=false;
+      try{controleurRubriques=await window.LCDP_ANNEXES_DOSSIER.monter({zone:zoneRubriques,admin:true,requete:requeteAnnexes,ouvrirSignataire:afficherFiche});}
+      catch(e){zoneRubriques.textContent=e.message||"Dossier indisponible.";zoneFiche.hidden=false;commandesFiche.hidden=false;}
     }
     async function afficherFiche(){
-      if(occupe||requeteEnCours)return;
+      if(occupe||requeteEnCours||controleurRubriques?.peutQuitter?.()===false)return;
       occupe=true;ouvrir.disabled=true;etat.textContent="Chargement du signataire…";
       try{
         await lireFiche();
         const verrouille=parcCgChoisi.statut_convention==="valide";
         const conteneur=elementCgv("div");
-        const form=await fiche.monter(conteneur,{signataire,parc:parcCgChoisi.parc,verrouille});
+        const form=await fiche.monter(conteneur,{signataire,parc:parcCgChoisi.parc,verrouille,compact:false});
         zoneForm.replaceChildren(...conteneur.childNodes);
-        zoneRubriques.hidden=true;ouvrir.hidden=true;
+        zoneRubriques.hidden=true;zoneFiche.hidden=false;commandesFiche.hidden=true;
         etat.textContent=verrouille?"Convention validée — fiche verrouillée.":"";
         const fermer=form.querySelector("#lcdp-signature-signataire-fermer");
         fermer.addEventListener("click",()=>{
           if(occupe)return;
-          zoneForm.replaceChildren();ouvrir.hidden=false;zoneRubriques.hidden=false;
-          etat.textContent=signataire?"Signataire enregistré dans le dossier.":"Renseignez le signataire pour constituer le dossier.";
-          ouvrir.focus();
+          zoneForm.replaceChildren();commandesFiche.hidden=false;zoneFiche.hidden=Boolean(signataire);zoneRubriques.hidden=!signataire;
+          etat.textContent=signataire?"":"Renseignez le signataire pour constituer le dossier.";
+          if(signataire)zoneRubriques.querySelector("h2")?.focus({preventScroll:true});else ouvrir.focus();
         });
         if(!verrouille)form.addEventListener("submit",async e=>{
           e.preventDefault();
@@ -699,8 +725,8 @@
             const d=await appel({action:"enregistrer",donnees,datemaj:signataire?.datemaj??null});
             if(!CG_UUID(d.signataire?.idsignataire)||!d.signataire.datemaj)throw Error("Enregistrement non confirmé.");
             signataire=d.signataire;parcCgChoisi={...parcCgChoisi,signataire};
-            zoneForm.replaceChildren();ouvrir.hidden=false;ouvrir.textContent="Fiche signataire";
-            zoneRubriques.hidden=false;etat.textContent="Signataire enregistré. La rubrique Signataire du dossier est actualisée.";
+            zoneForm.replaceChildren();commandesFiche.hidden=false;ouvrir.textContent="Fiche signataire";
+            zoneFiche.hidden=true;zoneRubriques.hidden=false;etat.textContent="Signataire enregistré. La rubrique Signataire du dossier est actualisée.";
             sauvegarde=true;
           }catch(e){etat.textContent=e.message||"Enregistrement non confirmé.";}
           finally{occupe=false;verrouillerActions(false);}
@@ -710,8 +736,13 @@
       finally{occupe=false;ouvrir.disabled=false;}
     }
     await lireFiche();
-    if(signataire){etat.textContent="Signataire enregistré dans le dossier.";await afficherRubriques();}
+    if(signataire){await afficherRubriques();}
     else await afficherFiche();
+    return Object.freeze({peutQuitter(){
+      if(occupe){etat.textContent="Enregistrement en cours.";return false;}
+      if(zoneForm.childNodes.length){etat.textContent="Enregistrez ou fermez le formulaire Signataire.";return false;}
+      return controleurRubriques?.peutQuitter?.()!==false;
+    }});
   }
 
   let moduleAnnexes=null;
@@ -1130,6 +1161,7 @@
     finally{verrouillerActions(false);}
   }
   async function publierVersionDocumentParc(){
+    if(ANNEXES_INDIVIDUEL&&controleurDossierAnnexes?.peutQuitter()===false)return;
     verrouillerActions(true);
     try{
       lireDocumentLocal();
