@@ -181,7 +181,7 @@
     return true;
   }
   async function ouvrirSignataire(){
-    if(!parcChoisi)return;
+    if(!parcChoisi||ficheOccupee)return;
     const p=parcChoisi,t=++ficheTicket;ficheParc=p;ficheOccupee=false;
     el("signataire-zone").hidden=false;el("signataire-slot").replaceChildren();ficheEtat("Chargement…");
     try{const d=await appelSignataire({idparc:p,action:"lire"});if(t!==ficheTicket||parcChoisi!==p)return;if(!await afficherFiche(d.signataire,t))return;ficheEtat(lignes.find(x=>x.idparc===p)?.statut_convention==="valide"?"Convention validée — fiche verrouillée.":d.signataire?"Fiche enregistrée.":"Aucun signataire renseigné.");el("signataire-form").elements.namedItem("nature")?.focus();}
@@ -192,19 +192,21 @@
     const p=ficheParc,t=ficheTicket,form=el("signataire-form");
     if(!form.reportValidity())return;
     const donnees=Object.fromEntries(champsSignataire.map(([k])=>{const n=form.elements.namedItem(k);return [k,n.disabled?null:n.value.trim()||null];}));
-    ficheOccupee=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+    ficheOccupee=true;const submit=form.querySelector('[type="submit"]'),fermer=el("signataire-fermer");submit.disabled=true;fermer.disabled=true;
+    ficheEtat("Enregistrement en cours…");
     try{
       const d=await appelSignataire({idparc:p,action:"enregistrer",donnees,datemaj:ficheDate});
       if(!d.signataire?.idsignataire||!d.signataire.datemaj)throw Error("Enregistrement non confirmé.");
       lignes=lignes.map(x=>x.idparc===p?{...x,signataire:d.signataire}:x);
       tableau?.actualiser();
       if(t!==ficheTicket||parcChoisi!==p)return;
-      if(!await afficherFiche(d.signataire,t))return;
       el("detail-identite").textContent="Département : "+texte(lignes.find(x=>x.idparc===p)?.dptmt)+" · Signataire : "+nomSignataire(d.signataire);
-      ficheEtat("Signataire enregistré.");
-      const row=lignes.find(x=>x.idparc===p);if(row)note("Convention : "+etatConvention(row)+".");
+      const row=lignes.find(x=>x.idparc===p);
+      fermerSignataire();
+      note("Signataire enregistré."+ (row?" Convention : "+etatConvention(row)+".":""));
+      el("signataire-ouvrir").focus();
     }catch(error){if(t===ficheTicket)ficheEtat(error.message,true);}
-    finally{if(t===ficheTicket){ficheOccupee=false;submit.disabled=false;}}
+    finally{if(t===ficheTicket){ficheOccupee=false;submit.disabled=false;fermer.disabled=false;}}
   }
   let reemissionEnCours=false;
   async function reemettreLien(p,c,b){
