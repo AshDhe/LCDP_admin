@@ -34,6 +34,7 @@
     throw Error("Statut documentaire serveur non confirmé.");
   }
   function etatDocument(c){return libelleStatutDocumentaire(c?.statut);}
+  function actionConventionRequise(p){return p.composants?.some(c=>["a_envoyer","echec","expiree"].includes(c.proposition?.invitation?.statut))===true;}
   function etatConvention(p){return libelleStatutDocumentaire(p.statut_convention);}
   function verifierLigne(p){
     if(!p?.idparc||typeof p.statut!=="string"||!p.statut.trim())throw Error("Statut du parc non confirmé.");
@@ -44,7 +45,7 @@
   function valeur(p,k){
     if(["nomresp","prenomresp","emailresp"].includes(k))return responsables(p).map(r=>texte(r[k])).join(" / ")||"—";
     if(k==="signataire")return p.signataire?nomSignataire(p.signataire):"Renseigner";
-    if(k==="convention")return etatConvention(p);
+    if(k==="convention")return actionConventionRequise(p)?"Action requise":etatConvention(p);
     if(documents.some(d=>d[0]===k))return etatDocument(composant(p,k));
     if(k==="statut")return ({"3-encours":"3 – En cours",prepa:"2 – Prépa",enligne:"1 – En ligne"})[p.statut]||texte(p.statut);
     return texte(p[k]);
@@ -84,6 +85,9 @@
           const libelle=documents.find(d=>d[0]===k)[2].toLowerCase();
           lien.setAttribute("aria-label","Éditer les "+libelle+" de "+p.parc+" — "+valeur(p,k));
           td.append(lien);
+        }else if(k==="convention"&&actionConventionRequise(p)){
+          const b=elem("button","⚠ Action requise","lcdp-ui-badge lcdp-ui-badge--compact lcdp-ui-badge--action lcdp-ui-badge--amber");
+          b.type="button";b.setAttribute("aria-label","Action requise — convention de "+p.parc);b.addEventListener("click",()=>ouvrir(p,b));td.append(b);
         }else if(k==="signataire"){
           const b=p.signataire?action(valeur(p,k),()=>ouvrirSignataire(p.idparc,b),"Fiche signataire de "+p.parc):elem("a","Renseigner","lcdp-link-secondary");
           if(!p.signataire){b.href="#lcdp-signature-signataire-zone";b.setAttribute("aria-label","Renseigner le signataire de "+p.parc);b.addEventListener("click",e=>{e.preventDefault();void ouvrirSignataire(p.idparc,b);});}
