@@ -38,18 +38,10 @@
     window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(slot);
   }
 
-  const urlMembre = path => typeof config.membreUrl === "function" ? config.membreUrl(path) :
-    String(config.membreBaseUrl || config.MEMBRE_BASE || "").replace(/\/+$/, "") + path;
   const endpointParc = () => String(config.workerParcAdminUrl || config.WORKER_PARC_ADMIN_URL ||
     window.ADMIN_CONFIG?.API_PARC_ADMIN || "").replace(/\/+$/, "");
-  const endpointData = () => String(config.workerAdminDataUrl || config.WORKER_ADMIN_DATA_URL ||
-    window.ADMIN_CONFIG?.API_ADMIN_DATA || "").replace(/\/+$/, "");
-  const elem = (tag, texte) => {
-    const n = document.createElement(tag);
-    if (texte !== undefined) n.textContent = texte;
-    return n;
-  };
-  let operationApercu=0, tableInitialisee=false;
+  let operationApercu=0, tableInitialisee=false, controleurFiche=null;
+  function libererFiche(){controleurFiche?.detruire?.();controleurFiche=null;}
   async function lireJson(endpoint, chemin) {
     if (!endpoint) throw Error("Service administrateur indisponible.");
     const r = await fetch(endpoint + chemin, {credentials:"include",cache:"no-store",
@@ -63,6 +55,7 @@
       window.LCDP_NAVIGATION_RETOUR.retourner();return;
     }
     operationApercu++;
+    libererFiche();
     $("lcdp-ficheparc-contenu").replaceChildren();
     $(APERCU_ID).hidden=true;$(APERCU_ID).classList.add("lcdp-hidden");
     $(LISTE_ID).hidden=false;
@@ -83,11 +76,9 @@
       try {
         await chargerScript(urlObjet("/JSBASE/03-galerie.js"),"galerie-officielle");
         await chargerScript(urlPublic("/ESPACE-PUBLIC/fiche-parc.js"),"fiche-commune");
-        await chargerScript(urlMembre("/ESPACE-PARC/rubrique-parc.js"),"rubriques-parc-communes");
-        await chargerScript(urlObjet("/JSBASE/05-wraper-onglets.js"),"onglets");
       } finally { window.SITE_BASE = ancienneBase; }
-      if (!window.LCDP_RUBRIQUES_PARC?.rendreVue || !window.LCDP_WRAPER_ONGLETS?.initialiser)
-        throw Error("Moteur des rubriques Parc indisponible.");
+      if (typeof window.LCDP_FicheParc?.monterPageDansConteneur!=="function")
+        throw Error("Constructeur commun de fiche indisponible.");
     })().catch(e=>{composantsEnCours=null;throw e;});
     return composantsEnCours;
   }
@@ -119,50 +110,6 @@
     return {parc,nomDepartement:p.nomDepartement||p.nomdepartement||""};
   }
 
-  async function afficherConvention(zone, parc) {
-    if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")
-      throw Error("La consultation des conventions est réservée à l’administrateur principal.");
-    const base=endpointData(), query="?idparc="+encodeURIComponent(parc.idparc);
-    const data=await lireJson(base,"/parcs/signatures/suivi"+query);
-    if(data.rows?.length!==1||data.rows[0].idparc!==parc.idparc||!Array.isArray(data.rows[0].composants))
-      throw Error("Convention du parc non confirmée.");
-    const composants=data.rows[0].composants;
-    await chargerScript(urlPublic("/ESPACE-PUBLIC/faq-accordeon.js"),"faq-commune");
-    for(const [code,label] of [["cp","Conditions particulières"],["annexes","Annexes"],["cg","Conditions générales"]]){
-      const section=elem("section"),titre=elem("h3",label);
-      section.className="lcdp-stack";section.append(titre);zone.append(section);
-      const c=composants.find(item=>item.code==="convention-parc-"+code);
-      if(!c) {section.append(elem("p","Document non confirmé."));continue;}
-      const v=c.acceptee;
-      if(!v){section.append(elem("p","Aucune version acceptée pour ce parc."));continue;}
-      const bouton=elem("button","Consulter la révision "+v.revision);bouton.type="button";bouton.className="lcdp-button lcdp-button-secondary";
-      const detail=elem("div");section.append(bouton,detail);
-      bouton.addEventListener("click",async()=>{
-        bouton.disabled=true;detail.replaceChildren(elem("p","Chargement…"));
-        try{
-          const d=(await lireJson(base,"/parcs/signatures/suivi"+query+"&idversion="+encodeURIComponent(v.id))).document;
-          if(d?.id!==v.id||d.idparc!==parc.idparc||d.document_code!==c.code||!Array.isArray(d.contenu?.blocs))
-            throw Error("Archive non confirmée.");
-          window.LCDP_FAQ.afficher(detail,d.contenu.blocs);
-          if(d.pdf_base64&&d.empreinte_pdf){
-            const pdf=elem("button","Télécharger le PDF accepté");pdf.type="button";pdf.className="lcdp-button lcdp-button-secondary";
-            pdf.addEventListener("click",async()=>{
-              pdf.disabled=true;
-              try{
-                const bytes=Uint8Array.from(atob(d.pdf_base64),x=>x.charCodeAt(0));
-                const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
-                if(hash!==d.empreinte_pdf||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")throw Error("Intégrité du PDF non confirmée.");
-                const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),a=elem("a");
-                a.href=u;a.download=c.code+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
-              }catch(e){detail.append(elem("p",e.message));}finally{pdf.disabled=false;}
-            });
-            detail.prepend(pdf);
-          }
-        }catch(e){detail.replaceChildren(elem("p",e.message));}finally{bouton.disabled=false;}
-      });
-    }
-  }
-
   async function afficherFiche(row) {
     const idparc=String(row?.idparc||"").trim();
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idparc))throw Error("Identifiant de parc invalide.");
@@ -170,72 +117,50 @@
     if(u.searchParams.get("idparc")!==idparc){
       u.searchParams.set("idparc",idparc);u.searchParams.delete("vue");
       history.pushState({...history.state,lcdpRetourVue:true},"",u.href);
+    }else if(u.searchParams.has("vue")){
+      u.searchParams.delete("vue");history.replaceState(history.state,"",u.href);
     }
     const operation=++operationApercu;
-    const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut"),nom=$("lcdp-ficheparc-nom");
-    contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");nom.textContent="";
-    statut.textContent="Chargement des vues du parc…";statut.hidden=false;
+    libererFiche();
+    const contenu=$("lcdp-ficheparc-contenu"),lien=$("lcdp-ficheparc-ouvrir"),statut=$("lcdp-ficheparc-apercu-statut");
+    contenu.replaceChildren();lien.hidden=true;lien.removeAttribute("href");
+    statut.textContent="Chargement de la fiche du parc…";statut.hidden=false;
     $(LISTE_ID).hidden=true;$(APERCU_ID).hidden=false;$(APERCU_ID).classList.remove("lcdp-hidden");
     try{
       const data=await lireJson(endpointParc(),"/edition-parc?idparc="+encodeURIComponent(idparc));
       if(operation!==operationApercu)return;
       if(data.parc?.idparc!==idparc)throw Error("Identifiant du parc retourné non conforme.");
       const p=data.parc;
-      nom.textContent=String(p.nom||"Parc");
+      await chargerComposantsParc();
+      const fiche=await chargerFicheAutorisee(p);
+      if(operation!==operationApercu)return;
+      // Le constructeur PUBLIC reste l'unique source de composition de la fiche.
+      // Les données proviennent exclusivement du service ADMIN déjà autorisé.
+      const slot=document.createElement("div");
+      const controleur=await window.LCDP_FicheParc.monterPageDansConteneur(slot,fiche.parc,{
+        vueInitiale:"fiche",
+        sansSubstitution:true,
+        partageAutorise:false,
+        masquerFermeture:true,
+        construireUrlObjet:urlObjet,
+        chargerFragmentObjet:chemin=>chargerFragment(urlObjet(chemin),"Objet fiche parc"),
+        appliquerRoutes:racine=>window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(racine),
+        chargerFicheParc:identifiant=>{
+          if(identifiant!==idparc)throw Error("Identifiant de fiche inattendu.");
+          return fiche;
+        },
+        onErreur:message=>{
+          if(operation===operationApercu){statut.textContent=message;statut.hidden=false;}
+        }
+      });
+      if(operation!==operationApercu){controleur?.detruire?.();return;}
+      controleurFiche=controleur;
+      contenu.replaceChildren(slot);
       if(["enligne","prepa"].includes(p.statut)){
         lien.href=urlPublic("/ESPACE-PUBLIC/fiche-parc.html?idparc="+encodeURIComponent(idparc));lien.hidden=false;
       }
-      await chargerComposantsParc();
-      const fragment=await chargerFragment(urlObjet("/HTMLBASE/05-wraper-onglets.html"),"Navigation des vues Parc");
-      if(operation!==operationApercu)return;
-      const module=window.LCDP_RUBRIQUES_PARC;
-      contenu.replaceChildren(fragment);
-      const vue=new URLSearchParams(location.search).get("vue")||"presentation";
-      const tabs=window.LCDP_WRAPER_ONGLETS.initialiser({
-        racine:contenu.querySelector("[data-lcdp-wraper-onglets]"),
-        idPrefix:"lcdp-ficheparc-vues",ariaLabel:"Vues de l’espace Parc",onglets:module.vues,actif:vue
-      });
-      const nav={objet:urlObjet,publicUrl:urlPublic,fragment:url=>chargerFragment(url,"Composant Parc"),
-        appliquerRoutes:racine=>window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(racine)};
-      let promesseFiche;
-      const chargerFiche=parc=>{
-        if(parc.idparc!==idparc)throw Error("Parc inattendu.");
-        if(!promesseFiche)promesseFiche=chargerFicheAutorisee(p).catch(e=>{promesseFiche=null;throw e;});
-        return promesseFiche;
-      };
-      const parc={idparc,nom:p.nom,dptmt:p.dptmt};
-      const terminees=new Set(),enCours=new Set();
-      async function selectionner(){
-        if(operation!==operationApercu)return;
-        const cle=tabs.boutons.find(b=>b.getAttribute("aria-selected")==="true")?.dataset.lcdpOnglet;
-        if(!cle||!tabs.zones[cle])return;
-        const adresse=new URL(location.href);
-        if(cle==="presentation")adresse.searchParams.delete("vue");else adresse.searchParams.set("vue",cle);
-        history.replaceState(history.state,"",adresse);
-        if(terminees.has(cle)||enCours.has(cle))return;
-        enCours.add(cle);
-        const zone=tabs.zones[cle],cible=elem("div");
-        zone.replaceChildren(elem("p","Chargement…"));
-        try{
-          if(cle==="convention")await afficherConvention(cible,parc);
-          else {
-            const rendu=await module.rendreVue(cle,{parc,contenu:cible,nav,chargerFiche,optionsFiche:{
-              modeUsage:"consultation-admin",sansSubstitution:true,partageAutorise:false,
-              masquerBoutonFermer:true
-            }});
-            if(!rendu)cible.append(elem("p","Cette rubrique ne contient actuellement aucun contenu dans l’espace Parc."));
-          }
-          if(operation===operationApercu){zone.replaceChildren(cible);terminees.add(cle);}
-        }catch(e){if(operation===operationApercu)zone.replaceChildren(elem("p",e.message||"Vue indisponible."));}
-        finally{enCours.delete(cle);}
-      }
-      tabs.boutons.forEach(b=>{
-        b.addEventListener("click",()=>void selectionner());
-        b.addEventListener("keydown",()=>void selectionner());
-      });
       statut.hidden=true;
-      await selectionner();
-    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger les vues.";statut.hidden=false;}}
+    }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger la fiche.";statut.hidden=false;}}
   }
 
   function installerPictogrammes(tableSlot) {
