@@ -304,74 +304,38 @@
     const idparc = String(row?.idparc || "").trim();
     const nom = String(row?.nom || "Parc").trim() || "Parc";
     const dptmt = String(row?.dptmt || "").trim();
-
-    if (!idparc) {
-      throw new Error("Identifiant du parc absent de la ligne.");
-    }
+    if (!idparc) throw new Error("Identifiant du parc absent de la ligne.");
 
     fermerPlanningParc();
-
     const slot = document.getElementById("lcdp-lightbox-slot");
+    if (!slot) throw new Error("Slot du planning introuvable.");
 
-    if (!slot) {
-      throw new Error("Slot du planning introuvable.");
-    }
-
-    const fragment = await chargerFragmentObjet(
-      "/HTMLBASE/04-shift-detail-parc.html"
-    );
-    const shift = fragment.querySelector(
-      "[data-lcdp-box-shift-detail-parc]"
-    );
-    const contenu = fragment.querySelector(
-      "[data-lcdp-shift-detail-parc-content]"
-    );
-    const alerteSlot = fragment.querySelector(
-      "[data-lcdp-shift-detail-parc-alerte-slot]"
-    );
-    const boutonFermer = fragment.querySelector(
-      "[data-lcdp-shift-detail-parc-close]"
-    );
-
-    if (!shift || !contenu || !boutonFermer) {
-      throw new Error("Structure du planning du parc incomplète.");
-    }
-
-    shift.hidden = false;
-    shift.classList.add(
-      "lcdp-box-shift-detail-parc--visible"
-    );
-    slot.replaceChildren(shift);
-
-    const fermer = () => fermerPlanningParc();
+    // Le calendrier commun est lui-même le dialogue. Ne pas l'imbriquer dans un Shift Fiche Parc.
+    const contenu = document.createElement("div");
+    const focusInitial = document.activeElement;
+    const fermer = () => {
+      if (planningOuvert?.contenu === contenu) fermerPlanningParc();
+    };
     const gererEchap = (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
         fermer();
       }
     };
-
-    boutonFermer.addEventListener("click", fermer);
-    shift.addEventListener("click", (event) => {
-      if (event.target === shift) {
+    contenu.addEventListener("click", (event) => {
+      if (event.target.matches("[data-lcdp-box-calendrier-mois]") &&
+          !contenu.querySelector(".lcdp-fiche-parc__planning-jour-overlay")) {
         fermer();
       }
     });
     document.addEventListener("keydown", gererEchap);
-
-    planningOuvert = {
-      shift,
-      gererEchap
-    };
+    planningOuvert = { contenu, gererEchap, focusInitial };
+    slot.replaceChildren(contenu);
 
     try {
       await window.LCDP_FicheParc.rendrePlanningDansConteneur(
         contenu,
-        {
-          idparc,
-          nom,
-          dptmt
-        },
+        { idparc, nom, dptmt },
         {
           modeUsage: "consultation-admin",
           chargerFragmentObjet,
@@ -379,67 +343,55 @@
           appliquerRoutes,
           templateJourMois,
           templateHeureJour,
-          chargerDroitsPlanning: chargerDroitsPlanning,
-          chargerPlanningMois: chargerPlanningMois,
-          chargerPlanningJour: chargerPlanningJour,
-          onInformation: (message) => {
-            afficherMessagePlanning(alerteSlot, message, false);
-          },
-          onErreur: (message) => {
-            afficherMessagePlanning(alerteSlot, message, true);
-          },
+          chargerDroitsPlanning,
+          chargerPlanningMois,
+          chargerPlanningJour,
+          onFermerPlanning: fermer,
+          onInformation: (message) => afficherMessagePlanning(contenu, message),
+          onErreur: (message) => afficherMessagePlanning(contenu, message),
           onRetourPresentation: () => {},
           onPartager: () => {},
           onReserver: () => {}
         }
       );
-      contenu.querySelector(".lcdp-box-fiche-parc__actions-barre")?.remove();
-
+      if (planningOuvert?.contenu === contenu) {
+        contenu.querySelector("[data-lcdp-calendrier-mois-close]")?.focus({preventScroll: true});
+      }
     } catch (error) {
-      afficherMessagePlanning(
-        alerteSlot,
-        String(
-          error?.message ||
-          error ||
-          "Impossible de charger le planning."
-        ),
-        true
-      );
+      await afficherMessagePlanning(contenu, String(error?.message || error || "Impossible de charger le planning."));
       throw error;
     }
   }
 
-
   function fermerPlanningParc() {
-    if (planningOuvert) {
-      document.removeEventListener(
-        "keydown",
-        planningOuvert.gererEchap
-      );
-    }
-
+    const ancien = planningOuvert;
+    if (!ancien) return;
+    ancien.contenu.querySelector(".lcdp-fiche-parc__planning-jour-overlay")?._lcdpFermerJour?.();
+    document.removeEventListener("keydown", ancien.gererEchap);
     planningOuvert = null;
-
-    const slot = document.getElementById("lcdp-lightbox-slot");
-
-    if (slot) {
-      slot.innerHTML = "";
-    }
+    ancien.contenu.remove();
+    if (ancien.focusInitial?.isConnected) ancien.focusInitial.focus({preventScroll: true});
   }
 
-  function afficherMessagePlanning(slot, message, erreur) {
-    if (!slot) {
+  async function afficherMessagePlanning(contenu, message) {
+    if (planningOuvert?.contenu !== contenu) return;
+    const zone = contenu.querySelector("[data-lcdp-calendrier-mois-message]");
+    if (zone) {
+      zone.textContent = String(message || "");
+      zone.hidden = false;
       return;
     }
-
-    slot.innerHTML = "";
-
-    const texte = document.createElement("p");
-    texte.className = erreur
-      ? "lcdp-table-lecture-admin__status lcdp-table-lecture-admin__status--error"
-      : "lcdp-table-lecture-admin__status";
+    const fragment = await chargerFragmentObjet("/HTMLBASE/02-alerte.html");
+    if (planningOuvert?.contenu !== contenu) return;
+    const alerte = fragment.querySelector("[data-lcdp-box-alerte]");
+    const texte = alerte?.querySelector("[data-lcdp-alerte-message]");
+    if (!alerte || !texte) throw new Error(String(message || "Planning indisponible."));
     texte.textContent = String(message || "");
-    slot.appendChild(texte);
+    alerte.hidden = false;
+    alerte.querySelectorAll("[data-lcdp-alerte-close], [data-lcdp-alerte-ok]").forEach(
+      bouton => bouton.addEventListener("click", fermerPlanningParc)
+    );
+    contenu.replaceChildren(alerte);
   }
 
   async function chargerDroitsPlanning(parc) {
