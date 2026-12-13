@@ -343,7 +343,7 @@
         const afficherRedaction=visible=>{
           for(const n of [enteteRedaction,blocsRedaction,comparer]){n.hidden=!visible;n.classList.toggle("lcdp-hidden",!visible);}
         };
-        const ouvrir=boutonCgv("Dossier numérique des annexes",async()=>{
+        const ouvrirDossier=async()=>{
           if(ouvrir.disabled||requeteEnCours)return;
           if(!dossier.hidden){
             if(controleurDossierAnnexes&&!controleurDossierAnnexes.peutQuitter())return;
@@ -362,8 +362,10 @@
             commandesPublication.hidden=true;commandesPublication.classList.add("lcdp-hidden");
             controleurDossierAnnexes=await monterDossierAnnexesAdmin(contenuDossier);
             commandesPublication.hidden=false;commandesPublication.classList.remove("lcdp-hidden");
-          }catch(e){contenuDossier.textContent=e.message||"Dossier indisponible.";}finally{ouvrir.disabled=false;}
-        },true);
+          }catch(e){contenuDossier.textContent=e.message||"Dossier indisponible.";afficherStatus(contenuDossier.textContent,"error");}finally{ouvrir.disabled=false;}
+        };
+        const ouvrir=boutonCgv("Dossier numérique des annexes",ouvrirDossier,true);
+        ouvrirDossierAnnexesInitial=ouvrirDossier;
         commandesRedaction.append(ouvrir,comparer);
         commandesPublication.append(pdf,boutonVersion);
         racine.insertBefore(dossier,panneau);
@@ -548,6 +550,7 @@
     b.type="button"; b.addEventListener("click",action); return b;
   }
   function montrerOngletCgv(onglet) {
+    if(ANNEXES_INDIVIDUEL&&onglet==="versions"&&controleurDossierAnnexes?.peutQuitter()===false){void afficherAlerte("Enregistrez ou annulez les saisies en attente dans le dossier avant de consulter les versions.");return;}
     document.getElementById("lcdp-cgv-redaction").hidden=onglet!=="redaction";
     document.getElementById("lcdp-cgv-versions").hidden=onglet!=="versions";
     document.querySelectorAll("[data-cgv-onglet]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.cgvOnglet===onglet)));
@@ -721,7 +724,7 @@
     finally{verrouillerActions(false);}
   }
 
-  let controleurDossierAnnexes=null;
+  let controleurDossierAnnexes=null, ouvrirDossierAnnexesInitial=null;
   async function monterDossierAnnexesAdmin(zone){
     if(!ANNEXES_INDIVIDUEL||!CG_UUID(PARC_DOCUMENT))throw Error("Dossier individuel non confirmé.");
     await chargerModuleAnnexes();
@@ -1038,6 +1041,7 @@
       if (!["http:", "https:"].includes(url.protocol) ||
           (url.origin === location.origin && url.pathname === location.pathname &&
            url.search === location.search && url.hash)) return;
+      if(ANNEXES_INDIVIDUEL&&controleurDossierAnnexes?.peutQuitter()===false){event.preventDefault();event.stopImmediatePropagation();void afficherAlerte("Enregistrez ou annulez les saisies en attente avant de quitter le dossier.");return;}
       if (!modificationsLocales && !sauvegardeEnCours && !requeteEnCours) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1231,12 +1235,18 @@
   async function publierVersionDocumentParc(){
     if(ANNEXES_INDIVIDUEL){
       if(!controleurDossierAnnexes){await afficherAlerte("Ouvrez le dossier numérique des annexes pour publier.");return;}
-      if(!controleurDossierAnnexes.peutPublier())return;
+      if(!controleurDossierAnnexes.peutPublier()){await afficherAlerte("Publication bloquée : enregistrez ou annulez les saisies en attente, fermez la fiche signataire et ouvrez les rubriques du dossier.");return;}
     }
     verrouillerActions(true);
     try{
       lireDocumentLocal();
       if(!await synchroniserBrouillon())return;
+      if(ANNEXES_INDIVIDUEL){
+        const dossier=await requeteAnnexes({action:"lire"});
+        if(dossier.success!==true||dossier.idparc!==PARC_DOCUMENT||!Array.isArray(dossier.rubriques)||!dossier.rubriques.length)throw Error("Contrôles du dossier non confirmés.");
+        const manquantes=dossier.rubriques.filter(r=>r.controle!==true);
+        if(manquantes.length)throw Error("Publication bloquée : "+manquantes.length+" rubrique(s) sur "+dossier.rubriques.length+" restent à contrôler. "+manquantes.map(r=>r.titre).join(" — "));
+      }
       const contrat=await chargerContenuContractuel(),identite=contrat.contenu.identite_contractuelle,s=identite.signataire;
       const nom=[s.prenom,s.nom].filter(Boolean).join(" ");
       const avertissement=identite.lcdp.demo?" ATTENTION : les données juridiques de LCDP sont en mode démonstration ; ce document n’est pas destiné à une contractualisation réelle.":"";
@@ -1316,10 +1326,12 @@
     if(DOCUMENT_INDIVIDUEL)void actualiserReferenceModele();
     installerSauvegardeAuto();
     document.getElementById("lcdp-main-admin").hidden = false;
+    if(ANNEXES_INDIVIDUEL&&ouvrirDossierAnnexesInitial)await ouvrirDossierAnnexesInitial();
   }
 
   window.addEventListener("beforeunload", (event) => {
-    if (!modificationsLocales && !sauvegardeEnCours) return;
+    const dossierEnAttente=ANNEXES_INDIVIDUEL&&controleurDossierAnnexes?.peutQuitter()===false;
+    if (!modificationsLocales && !sauvegardeEnCours && !dossierEnAttente) return;
     if (modificationsLocales) controleurEditeur?.sauvegarderBrouillon();
     event.preventDefault();
     event.returnValue = "";
