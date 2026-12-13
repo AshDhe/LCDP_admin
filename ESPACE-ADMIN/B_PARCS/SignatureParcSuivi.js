@@ -314,7 +314,7 @@
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
         if(a.invitation)etat.append(elem("p",a.invitation.statut==="a_envoyer"&&k==="annexes"?"Version officielle enregistrée — non envoyée":({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
-        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const titre=k==="annexes"?"Envoyer au parc":"Relancer l’envoi";const b=action(titre,()=>reemettreLien(p,c,b),titre+" — "+libelle+" de "+p.parc,k==="annexes"?undefined:classeActionRequise);etat.append(b);}
+        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const titre=k==="annexes"?"Envoyer au parc":"Relancer l’envoi";const b=action(titre,()=>reemettreLien(p,c,b),k==="annexes"?"Envoyer les annexes de "+p.parc+" au parc":"Relancer l’envoi de la révision publiée des "+libelle.toLowerCase()+" de "+p.parc,k==="annexes"?undefined:classeActionRequise);etat.append(b);}
         if(a.invitation?.statut==="expiree"&&p.signataire){const b=action("Réémettre le lien",()=>reemettreLien(p,c,b),"Réémettre le lien expiré des "+libelle.toLowerCase()+" de "+p.parc);etat.append(elem("p","Les choix déjà enregistrés restent acquis pour cette version."),b);}
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
