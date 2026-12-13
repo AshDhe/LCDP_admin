@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Déclarations Parc - La Clé du Parc</title>
+  <meta name="description" content="Suivi des réclamations, des sinistres et de leurs transmissions email.">
+  <script src="../../config.js"></script>
+  <script>
+    (() => {
+      "use strict";
+      const c = window.SITE_CONFIG || {};
+      const base = x => String(x || "").replace(/\/+$/, "");
+      const join = (x,p) => base(x) + "/" + String(p || "").replace(/^\/+/, "");
+      const a=base(c.adminBaseUrl||c.ADMIN_BASE||c.siteBase||"");
+      const p=base(c.publicBaseUrl||c.PUBLIC_BASE||"");
+      const o=base(c.objetBaseUrl||c.OBJET_BASE||join(p,"/OBJET"));
+      window.LCDP_urlAdmin=x=>typeof c.adminUrl==="function"?c.adminUrl(x):join(a,x);
+      window.LCDP_urlPublic=x=>typeof c.publicUrl==="function"?c.publicUrl(x):join(p,x);
+      window.LCDP_urlObjet=x=>typeof c.objetUrl==="function"?c.objetUrl(x):join(o,x);
+      ["/CSSBASE/lcdp-central-mobile-first.css"].forEach(x=>{
+        document.write('<link rel="stylesheet" href="'+window.LCDP_urlObjet(x)+'">');
+      });
+      ["/ESPACE-ADMIN/A_STRUCTURE/lcdp-menu-admin.css", "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.css", "/ESPACE-ADMIN/A_STRUCTURE/gabarit-page-admin.css"].forEach(x=>{
+        document.write('<link rel="stylesheet" href="'+window.LCDP_urlAdmin(x)+'">');
+      });
+    })();
+  </script>
+  <script src="../A_STRUCTURE/guard-admin.js"></script>
+  <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
+</head>
+<body class="lcdp-page-admin-interieure">
+  <div class="lcdp-site-page">
+    <div id="lcdp-bandeau-slot"></div>
+    <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
+      <section class="lcdp-page-section" aria-label="Déclarations Parc">
+        <div class="lcdp-page-container">
+          <div class="lcdp-admin-page-layout">
+            <div id="lcdp-menu-gauche-admin-slot"></div>
+            <div class="lcdp-admin-page-content">
+              <h1 class="lcdp-title-page-center">Déclarations Parc</h1>
+              <p>Réclamations et sinistres enregistrés par les responsables de parc. La date de transmission correspond à l’acceptation par le service d’envoi, pas à une preuve de réception.</p>
+              <p id="lcdp-declarations-admin-statut" class="lcdp-table-lecture-admin__status" role="status" aria-live="polite"></p>
+              <div id="lcdp-table-lecture-admin-slot"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div id="lcdp-footer-slot"></div>
+  </div>
+  <script src="../A_STRUCTURE/table-lecture-admin.js"></script>
+  <script>
+    (() => {
+      "use strict";
+      const cfg=window.SITE_CONFIG||{};
+      const main=document.getElementById("lcdp-main-admin");
+      const statut=document.getElementById("lcdp-declarations-admin-statut");
+      const slot=document.getElementById("lcdp-table-lecture-admin-slot");
+      async function charger(url) {
+        const r=await fetch(url,{credentials:"same-origin",cache:"no-cache"});
+        if(!r.ok)throw Error("Composant commun indisponible.");
+        const t=document.createElement("template");t.innerHTML=(await r.text()).trim();
+        return t.content.cloneNode(true);
+      }
+      async function initialiser(){
+        if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())return;
+        if(window.LCDP_ADMIN_AUTORISATION?.admin?.type!=="root")return;
+        await Promise.all([
+          window.LCDP_GABARIT_ADMIN.initialiserBandeauAdmin(),
+          window.LCDP_MENU_GAUCHE_ADMIN.initialiser({slotId:"lcdp-menu-gauche-admin-slot",categorieActive:"parcs"})
+        ]);
+        main.hidden=false;
+        slot.replaceChildren(await charger(window.LCDP_urlAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html")));
+        const endpoint=String(cfg.workerAdminDataUrl||cfg.WORKER_ADMIN_DATA_URL||window.ADMIN_CONFIG?.API_ADMIN_DATA||"").replace(/\/+$/,"");
+        await window.LCDP_TABLE_LECTURE_ADMIN.initialiser({slotId:slot.id,endpoint,resource:"parcs-declarations",initialSortKey:"datecreation",initialSortDirection:"desc",pageSize:50});
+      }
+      initialiser().catch(()=>{
+        statut.textContent="Le suivi des déclarations est indisponible.";
+      });
+    })();
+  </script>
+</body>
+</html>
