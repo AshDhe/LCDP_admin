@@ -689,6 +689,10 @@
           data=await appelerJson(cgvBase);
         }
         if(!Array.isArray(data.versions))throw new Error("Inventaire des versions inexploitable.");
+        if(ANNEXES_INDIVIDUEL){
+          suiviAnnexesPublication=null;
+          try{const suivi=await chargerParcSignature(PARC_DOCUMENT);parcCgChoisi=suivi;suiviAnnexesPublication=suivi.composants?.find(c=>c.code===CODE_DOCUMENT)?.proposition||null;}catch{/* L’historique reste consultable si le suivi des envois est indisponible. */}
+        }
         afficherListeCgv(data);
         if(DOCUMENT_INDIVIDUEL){
           propositionCg=data.versions.find(v=>!v.valide_le&&!v.remplace_le)||null;
@@ -724,7 +728,7 @@
     finally{verrouillerActions(false);}
   }
 
-  let controleurDossierAnnexes=null, ouvrirDossierAnnexesInitial=null;
+  let controleurDossierAnnexes=null, ouvrirDossierAnnexesInitial=null, suiviAnnexesPublication=null;
   async function monterDossierAnnexesAdmin(zone){
     if(!ANNEXES_INDIVIDUEL||!CG_UUID(PARC_DOCUMENT))throw Error("Dossier individuel non confirmé.");
     await chargerModuleAnnexes();
@@ -804,13 +808,13 @@
       if(zoneForm.childNodes.length){etat.textContent="Enregistrez ou fermez le formulaire Signataire.";return false;}
       return controleurRubriques?.peutQuitter?.()!==false;
     }
-    return Object.freeze({peutQuitter,peutPublier(){
-      if(!peutQuitter())return false;
+    return Object.freeze({peutQuitter,async peutPublier(){
+      if(occupe||zoneForm.childNodes.length){etat.textContent="Enregistrez ou fermez le formulaire Signataire.";return false;}
       if(!signataire||!controleurRubriques||zoneRubriques.hidden){
         etat.textContent="Renseignez le signataire et ouvrez les rubriques du dossier avant publication.";
         return false;
       }
-      return true;
+      return typeof controleurRubriques.preparerPublication==="function"?await controleurRubriques.preparerPublication():peutQuitter();
     }});
   }
 
@@ -832,6 +836,7 @@
   }
   async function previsualiser() {
     if(requeteEnCours)return;
+    if(ANNEXES_INDIVIDUEL&&controleurDossierAnnexes&&!await controleurDossierAnnexes.peutPublier()){await afficherAlerte("Enregistrez les saisies et ajoutez les fichiers sélectionnés avant la prévisualisation.");return;}
     if(DOCUMENT_INDIVIDUEL)verrouillerActions(true);
     try {
       if (!controleurEditeur) throw new Error("Éditeur non initialisé.");
@@ -849,7 +854,7 @@
   }
   async function previsualiserPdfConvention(){
     if(requeteEnCours||!DOCUMENT_INDIVIDUEL)return;
-    if(ANNEXES_INDIVIDUEL&&(!controleurDossierAnnexes||!controleurDossierAnnexes.peutPublier()))return;
+    if(ANNEXES_INDIVIDUEL&&(!controleurDossierAnnexes||!await controleurDossierAnnexes.peutPublier())){await afficherAlerte("Enregistrez les saisies et ajoutez les fichiers sélectionnés avant la prévisualisation.");return;}
     verrouillerActions(true);
     try{
       if(!await synchroniserBrouillon())return;
@@ -1122,6 +1127,22 @@
     catch(e){document.getElementById("lcdp-cg-lignes").replaceChildren();etat.textContent=e.message||"Liste indisponible.";}
     finally{if(!force)listeCgOccupee=false;b.disabled=false;}
   }
+  async function envoyerVersionAnnexes(v){
+    if(!ANNEXES_INDIVIDUEL||!CG_UUID(v?.id))throw Error("Version des annexes non confirmée.");
+    const suivi=await chargerParcSignature(PARC_DOCUMENT);
+    const proposition=suivi.composants?.find(c=>c.code===CODE_DOCUMENT)?.proposition;
+    if(proposition?.id!==v.id||proposition.invitation?.statut!=="a_envoyer")throw Error("Cette version n’est plus en attente d’envoi. Actualisez les versions.");
+    if(!await demanderConfirmationVersion("Envoyer les annexes au parc ?","La version officielle "+v.revision+" du dossier de "+suivi.parc+" est transmise au responsable maître pour validation."))return;
+    const api=String(config.workerAdminDataUrl||config.WORKER_ADMIN_DATA_URL||window.ADMIN_CONFIG?.API_ADMIN_DATA||"").replace(/\/+$/,"");
+    if(!api)throw Error("Service d’envoi indisponible.");
+    const res=await fetch(api+"/parcs/signatures/renvoi",{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({idparc:PARC_DOCUMENT,idversion:v.id,document_code:CODE_DOCUMENT}),signal:AbortSignal.timeout(60000)});
+    const d=await res.json().catch(()=>null);
+    if(res.status===401){redirigerConnexion();throw Error("Session expirée.");}
+    if(!res.ok||d?.success!==true||d.idparc!==PARC_DOCUMENT||d.idversion!==v.id||d.document_code!==CODE_DOCUMENT)throw Error(d?.message||"Envoi non confirmé.");
+    await actualiserVersionsCgv();
+    if(d.statut!=="envoyee"||d.expedition!==true||suiviAnnexesPublication?.id!==v.id||suiviAnnexesPublication.invitation?.statut!=="envoyee")throw Error("Envoi non confirmé. Consultez Signature avant une nouvelle tentative.");
+    afficherStatus("Version envoyée au responsable maître.","saved");await afficherAlerte("Version officielle des annexes envoyée au responsable maître du parc pour validation.");
+  }
   function afficherVersionsCgParc(data){
     const liste=parCgv("[data-cgv-versions-liste]");liste.replaceChildren();
     parCgv("[data-cgv-versions-etat]").textContent=data.versions.length?"Révisions archivées pour "+parcCgChoisi.parc+".":"Aucune révision officielle publiée pour ce parc. Le modèle commun ne constitue pas une révision du parc.";
@@ -1143,7 +1164,19 @@
           const u=URL.createObjectURL(blob),a=elementCgv("a");a.href=u;a.download="LCDP_Convention réseau parc.pdf";
           document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
         })));
-        tr.append(elementCgv("td","",LIBELLE_REVISION+" "+v.revision),elementCgv("td","",dateCgv(v.datecreation)),elementCgv("td","",v.valide_le?"Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?"Remplacée le "+dateHeureCg(v.remplace_le):"À valider"),consulter,pdf);body.append(tr);
+        let statut=v.valide_le?"Acceptée le "+dateHeureCg(v.valide_le):v.remplace_le?"Remplacée le "+dateHeureCg(v.remplace_le):"À valider";
+        if(ANNEXES_INDIVIDUEL&&!v.valide_le&&!v.remplace_le){
+          const invitation=suiviAnnexesPublication?.id===v.id?suiviAnnexesPublication.invitation:null;
+          if(invitation?.statut==="a_envoyer"){
+            statut="Enregistrée — non envoyée";
+            consulter.append(commandeVersion("Envoyer au parc",()=>operationCgv(()=>envoyerVersionAnnexes(v))));
+          }else if(invitation?.statut==="envoyee")statut="Envoyée — en attente de validation";
+          else if(invitation?.statut==="preparation")statut="Envoi en cours";
+          else if(invitation?.statut==="echec")statut="Échec d’envoi";
+          else if(invitation?.statut==="expiree")statut="Lien expiré";
+          else statut="Suivi de l’envoi à vérifier dans Signature";
+        }
+        tr.append(elementCgv("td","",LIBELLE_REVISION+" "+v.revision),elementCgv("td","",dateCgv(v.datecreation)),elementCgv("td","",statut),consulter,pdf);body.append(tr);
       }
     }
     if(data.suite)liste.append(elementCgv("p","","Les 100 révisions les plus récentes sont affichées."));
@@ -1235,29 +1268,28 @@
   async function publierVersionDocumentParc(){
     if(ANNEXES_INDIVIDUEL){
       if(!controleurDossierAnnexes){await afficherAlerte("Ouvrez le dossier numérique des annexes pour publier.");return;}
-      if(!controleurDossierAnnexes.peutPublier()){await afficherAlerte("Publication bloquée : enregistrez ou annulez les saisies en attente, fermez la fiche signataire et ouvrez les rubriques du dossier.");return;}
+      if(!await controleurDossierAnnexes.peutPublier()){await afficherAlerte("Enregistrez les saisies et ajoutez les fichiers sélectionnés avant de publier le dossier.");return;}
     }
     verrouillerActions(true);
     try{
-      lireDocumentLocal();
+      if(!ANNEXES_INDIVIDUEL)lireDocumentLocal();
       if(!await synchroniserBrouillon())return;
-      if(ANNEXES_INDIVIDUEL){
-        const dossier=await requeteAnnexes({action:"lire"});
-        if(dossier.success!==true||dossier.idparc!==PARC_DOCUMENT||!Array.isArray(dossier.rubriques)||!dossier.rubriques.length)throw Error("Contrôles du dossier non confirmés.");
-        const manquantes=dossier.rubriques.filter(r=>r.controle!==true);
-        if(manquantes.length)throw Error("Publication bloquée : "+manquantes.length+" rubrique(s) sur "+dossier.rubriques.length+" restent à contrôler. "+manquantes.map(r=>r.titre).join(" — "));
-      }
       const contrat=await chargerContenuContractuel(),identite=contrat.contenu.identite_contractuelle,s=identite.signataire;
       const nom=[s.prenom,s.nom].filter(Boolean).join(" ");
       const avertissement=identite.lcdp.demo?" ATTENTION : les données juridiques de LCDP sont en mode démonstration ; ce document n’est pas destiné à une contractualisation réelle.":"";
       const messagePublication=ANNEXES_INDIVIDUEL
-        ?"La publication concerne le dossier numérique des annexes du parc "+parcCgChoisi.parc+". Elle incorpore les rubriques, les compléments et les références des pièces associées, avec le signataire "+nom+". Toutes les rubriques doivent être contrôlées dans leur état actuel par ADMIN. La demande de validation est adressée au responsable maître du parc."
+        ?"La version officielle du dossier numérique des annexes de "+parcCgChoisi.parc+" est enregistrée avec les textes et les pièces associées. Aucun envoi automatique. Le bouton Envoyer au parc reste disponible dans Versions officielles."
         :"La publication concerne uniquement ce document du parc "+parcCgChoisi.parc+". Elle incorpore les deux parties, dont "+nom+", et transmet la demande de validation au responsable maître du parc.";
       if(!await demanderConfirmationVersion("Publier une version officielle ?",messagePublication+avertissement))return;
       const d=await appelerJson(cgvBase,{method:"POST",body:{version:documentCharge.version,empreinte_identite:contrat.empreinte_identite,...(ANNEXES_INDIVIDUEL?{empreinte_dossier:contrat.empreinte_dossier}:{}),...(propositionCg?{remplacer_id:propositionCg.id}:{})}});
       if(!CG_UUID(d.id)||d.idparc!==PARC_DOCUMENT||d.document_code!==CODE_DOCUMENT)throw Error("Publication du document du parc non confirmée.");
       await actualiserVersionsCgv();
       const base=d.deja_creee?"Version officielle inchangée.":"Version officielle enregistrée.";
+      if(ANNEXES_INDIVIDUEL){
+        const statut=suiviAnnexesPublication?.id===d.id?suiviAnnexesPublication.invitation?.statut:null;
+        const msg=base+(statut==="a_envoyer"?" Aucun envoi au parc. Tu peux envoyer cette version depuis Versions officielles.":statut==="envoyee"?" Cette version est déjà envoyée au parc.":" Consultez Versions officielles ou Signature pour le suivi de l’envoi.");
+        afficherStatus(msg,statut==="a_envoyer"||statut==="envoyee"?"saved":"error");await afficherAlerte(msg);return;
+      }
       const envoi=d.envoi==="envoyee"?" Invitation acceptée par le service d’envoi.":d.envoi==="echec"?" Échec d’envoi enregistré. Consultez Signature.":d.envoi==="preparation"?" Envoi en cours de traitement.":d.envoi==="expiree"?" Invitation expirée. Consultez Signature.":" Envoi non confirmé. Consultez Signature.";
       const msg=base+envoi;
       afficherStatus(msg,d.envoi==="envoyee"?"saved":"error");await afficherAlerte(msg);
@@ -1281,7 +1313,7 @@
       if(CG_INDIVIDUEL)document.getElementById("lcdp-cg-contexte").textContent="Parc : "+parcCgChoisi.parc+" — CG individualisées.";
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__titre").textContent=TITRE_DOCUMENT+" — "+parcCgChoisi.parc;
       document.querySelector("#lcdp-cgv-redaction .lcdp-mentions-admin__explication").textContent=ANNEXES_INDIVIDUEL
-        ?"La rédaction définit le contenu des rubriques de ce parc. Le dossier numérique réunit les rubriques, les compléments et les pièces associées. Contrôlez toutes les rubriques et publiez depuis le dossier numérique."
+        ?"Renseignez les textes et ajoutez les pièces dans le dossier numérique. Publiez une version officielle, puis envoyez-la au parc depuis Versions officielles lorsque vous le souhaitez."
         :"La première ouverture initialise le brouillon depuis le modèle officiel. La rédaction reste propre à ce parc. Les deux parties enregistrées sont intégrées automatiquement dans l’aperçu et le PDF. Seule la publication déclenche une demande de validation.";
       document.querySelector("#lcdp-cgv-versions .lcdp-mentions-admin__explication").textContent="Historique des versions officielles propres à ce parc.";
     }else if(MODELE_CONVENTION){
