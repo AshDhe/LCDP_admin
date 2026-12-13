@@ -35,7 +35,7 @@
     throw Error("Statut documentaire serveur non confirmé.");
   }
   function etatDocument(c){return libelleStatutDocumentaire(c?.statut);}
-  function actionConventionRequise(p){return p.composants?.some(c=>["echec","expiree"].includes(c.proposition?.invitation?.statut)||(c.code!=="convention-parc-annexes"&&c.proposition?.invitation?.statut==="a_envoyer"))===true;}
+  function actionConventionRequise(p){return p.composants?.some(c=>["a_envoyer","echec","expiree"].includes(c.proposition?.invitation?.statut))===true;}
   function etatConvention(p){return libelleStatutDocumentaire(p.statut_convention);}
   function verifierLigne(p){
     if(!p?.idparc||typeof p.statut!=="string"||!p.statut.trim())throw Error("Statut du parc non confirmé.");
@@ -210,7 +210,7 @@
     note(premierEnvoi?"Envoi de la révision publiée au responsable maître du parc…":"Réémission du lien au responsable maître du parc…");
     try{
       const payload={idparc:p.idparc,idversion:v.id,document_code:c.code};
-      const r=await fetch(api+"/parcs/signatures/"+(premierEnvoi&&c.code!=="convention-parc-annexes"?"envoi":"renvoi"),{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
+      const r=await fetch(api+"/parcs/signatures/"+(premierEnvoi?"envoi":"renvoi"),{method:"POST",credentials:"include",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(60000)});
       const d=await r.json().catch(()=>null);
       if(r.status===401){location.replace(adm("/ESPACE-ADMIN/connexion-admin.html"));throw Error("Session expirée.");}
       if(!r.ok||d?.success!==true)throw Error(d?.message||"Réémission non confirmée.");
@@ -312,9 +312,9 @@
       etat.append(elem("strong",etatDocument(c)));
       if(c.proposition){
         const a=c.proposition;etat.append(elem("p",a.articles_acceptes+" / "+a.articles_total+" articles acceptés"));
-        if(a.invitation)etat.append(elem("p",a.invitation.statut==="a_envoyer"&&k==="annexes"?"Version officielle enregistrée — non envoyée":({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
+        if(a.invitation)etat.append(elem("p",({a_envoyer:"Envoi à traiter",preparation:"Envoi en préparation",envoyee:"Lien actif",expiree:"Lien expiré",echec:"Envoi non confirmé",annulee:"Lien annulé"})[a.invitation.statut]||a.invitation.statut));
         else etat.append(elem("p","Proposition non envoyée"));
-        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const titre=k==="annexes"?"Envoyer au parc":"Relancer l’envoi";const b=action(titre,()=>reemettreLien(p,c,b),k==="annexes"?"Envoyer les annexes de "+p.parc+" au parc":"Relancer l’envoi de la révision publiée des "+libelle.toLowerCase()+" de "+p.parc,k==="annexes"?undefined:classeActionRequise);etat.append(b);}
+        if(a.invitation?.statut==="a_envoyer"&&p.signataire){const b=action("Relancer l’envoi",()=>reemettreLien(p,c,b),"Relancer l’envoi de la révision publiée des "+libelle.toLowerCase()+" de "+p.parc,classeActionRequise);etat.append(b);}
         if(a.invitation?.statut==="expiree"&&p.signataire){const b=action("Réémettre le lien",()=>reemettreLien(p,c,b),"Réémettre le lien expiré des "+libelle.toLowerCase()+" de "+p.parc);etat.append(elem("p","Les choix déjà enregistrés restent acquis pour cette version."),b);}
         const list=elem("ul");for(const x of a.articles_restants||[])list.append(elem("li",x.titre+" — "+x.nature));if(list.children.length)etat.append(list);
       }else if(c.acceptee){etat.append(elem("p","Articles acceptés le "+date(c.acceptee.valide_le))); }
