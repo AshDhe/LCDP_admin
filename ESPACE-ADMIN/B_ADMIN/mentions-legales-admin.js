@@ -328,47 +328,31 @@
       if(ANNEXES_INDIVIDUEL){
         const dossier=elementCgv("section");
         dossier.setAttribute("aria-label","Dossier numérique des annexes");
-        dossier.hidden=true;
         const enteteRedaction=racine.querySelector("[data-lcdp-editeur-ajouter]")?.parentElement;
         const blocsRedaction=racine.querySelector("[data-lcdp-editeur-blocs]");
         if(!enteteRedaction||!blocsRedaction)throw Error("Structure de rédaction indisponible.");
-        const commandesRedaction=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
+        for(const n of [enteteRedaction,blocsRedaction,panneau]){n.hidden=true;n.classList.add("lcdp-hidden");}
         const contenuDossier=elementCgv("div");
         const commandesPublication=elementCgv("div","lcdp-box-formulaire__actions lcdp-box-formulaire__actions--horizontales");
         commandesPublication.hidden=true;
         commandesPublication.classList.add("lcdp-hidden");
-        barreVersion.className="lcdp-stack-large";
-        barreVersion.replaceChildren(commandesRedaction);
+        barreVersion.remove();
+        commandesPublication.append(pdf,boutonVersion);
         dossier.append(contenuDossier,commandesPublication);
-        const afficherRedaction=visible=>{
-          for(const n of [enteteRedaction,blocsRedaction,comparer]){n.hidden=!visible;n.classList.toggle("lcdp-hidden",!visible);}
-        };
-        const ouvrirDossier=async()=>{
-          if(ouvrir.disabled||requeteEnCours)return;
-          if(!dossier.hidden){
-            if(controleurDossierAnnexes&&!controleurDossierAnnexes.peutQuitter())return;
-            dossier.hidden=true;afficherRedaction(true);
-            controleurDossierAnnexes=null;
-            commandesPublication.hidden=true;commandesPublication.classList.add("lcdp-hidden");
-            ouvrir.textContent="Dossier numérique des annexes";
-            return;
-          }
-          ouvrir.disabled=true;
+        racine.insertBefore(dossier,panneau);
+        ouvrirDossierAnnexesInitial=async()=>{
+          if(controleurDossierAnnexes||requeteEnCours)return;
+          contenuDossier.replaceChildren(elementCgv("p","lcdp-note","Chargement du dossier numérique…"));
           try{
-            if(!await synchroniserBrouillon())return;
-            panneau.hidden=true;afficherRedaction(false);
-            dossier.hidden=false;ouvrir.textContent="Retour à la rédaction";
-            controleurDossierAnnexes=null;
-            commandesPublication.hidden=true;commandesPublication.classList.add("lcdp-hidden");
+            if(!await synchroniserBrouillon())throw Error("Sauvegarde du brouillon non confirmée. Les données existantes sont conservées.");
             controleurDossierAnnexes=await monterDossierAnnexesAdmin(contenuDossier);
             commandesPublication.hidden=false;commandesPublication.classList.remove("lcdp-hidden");
-          }catch(e){contenuDossier.textContent=e.message||"Dossier indisponible.";afficherStatus(contenuDossier.textContent,"error");}finally{ouvrir.disabled=false;}
+          }catch(e){
+            const msg=e.message||"Dossier indisponible.";
+            contenuDossier.replaceChildren(elementCgv("p","lcdp-note",msg),boutonCgv("Réessayer",()=>void ouvrirDossierAnnexesInitial()));
+            afficherStatus(msg,"error");
+          }
         };
-        const ouvrir=boutonCgv("Dossier numérique des annexes",ouvrirDossier,true);
-        ouvrirDossierAnnexesInitial=ouvrirDossier;
-        commandesRedaction.append(ouvrir,comparer);
-        commandesPublication.append(pdf,boutonVersion);
-        racine.insertBefore(dossier,panneau);
       }
     }else racine.prepend(barreVersion);
     slot.hidden = false;
@@ -1344,9 +1328,9 @@
     loading.hidden = true;
     actions.hidden = false;
 
-    document
-      .querySelector("[data-lcdp-mentions-previsualiser]")
-      ?.addEventListener("click", previsualiser);
+    const previsualisation=document.querySelector("[data-lcdp-mentions-previsualiser]");
+    if(ANNEXES_INDIVIDUEL)previsualisation?.remove();
+    else previsualisation?.addEventListener("click",previsualiser);
 
     document.querySelector("[data-cgv-creer-version]")?.addEventListener("click", creerVersionCgv);
     document.querySelectorAll("[data-cgv-onglet]").forEach(b=>b.addEventListener("click",()=>montrerOngletCgv(b.dataset.cgvOnglet)));
