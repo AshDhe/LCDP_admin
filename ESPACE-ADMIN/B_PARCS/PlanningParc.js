@@ -248,6 +248,22 @@
       slotId: TABLE_SLOT_ID,
       endpoint: endpointAdminData(),
       resource: RESOURCE_CODE,
+      // Même commande de position des colonnes que dans Base Parc.
+      reorderableColumns: true,
+      pageSize: 100,
+      columnLabels: {
+        dptmt: "Département",
+        nom: "Nom du parc",
+        statut: "Statut",
+        plage1: "Plage 1 (6h–10h)",
+        plage2: "Plage 2 (10h–13h)",
+        plage3: "Plage 3 (13h–17h)",
+        plage4: "Plage 4 (17h–21h)",
+        plage5: "Plage 5 (21h–2h)",
+        total_plages: "Total plages ouvertes",
+        taux_ouverture: "Taux d’ouverture P2–P3 (%)",
+        datemajhoraire: "Date MAJ synthèse"
+      },
       extraParams: () => ({ categorie: categorieSelectionnee, mois: cleMoisSelectionne(), avec_ouvertures: avecOuverturesSeulement ? "1" : "0" }),
       interactiveColumns: ["nom"],
       onCellActivate: ({ row }) => {
