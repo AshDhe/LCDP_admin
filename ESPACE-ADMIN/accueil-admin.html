@@ -264,6 +264,14 @@
         return chargerCatalogueAdmin();
       }
 
+      function estSlotOrange(categorie, position) {
+        const regle = window.LCDP_MENU_GAUCHE_ADMIN.estSlotOrange;
+        if (typeof regle === "function") return regle(categorie.cat, position);
+        // Compatibilité avec un menu JavaScript antérieur conservé en cache.
+        const premierOrange = { admin: 17, parcs: 25, membres: 33, coachs: 25 };
+        return Number(position) >= (premierOrange[categorie.id] ?? Infinity);
+      }
+
       function afficherCategorie(categorieId) {
         const categorie = categoriesAdmin.find(
           (item) => item.id === categorieId
@@ -331,7 +339,7 @@
                 : "Cette fonction n’est pas encore disponible."));
             });
           }
-          const orange = window.LCDP_MENU_GAUCHE_ADMIN.estSlotOrange(categorie.cat, position);
+          const orange = estSlotOrange(categorie, position);
           lien.classList.remove("lcdp-button-primary", "lcdp-button-secondary", "lcdp-button-orange");
           lien.classList.add(orange ? "lcdp-button-orange" : "lcdp-button-primary");
           if (categorie.id === "parcs" && orange) lien.dataset.lcdpGroupeOrange = "true";

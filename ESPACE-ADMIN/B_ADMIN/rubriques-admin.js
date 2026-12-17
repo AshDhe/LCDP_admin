@@ -200,6 +200,14 @@
     });
   }
 
+  function estSlotOrange(cat, position) {
+    const regle = window.LCDP_MENU_GAUCHE_ADMIN?.estSlotOrange;
+    if (typeof regle === "function") return regle(cat, position);
+    // Compatibilité avec un menu JavaScript antérieur conservé en cache.
+    const premierOrange = { Admin: 17, Parcs: 25, Membres: 33, Coachs: 25 };
+    return Number(position) >= (premierOrange[cat] ?? Infinity);
+  }
+
   function construireListe(cat, positions) {
     const cadre = document.createElement("div");
     cadre.className = "lcdp-table-lecture-admin";
@@ -218,7 +226,7 @@
     positions.forEach(item => {
       const line = document.createElement("tr");
       const couleur = document.createElement("td");
-      const orange = window.LCDP_MENU_GAUCHE_ADMIN.estSlotOrange(cat, item.position);
+      const orange = estSlotOrange(cat, item.position);
       const picto = document.createElement("span");
       picto.textContent = orange ? "🟠" : "🟢";
       picto.setAttribute("role", "img");
