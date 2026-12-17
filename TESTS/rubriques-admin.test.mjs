@@ -87,3 +87,55 @@ test("un seul tableau de 48 positions, quatre colonnes et la couleur effective d
     }
   }
 });
+
+test("les quatre sommaires et les inventaires restent affichables avec l'ancien menu en cache", () => {
+  const menuActuel = contexte.window.LCDP_MENU_GAUCHE_ADMIN;
+  const { estSlotOrange: _nouvelleMethode, ...menuAncien } = menuActuel;
+  const limites = { Admin: 16, Parcs: 24, Membres: 32, Coachs: 24 };
+  const accueil = readFileSync(new URL("../ESPACE-ADMIN/accueil-admin.html", import.meta.url), "utf8");
+  const debut = accueil.indexOf("      function estSlotOrange(");
+  const finAccueil = accueil.indexOf("      async function informerSlot(", debut);
+  assert.ok(debut >= 0 && finAccueil > debut);
+
+  try {
+    for (const menu of [menuActuel, menuAncien]) {
+      contexte.window.LCDP_MENU_GAUCHE_ADMIN = menu;
+      const categoriesAdmin = menu.getCategories();
+      const grid = { dataset: {}, children: [], appendChild(child) { this.children.push(child); } };
+      Object.defineProperty(grid, "innerHTML", { set() { this.children = []; } });
+      const template = { content: { firstElementChild: { cloneNode() {
+        const classes = new Set(["lcdp-button-secondary"]);
+        return { dataset: {}, append() {}, setAttribute() {}, addEventListener() {},
+          classList: {
+            remove(...noms) { noms.forEach(nom => classes.delete(nom)); },
+            add(nom) { classes.add(nom); },
+            contains(nom) { return classes.has(nom); }
+          }
+        };
+      } } } };
+      const contexteAccueil = {
+        window: { LCDP_MENU_GAUCHE_ADMIN: menu, location: { href: "https://example.test/ESPACE-ADMIN/accueil-admin.html" }, history: { replaceState() {} } },
+        document: { querySelectorAll: () => [], querySelector: selecteur => selecteur.includes("-grid]") ? grid : template,
+          createElement: element, createTextNode: texte => texte },
+        URL, categoriesAdmin, slotsServeur: [], menuIndisponible: false
+      };
+      vm.runInNewContext(accueil.slice(debut, finAccueil) + "\nglobalThis.afficher = afficherCategorie;", contexteAccueil);
+      for (const cat of categoriesAdmin) {
+        contexteAccueil.afficher(cat.id);
+        assert.equal(grid.children.length, 48);
+        const zone = element("div");
+        afficherCategorie(zone, cat.cat, { slots: [] });
+        const lignes = zone.children[0].children[0].children[0].children[1].children;
+        assert.equal(lignes.length, 48);
+        for (let i = 0; i < 48; i++) {
+          const orange = i + 1 > limites[cat.cat];
+          assert.equal(grid.children[i].classList.contains("lcdp-button-orange"), orange);
+          assert.equal(grid.children[i].classList.contains("lcdp-button-primary"), !orange);
+          assert.equal(lignes[i].children[0].children[0].textContent, orange ? "🟠" : "🟢");
+        }
+      }
+    }
+  } finally {
+    contexte.window.LCDP_MENU_GAUCHE_ADMIN = menuActuel;
+  }
+});
