@@ -29,7 +29,7 @@
   ]);
 
   // Limites de couleur du damier, partagées avec l’inventaire des rubriques.
-  const PREMIER_ORANGE = Object.freeze({ Admin: 17, Parcs: 25, Membres: 33, Coachs: 25 });
+  const PREMIER_ORANGE = Object.freeze({ Admin: 17, Parcs: 25, Membres: 35, Coachs: 25 });
 
   function estSlotOrange(cat, position) {
     return Number(position) >= (PREMIER_ORANGE[cat] ?? Infinity);

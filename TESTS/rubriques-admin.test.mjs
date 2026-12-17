@@ -64,7 +64,7 @@ test("un bouton masqué par les autorisations n'est pas présenté comme un slot
 });
 
 test("un seul tableau de 48 positions, quatre colonnes et la couleur effective du damier", () => {
-  const limites = { Admin: 16, Parcs: 24, Membres: 32, Coachs: 24 };
+  const limites = { Admin: 16, Parcs: 24, Membres: 34, Coachs: 24 };
   for (const cat of CATEGORIES) {
     const zone = element("div");
     afficherCategorie(zone, cat.cat, { slots: [] });
@@ -91,14 +91,15 @@ test("un seul tableau de 48 positions, quatre colonnes et la couleur effective d
 test("les quatre sommaires et les inventaires restent affichables avec l'ancien menu en cache", () => {
   const menuActuel = contexte.window.LCDP_MENU_GAUCHE_ADMIN;
   const { estSlotOrange: _nouvelleMethode, ...menuAncien } = menuActuel;
-  const limites = { Admin: 16, Parcs: 24, Membres: 32, Coachs: 24 };
+  const menuSeuilPrecedent = { ...menuActuel, estSlotOrange: (cat, position) => cat === "Membres" ? Number(position) >= 33 : menuActuel.estSlotOrange(cat, position) };
+  const limites = { Admin: 16, Parcs: 24, Membres: 34, Coachs: 24 };
   const accueil = readFileSync(new URL("../ESPACE-ADMIN/accueil-admin.html", import.meta.url), "utf8");
   const debut = accueil.indexOf("      function estSlotOrange(");
   const finAccueil = accueil.indexOf("      async function informerSlot(", debut);
   assert.ok(debut >= 0 && finAccueil > debut);
 
   try {
-    for (const menu of [menuActuel, menuAncien]) {
+    for (const menu of [menuActuel, menuSeuilPrecedent, menuAncien]) {
       contexte.window.LCDP_MENU_GAUCHE_ADMIN = menu;
       const categoriesAdmin = menu.getCategories();
       const grid = { dataset: {}, children: [], appendChild(child) { this.children.push(child); } };
