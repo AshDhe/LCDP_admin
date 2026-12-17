@@ -8,13 +8,16 @@ const fin = code.indexOf("  initialiserPage().catch(");
 assert.ok(fin > 0);
 function element(tag) {
   return {
-    tag, children: [], textContent: "",
+    tag, children: [], textContent: "", attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
     appendChild(child) { this.children.push(child); return child; },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; }
   };
 }
-const contexte = { document: { createElement: element } };
+const contexte = { window: {}, document: { createElement: element } };
+const menuCommun = readFileSync(new URL("../ESPACE-ADMIN/A_STRUCTURE/menu-gauche-admin.js", import.meta.url), "utf8");
+vm.runInNewContext(menuCommun, contexte);
 vm.runInNewContext(code.slice(0, fin) + "globalThis.outils = { CATEGORIES, rubriquesPour, afficherCategorie, descriptionRubrique };\n})();", contexte);
 const { CATEGORIES, rubriquesPour, afficherCategorie, descriptionRubrique } = contexte.outils;
 const normaliser = valeur => JSON.parse(JSON.stringify(valeur));
@@ -60,17 +63,27 @@ test("un bouton masqué par les autorisations n'est pas présenté comme un slot
   assert.ok(r.description);
 });
 
-test("les deux tableaux s'affichent même sans rubrique, avec exactement trois colonnes", () => {
+test("un seul tableau de 48 positions, quatre colonnes et la couleur effective du damier", () => {
+  const limites = { Admin: 16, Parcs: 24, Membres: 32, Coachs: 24 };
   for (const cat of CATEGORIES) {
     const zone = element("div");
     afficherCategorie(zone, cat.cat, { slots: [] });
-    assert.equal(zone.children.length, 2);
-    const limite = cat.cat === "Parcs" ? 24 : 16;
-    const tables = zone.children.map(section => section.children[1].children[0].children[0]);
-    assert.deepEqual(tables.map(table => table.children[1].children.length), [limite, 48-limite]);
-    for (const table of tables) {
-      assert.deepEqual(table.children[0].children[0].children.map(th => th.textContent), ["Position", "Rubrique", "Description fonctionnelle"]);
-      assert.ok(table.children[1].children.every(tr => tr.children.length === 3 && tr.children[1].textContent === "" && tr.children[2].textContent === ""));
+    assert.equal(zone.children.length, 1);
+    const table = zone.children[0].children[0].children[0];
+    const lignes = table.children[1].children;
+    assert.equal(lignes.length, 48);
+    assert.deepEqual(table.children[0].children[0].children.map(th => th.textContent), ["Couleur", "N°", "Rubrique", "Description fonctionnelle"]);
+    for (const [index, ligne] of lignes.entries()) {
+      const position = index + 1;
+      const orange = position > limites[cat.cat];
+      const picto = ligne.children[0].children[0];
+      assert.equal(ligne.children.length, 4);
+      assert.equal(picto.textContent, orange ? "🟠" : "🟢");
+      assert.equal(picto.attributes["aria-label"], orange ? "Orange" : "Vert");
+      assert.equal(ligne.children[1].textContent, String(position));
+      assert.equal(ligne.children[2].textContent, "");
+      assert.equal(ligne.children[3].textContent, "");
+      assert.equal(contexte.window.LCDP_MENU_GAUCHE_ADMIN.estSlotOrange(cat.cat, position), orange);
     }
   }
 });

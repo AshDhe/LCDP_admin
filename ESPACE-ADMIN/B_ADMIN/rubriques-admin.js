@@ -38,6 +38,7 @@
     "B_ADMIN/PrixAbo.html": "Administration des formules et des prix des abonnements.",
     "B_ADMIN/ListPoints.html": "Gestion des événements de points.",
     "B_ADMIN/CalculPoints.html": "Calcul manuel des points et des seuils de référence.",
+    "C_MEMBRES/pages-vues.html": "Page réservée aux pages vues, sans contenu fonctionnel à ce stade.",
     "C_MEMBRES/inscrit.html": "Consultation de la liste des membres inscrits.",
     "C_MEMBRES/SuiviDA.html": "Suivi des droits d’abonnement des membres.",
     "C_MEMBRES/invitations-membres.html": "Consultation des invitations envoyées et des filleuls.",
@@ -199,19 +200,14 @@
     });
   }
 
-  function construireListe(titre, positions) {
-    const section = document.createElement("section");
-    const h2 = document.createElement("h2");
-    h2.textContent = titre;
-    section.appendChild(h2);
-
+  function construireListe(cat, positions) {
     const cadre = document.createElement("div");
     cadre.className = "lcdp-table-lecture-admin";
     const table = document.createElement("table");
     table.className = "lcdp-table-lecture-admin__table";
     const head = document.createElement("thead");
     const tr = document.createElement("tr");
-    ["Position", "Rubrique", "Description fonctionnelle"].forEach(texte => {
+    ["Couleur", "N°", "Rubrique", "Description fonctionnelle"].forEach(texte => {
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = texte;
@@ -221,13 +217,21 @@
     const body = document.createElement("tbody");
     positions.forEach(item => {
       const line = document.createElement("tr");
+      const couleur = document.createElement("td");
+      const orange = window.LCDP_MENU_GAUCHE_ADMIN.estSlotOrange(cat, item.position);
+      const picto = document.createElement("span");
+      picto.textContent = orange ? "🟠" : "🟢";
+      picto.setAttribute("role", "img");
+      picto.setAttribute("aria-label", orange ? "Orange" : "Vert");
+      picto.title = orange ? "Orange" : "Vert";
+      couleur.appendChild(picto);
       const position = document.createElement("td");
       position.textContent = String(item.position);
       const nom = document.createElement("td");
       nom.textContent = item.label;
       const description = document.createElement("td");
       description.textContent = item.description;
-      line.append(position, nom, description);
+      line.append(couleur, position, nom, description);
       body.appendChild(line);
     });
     table.append(head, body);
@@ -235,22 +239,12 @@
     scroll.className = "lcdp-table-lecture-admin__scroll";
     scroll.appendChild(table);
     cadre.appendChild(scroll);
-    section.appendChild(cadre);
-    return section;
+    return cadre;
   }
 
   function afficherCategorie(zone, cat, menu) {
     const items = rubriquesPour(cat, menu);
-    zone.replaceChildren();
-    const limite = cat === "Parcs" ? 24 : 16;
-    zone.appendChild(construireListe(
-      "Slots verts — positions 1 à " + limite,
-      items.filter(item => item.position <= limite)
-    ));
-    zone.appendChild(construireListe(
-      "Slots orange — positions " + (limite+1) + " à 48",
-      items.filter(item => item.position > limite)
-    ));
+    zone.replaceChildren(construireListe(cat, items));
   }
 
   async function afficherRubriques() {

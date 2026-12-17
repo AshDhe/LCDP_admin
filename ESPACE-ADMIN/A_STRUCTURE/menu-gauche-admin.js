@@ -28,6 +28,13 @@
     })
   ]);
 
+  // Limites de couleur du damier, partagées avec l’inventaire des rubriques.
+  const PREMIER_ORANGE = Object.freeze({ Admin: 17, Parcs: 25, Membres: 33, Coachs: 25 });
+
+  function estSlotOrange(cat, position) {
+    return Number(position) >= (PREMIER_ORANGE[cat] ?? Infinity);
+  }
+
   function adminUrl(path) {
     const config = window.SITE_CONFIG || {};
 
@@ -119,6 +126,7 @@
   window.LCDP_MENU_GAUCHE_ADMIN = Object.freeze({
     preparer,
     initialiser,
-    getCategories
+    getCategories,
+    estSlotOrange
   });
 })();
