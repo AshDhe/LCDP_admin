@@ -201,10 +201,12 @@
   }
 
   function estSlotOrange(cat, position) {
+    // Les slots Membres 33 et 34 restent verts même avec le seuil précédent en cache.
+    if (cat === "Membres" && Number(position) >= 33 && Number(position) <= 34) return false;
     const regle = window.LCDP_MENU_GAUCHE_ADMIN?.estSlotOrange;
     if (typeof regle === "function") return regle(cat, position);
     // Compatibilité avec un menu JavaScript antérieur conservé en cache.
-    const premierOrange = { Admin: 17, Parcs: 25, Membres: 33, Coachs: 25 };
+    const premierOrange = { Admin: 17, Parcs: 25, Membres: 35, Coachs: 25 };
     return Number(position) >= (premierOrange[cat] ?? Infinity);
   }
 
