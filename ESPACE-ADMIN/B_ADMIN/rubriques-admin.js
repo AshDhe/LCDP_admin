@@ -1,13 +1,102 @@
 (() => {
   "use strict";
 
-  // Catégories enregistrées dans adminbouton, sans inventer de contenu Coach.
+  // Catégories du damier ADMIN, avec les mêmes identifiants que /menu.
   const CATEGORIES = Object.freeze([
     { key: "admin", label: "Admin", cat: "Admin" },
     { key: "parc", label: "Parc", cat: "Parcs" },
     { key: "membre", label: "Membre", cat: "Membres" },
-    { key: "coach", label: "Coach", cat: "Coach" }
+    { key: "coach", label: "Coach", cat: "Coachs" }
   ]);
+
+  // Descriptions des pages vérifiées, liées à leur route et non à leur position.
+  const DESCRIPTIONS = Object.freeze({
+    "B_ADMIN/rubriques-admin.html": "Inventaire des positions et des fonctions des quatre damiers administratifs.",
+    "B_ADMIN/ConnexionAdmin.html": "Statistiques et historique des ouvertures de session par administrateur.",
+    "B_ADMIN/AffichageLegal.html": "Compteurs de consultation des pages réglementaires et contractuelles.",
+    "B_ADMIN/AffichageNav.html": "Compteurs de consultation des pages de navigation publique.",
+    "B_ADMIN/Messages.html": "Consultation des boîtes de messagerie et lecture des messages.",
+    "B_ADMIN/SuiviAbo.html": "Synthèse des abonnements en cours et à venir par formule et type.",
+    "B_ADMIN/TestsRegressions.html": "Résultats et historique des contrôles GitHub Actions des cinq espaces.",
+    "B_ADMIN/listadmin.html": "Liste et gestion des comptes administrateurs ; invitation et suppression.",
+    "B_ADMIN/FixCodaCodr.html": "Déblocage et redéfinition des codes de sécurité des membres.",
+    "B_ADMIN/mentions-legales-admin.html": "Rédaction, prévisualisation et publication des mentions légales.",
+    "B_ADMIN/reglement-club-admin.html": "Rédaction, prévisualisation et publication du règlement du club.",
+    "B_ADMIN/reglement-app-admin.html": "Rédaction, prévisualisation et publication du règlement de l’application.",
+    "B_ADMIN/formulaire-da-admin.html": "Édition, prévisualisation et publication du formulaire de droit d’abonnement.",
+    "B_ADMIN/cgv-admin.html": "Rédaction et gestion des versions officielles des conditions générales de vente.",
+    "B_ADMIN/Cle.html": "Administration des clés de parc et des bracelets membres.",
+    "B_ADMIN/statut-admin.html": "Édition et publication du statut de l’association.",
+    "B_ADMIN/carrousels-admin.html": "Création et gestion des carrousels d’images.",
+    "B_ADMIN/bandeau-image-admin.html": "Gestion des images de la galerie et du bandeau défilant public.",
+    "B_ADMIN/a-propos-admin.html": "Gestion des titres diffusés dans le bandeau À propos.",
+    "B_ADMIN/faq-admin.html": "Édition et publication des FAQ publiques et membres.",
+    "B_ADMIN/admin-actualite.html": "Gestion et diffusion des actualités, de leurs images et emplacements de publication.",
+    "B_ADMIN/temoignages-admin.html": "Ajout et gestion des témoignages par catégorie.",
+    "B_ADMIN/UploadImage.html": "Import et suivi des fichiers images dans les dossiers GitHub.",
+    "B_ADMIN/ReglesAdmin.html": "Gestion des règles métier et de leurs versions actives.",
+    "B_ADMIN/PrixAbo.html": "Administration des formules et des prix des abonnements.",
+    "B_ADMIN/ListPoints.html": "Gestion des événements de points.",
+    "B_ADMIN/CalculPoints.html": "Calcul manuel des points et des seuils de référence.",
+    "C_MEMBRES/inscrit.html": "Consultation de la liste des membres inscrits.",
+    "C_MEMBRES/SuiviDA.html": "Suivi des droits d’abonnement des membres.",
+    "C_MEMBRES/invitations-membres.html": "Consultation des invitations envoyées et des filleuls.",
+    "C_MEMBRES/SuiviPaiements.html": "Contrôle des paiements Stripe, confirmations et incidents Supabase.",
+    "C_MEMBRES/VentesAbo.html": "Synthèse mensuelle et annuelle des ventes d’abonnements par formule.",
+    "C_MEMBRES/VentesAbo.html?vue=quantites": "Volumes mensuels et annuels des abonnements vendus, par formule.",
+    "C_MEMBRES/VentesAbo.html?vue=euros": "Montants mensuels et annuels des ventes d’abonnements, par formule.",
+    "C_MEMBRES/Majorite.html": "Consultation des statuts de majorité des membres inscrits.",
+    "C_MEMBRES/SuiviDFA.html": "Suivi des dotations financières annuelles individuelles et de leurs incidents.",
+    "C_MEMBRES/Boutique.html": "Création et gestion des articles, prix, photos et publication en boutique.",
+    "C_MEMBRES/Remboursements.html": "Suivi des remboursements à effectuer et des règlements Stripe ou manuels.",
+    "C_MEMBRES/Resiliations.html": "Suivi des demandes de résiliation, décisions, échéances et remboursements.",
+    "C_MEMBRES/ConnexionsMembres.html": "Statistiques et historique des connexions authentifiées des membres.",
+    "C_MEMBRES/AffichageInscription.html": "Compteurs de consultation des pages du parcours d’inscription.",
+    "C_MEMBRES/AffichageMonCompte.html": "Compteurs de consultation des pages de l’espace Mon compte.",
+    "C_MEMBRES/AffichageVTABO.html": "Compteurs de consultation des étapes du parcours de vente d’abonnement.",
+    "C_MEMBRES/AffichageInvitation.html": "Compteurs de consultation des pages du parcours d’invitation.",
+    "C_MEMBRES/AffichageCLE.html": "Compteurs de consultation de la page Ma clé du parc.",
+    "C_MEMBRES/Origine.html": "Suivi du premier département renseigné par les membres.",
+    "C_MEMBRES/Police.html": "Suivi administratif de comportements spécifiques des membres.",
+    "C_MEMBRES/MembreBienfaiteur.html": "Gestion des bienfaiteurs, codes de souscription et suivi du droit d’abonnement.",
+    "C_MEMBRES/Benevolat.html": "Programmation et suivi des journées de bénévolat dans les parcs.",
+    "C_MEMBRES/suspension-membres.html": "Consultation des suspensions de membres.",
+    "B_PARCS/statutparc.html": "Consultation et gestion du référentiel des parcs.",
+    "B_PARCS/photosparc.html": "Contrôle des fichiers images des parcs.",
+    "B_PARCS/CarteParc.html": "Consultation de la carte administrative des parcs.",
+    "B_PARCS/CardParc.html": "Contrôle des cartes de présentation des parcs par département.",
+    "B_PARCS/FicheParc.html": "Liste des parcs et consultation de leurs fiches.",
+    "B_PARCS/FrequentationParc.html": "Synthèse mensuelle des réservations et des passages enregistrés par parc.",
+    "B_PARCS/PlanningParc.html": "Consultation des plannings et ouvertures des parcs.",
+    "B_PARCS/ResponsablesParc.html": "Liste et consultation des fiches des responsables de parc.",
+    "B_PARCS/SignatureParc.html": "Suivi des signatures, révisions et archives des conventions de parc.",
+    "B_PARCS/ConnexionsParc.html": "Statistiques et historique des connexions des responsables de parc.",
+    "B_PARCS/DeclarationsParc.html": "Suivi des réclamations, sinistres et transmissions par e-mail.",
+    "B_PARCS/conditions-utilisation-parc-admin.html": "Édition et publication des conditions d’utilisation.",
+    "B_PARCS/NouveauParc.html": "Création progressive de nouvelles fiches de parc.",
+    "B_PARCS/MiseAJourParc.html": "Mise à jour des fiches de parc et aperçu de leur présentation publique.",
+    "B_PARCS/AccesDetail.html": "Édition des accès, parcours et règlements associés aux parcs.",
+    "B_PARCS/convention-cg-admin.html": "Édition, publication et suivi de l’acceptation des conditions générales des conventions.",
+    "B_PARCS/convention-cp-admin.html": "Édition et suivi des conditions particulières des conventions par membre parc.",
+    "B_PARCS/convention-annexes-admin.html": "Édition et publication des annexes des conventions.",
+    "B_PARCS/TexteParc.html": "Inventaire des textes de présentation des parcs.",
+    "B_PARCS/ImagParc.html": "Inventaire des images de présentation des parcs.",
+    "B_PARCS/AccesParc.html": "Inventaire des informations d’accès aux parcs.",
+    "B_PARCS/InvitationsMensuelles.html": "Nombre d’invitations envoyées par membre et par mois.",
+    "B_PARCS/planning-parc.html": "Définition de la trame d’ouverture et modifications des mois du planning d’un parc.",
+    "B_PARCS/accueil-ia.html": "Préparation par dictée des boosts de capacité et des privatisations d’un parc.",
+    "D_COACHS/InscritsCoachs.html": "Consultation des fiches des coachs inscrits.",
+    "D_COACHS/InvitationsCoachs.html": "Suivi de l’origine des comptes coachs et des données d’invitation disponibles.",
+    "D_COACHS/VentesAboCoachs.html": "Suivi prévu des ventes d’abonnements Coach ; données de vente non identifiées.",
+    "D_COACHS/VentesAboCoachs.html?vue=quantites": "Suivi prévu des volumes de ventes Coach ; données non identifiées.",
+    "D_COACHS/VentesAboCoachs.html?vue=euros": "Suivi prévu des montants de ventes Coach ; données non identifiées.",
+    "D_COACHS/SuiviPaiementsCoachs.html": "Consultation des écritures comptables liées aux coachs et contrôle Stripe.",
+    "D_COACHS/BoutiqueCoachs.html": "Rubrique prévue pour le catalogue et les commandes Coach, sans interface de gestion à ce jour.",
+    "D_COACHS/DemandesCoachs.html": "Suivi des demandes de contact et d’inscription Coach.",
+    "D_COACHS/PlanningCoach.html": "Emplacement dédié au planning Coach ; aucun contenu fonctionnel défini.",
+    "D_COACHS/ConnexionsCoachs.html": "Statistiques et historique des connexions authentifiées des coachs.",
+    "D_COACHS/InviteCoach.html": "Emplacement dédié à l’invité Coach ; aucun contenu fonctionnel défini."
+  });
 
   function urlAdmin(path) {
     const config = window.SITE_CONFIG || {};
@@ -80,43 +169,41 @@
     return data;
   }
 
-  function rubriquesPour(cat, menu) {
-    if (cat === "Parcs") {
-      return menu.slots.filter(slot => slot.cat === cat && slot.disponible === true)
-        .map(slot => ({position: Number(slot.position), label: Array.isArray(slot.label) ? slot.label.join(" ") : String(slot.label || "")}))
-        .filter(slot => Number.isInteger(slot.position) && slot.position >= 1 && slot.position <= 48 && slot.label)
-        .sort((a,b) => a.position-b.position);
-    }
-    const parPosition = new Map();
-    for (const btn of menu.buttons) {
-      if (btn?.cat !== cat) continue;
-      const position = Number(btn.position);
-      if (!Number.isInteger(position) || position < 1 || position > 48) continue;
-      const label = String(btn.label || "").trim();
-      if (label) parPosition.set(position, label);
-    }
-    if (cat === "Membres") {
-      for (const [position, label] of parPosition) {
-        if (label.trim().toLowerCase() === "boutique") parPosition.delete(position);
-      }
-      parPosition.set(41, "Boutique");
-    }
-    return [...parPosition].sort((a, b) => a[0] - b[0])
-      .map(([position, label]) => ({ position, label }));
+  function descriptionRubrique(href) {
+    const route = String(href || "").split("#")[0];
+    const prefixe = "/ESPACE-ADMIN/";
+    if (!route.startsWith(prefixe)) return "Description non renseignée.";
+    const relatif = route.slice(prefixe.length);
+    const chemin = relatif.split("?")[0];
+    if (Object.hasOwn(DESCRIPTIONS, relatif)) return DESCRIPTIONS[relatif];
+    if (Object.hasOwn(DESCRIPTIONS, chemin)) return DESCRIPTIONS[chemin];
+    return "Description non renseignée.";
   }
 
-  function construireListe(titre, positions, vide) {
+  function rubriquesPour(cat, menu) {
+    // Comme le damier d'accueil, l'inventaire lit les slots effectifs du serveur,
+    // et non les positions brutes des boutons avant les réagencements.
+    return Array.from({ length: 48 }, (_, index) => {
+      const position = index + 1;
+      const slot = menu.slots.find(item => item?.cat === cat && Number(item.position) === position);
+      if (slot?.disponible === true) {
+        const label = (Array.isArray(slot.label) ? slot.label.join(" ") : String(slot.label || "")).trim();
+        if (label) return { position, label, description: descriptionRubrique(slot.href) };
+      }
+      // Le serveur peut masquer une rubrique configurée selon le profil.
+      // Ne pas faire passer une restriction d'accès pour un emplacement libre.
+      if (slot?.disponible === false && /profil|autorisée/i.test(String(slot.message || ""))) {
+        return { position, label: "Rubrique non accessible", description: "Non accessible avec le profil actuel ou non autorisée." };
+      }
+      return { position, label: "", description: "" };
+    });
+  }
+
+  function construireListe(titre, positions) {
     const section = document.createElement("section");
     const h2 = document.createElement("h2");
     h2.textContent = titre;
     section.appendChild(h2);
-
-    if (!positions.length) {
-      const message = document.createElement("p");
-      message.textContent = vide;
-      section.appendChild(message);
-      return section;
-    }
 
     const cadre = document.createElement("div");
     cadre.className = "lcdp-table-lecture-admin";
@@ -124,7 +211,7 @@
     table.className = "lcdp-table-lecture-admin__table";
     const head = document.createElement("thead");
     const tr = document.createElement("tr");
-    ["Position", "Rubrique"].forEach(texte => {
+    ["Position", "Rubrique", "Description fonctionnelle"].forEach(texte => {
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = texte;
@@ -138,7 +225,9 @@
       position.textContent = String(item.position);
       const nom = document.createElement("td");
       nom.textContent = item.label;
-      line.append(position, nom);
+      const description = document.createElement("td");
+      description.textContent = item.description;
+      line.append(position, nom, description);
       body.appendChild(line);
     });
     table.append(head, body);
@@ -150,25 +239,17 @@
     return section;
   }
 
-  function afficherCategorie(zone, cat, buttons) {
-    const items = rubriquesPour(cat, buttons);
+  function afficherCategorie(zone, cat, menu) {
+    const items = rubriquesPour(cat, menu);
     zone.replaceChildren();
-    if (!items.length) {
-      const message = document.createElement("p");
-      message.textContent = "Aucune rubrique configurée pour ce sous-espace.";
-      zone.appendChild(message);
-      return;
-    }
     const limite = cat === "Parcs" ? 24 : 16;
     zone.appendChild(construireListe(
       "Slots verts — positions 1 à " + limite,
-      items.filter(item => item.position <= limite),
-      "Aucun slot vert occupé."
+      items.filter(item => item.position <= limite)
     ));
     zone.appendChild(construireListe(
       "Slots orange — positions " + (limite+1) + " à 48",
-      items.filter(item => item.position > limite),
-      "Aucun slot orange occupé."
+      items.filter(item => item.position > limite)
     ));
   }
 
@@ -185,9 +266,9 @@
       onglets: CATEGORIES.map(({ key, label }) => ({ key, label }))
     });
     // Les quatre onglets restent présents, même si le service est indisponible.
-    const buttons = await chargerRubriques();
+    const menu = await chargerRubriques();
     CATEGORIES.forEach(item => {
-      afficherCategorie(onglets.zones[item.key], item.cat, buttons);
+      afficherCategorie(onglets.zones[item.key], item.cat, menu);
     });
     afficherStatut("");
   }
