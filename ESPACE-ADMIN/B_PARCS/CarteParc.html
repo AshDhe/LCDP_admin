@@ -627,6 +627,156 @@
           pathsParCode.set(code, path);
         });
 
+        // Menus multisélection : mêmes composants visuels que les filtres de Base Parc.
+        function creerFiltreCarte(champ, titre, choix, initial, libelleTous) {
+          const valeurs = new Map(choix.map(({ valeur, libelle }) => [valeur, libelle]));
+          let selection = new Set(initial);
+          let provisoire = new Set();
+          const champParent = champ.parentElement;
+          const conteneur = document.createElement("div");
+          conteneur.className = champParent.className;
+          const libelle = champParent.querySelector(".lcdp-carte-dynamique__label");
+          libelle.textContent = titre;
+
+          const bouton = document.createElement("button");
+          bouton.type = "button";
+          bouton.className = "lcdp-carte-dynamique__input lcdp-table-lecture-admin__floating-trigger";
+          bouton.setAttribute("aria-expanded", "false");
+
+          const panneau = document.createElement("div");
+          panneau.className = "lcdp-table-lecture-admin__floating-panel";
+          panneau.setAttribute("popover", "auto");
+          panneau.setAttribute("role", "dialog");
+          panneau.setAttribute("aria-label", titre);
+          bouton.popoverTargetElement = panneau;
+
+          const entete = document.createElement("h3");
+          entete.className = "lcdp-table-lecture-admin__floating-title";
+          entete.textContent = titre;
+          const recherche = document.createElement("input");
+          recherche.type = "search";
+          recherche.className = "lcdp-table-lecture-admin__floating-search";
+          recherche.placeholder = "Rechercher…";
+          recherche.setAttribute("aria-label", "Rechercher : " + titre);
+          const liste = document.createElement("div");
+          liste.className = "lcdp-table-lecture-admin__floating-options";
+          const info = document.createElement("p");
+          info.className = "lcdp-table-lecture-admin__floating-info";
+          info.setAttribute("aria-live", "polite");
+          const actions = document.createElement("div");
+          actions.className = "lcdp-table-lecture-admin__floating-actions";
+          const effacer = document.createElement("button");
+          effacer.type = "button";
+          effacer.className = "lcdp-table-lecture-admin__floating-clear";
+          effacer.textContent = libelleTous;
+          const valider = document.createElement("button");
+          valider.type = "button";
+          valider.className = "lcdp-button lcdp-button-primary lcdp-table-lecture-admin__floating-apply";
+          valider.textContent = "Valider";
+
+          function actualiserBouton() {
+            const noms = [...selection].map((valeur) => valeurs.get(valeur) || valeur);
+            bouton.textContent = noms.length === 0 ? libelleTous :
+              noms.length === 1 ? noms[0] : noms.length + " sélectionnés";
+            bouton.title = noms.join(", ") || libelleTous;
+            bouton.dataset.filtreActif = String(noms.length > 0);
+            bouton.setAttribute("aria-label", titre + " : " + bouton.title);
+          }
+
+          function actualiserInfo() {
+            info.textContent = provisoire.size ? provisoire.size + " sélectionné(s)" : libelleTous;
+            effacer.disabled = provisoire.size === 0;
+          }
+
+          const normaliser = (valeur) => String(valeur).normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+
+          function afficherChoix() {
+            liste.replaceChildren();
+            const q = normaliser(recherche.value.trim());
+            for (const [valeur, nom] of valeurs) {
+              if (q && !normaliser(nom + " " + valeur).includes(q)) continue;
+              const ligne = document.createElement("label");
+              ligne.className = "lcdp-table-lecture-admin__floating-choice";
+              const caseCocher = document.createElement("input");
+              caseCocher.type = "checkbox";
+              caseCocher.checked = provisoire.has(valeur);
+              const texte = document.createElement("span");
+              texte.textContent = nom;
+              caseCocher.addEventListener("change", () => {
+                if (caseCocher.checked) provisoire.add(valeur);
+                else provisoire.delete(valeur);
+                actualiserInfo();
+              });
+              ligne.append(caseCocher, texte);
+              liste.append(ligne);
+            }
+            if (!liste.children.length) liste.textContent = "Aucun résultat.";
+            actualiserInfo();
+          }
+
+          panneau.addEventListener("beforetoggle", (event) => {
+            const ouvert = event.newState === "open";
+            bouton.setAttribute("aria-expanded", String(ouvert));
+            if (ouvert) {
+              provisoire = new Set(selection);
+              recherche.value = "";
+              afficherChoix();
+            }
+          });
+          panneau.addEventListener("toggle", (event) => {
+            if (event.newState === "open") recherche.focus({ preventScroll: true });
+          });
+          recherche.addEventListener("input", afficherChoix);
+          effacer.addEventListener("click", () => {
+            provisoire.clear();
+            afficherChoix();
+          });
+          valider.addEventListener("click", () => {
+            selection = new Set(provisoire);
+            actualiserBouton();
+            panneau.hidePopover();
+            bouton.focus({ preventScroll: true });
+            programmerActualisation();
+          });
+          // Entrée dans le champ de recherche ne soumet pas le formulaire carte.
+          recherche.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") event.preventDefault();
+          });
+
+          actions.append(effacer, valider);
+          panneau.append(entete, recherche, liste, info, actions);
+          conteneur.append(libelle, bouton, panneau);
+          champParent.replaceWith(conteneur);
+          actualiserBouton();
+          return { lire: () => [...selection] };
+        }
+
+        const filtreGeo = creerFiltreCarte(inputGeo, "Départements",
+          [...featuresParCode].sort(([a], [b]) => a.localeCompare(b, "fr", { numeric: true }))
+            .map(([code, feature]) => ({
+              valeur: code,
+              libelle: code + " · " + (feature.properties?.nom || code)
+            })),
+          lireDepartements(inputGeo.value, featuresParCode), "Tous les départements");
+
+        const libellesStatuts = {
+          "1-basebrute": "Base brute",
+          "2-aqualifier": "À qualifier",
+          "2-ademarcher": "À démarcher",
+          "3-nonqualifié": "Non qualifiés",
+          "3-encours": "En cours",
+          "3-refus": "Refus",
+          prepa: "En prépa",
+          enligne: "En ligne",
+          horsligne: "Hors ligne"
+        };
+        const filtreEtat = creerFiltreCarte(inputEtat, "Statuts",
+          [...STATUTS_AUTORISES].map((statut) => ({
+            valeur: statut, libelle: libellesStatuts[statut]
+          })),
+          inputEtat.value ? [inputEtat.value] : [], "Tous les statuts");
+
         function actualiserSelectionVisuelle(codes) {
           const selection = new Set(codes);
 
@@ -1292,6 +1442,7 @@
               limit: "100",
               offset: String(offset)
             });
+            if (codes.length) params.set("filter_dptmt", codes.join("|"));
             const response = await fetch(endpoint + "/read?" + params.toString(), {
               method: "GET",
               credentials: "include",
@@ -1389,93 +1540,85 @@
         let temporisation = null;
         let numeroRequete = 0;
 
-        async function chargerParcs() {
-          const endpoint = endpointAdminData();
-          if (!endpoint) throw new Error("Endpoint admin data non configuré.");
-
-          const codes = lireDepartements(inputGeo.value, featuresParCode);
-          const etat = normaliserEtat(inputEtat.value);
-
-          fermerCardParc();
-          actualiserSelectionVisuelle(codes);
-
-          if (etat && !STATUTS_AUTORISES.has(etat)) {
-            coucheLocalites.innerHTML = "";
-            coucheParcs.innerHTML = "";
-            statutTexte.textContent = "Filtre état invalide.";
-            return;
-          }
-
-          const requeteCourante = ++numeroRequete;
-          statutTexte.textContent = "Chargement des parcs…";
-
-          // Les statuts de suivi sont lus dans le référentiel actuel.
-          // La base brute et le mode « tous » gardent la route historique
-          // optimisée pour leur volume.
-          if (etat && etat !== "1-basebrute") {
-            const resultat = await chargerParcsDepuisReferentiel(
-              etat, codes, requeteCourante
-            );
-            if (requeteCourante !== numeroRequete || !resultat) return;
-
-            dessinerLocalites(resultat.localites);
-            dessinerParcs(resultat.rows);
-            statutTexte.textContent = resultat.rows.length === 0
-              ? "Aucun parc géolocalisé pour les filtres sélectionnés."
-              : "";
-            return;
-          }
-
-          // Le service CarteParc ne reconnaît pas tous les statuts SQL
-          // du référentiel actuel. On récupère les parcs du périmètre
-          // géographique, puis on filtre les statuts dans cette page.
+        async function chargerCarteHistorique(codes, baseBruteSeulement, requeteCourante) {
           const params = new URLSearchParams();
-          if (codes.length > 0) {
-            params.set("dptmt", codes.join("|"));
-          }
-
-          const response = await fetch(endpoint + "/carte-parc?" + params.toString(), {
+          if (codes.length) params.set("dptmt", codes.join("|"));
+          const response = await fetch(endpointAdminData() + "/carte-parc?" + params.toString(), {
             method: "GET",
             credentials: "include",
             cache: "no-store",
             headers: { Accept: "application/json" }
           });
-
           const data = await response.json().catch(() => null);
-
-          if (requeteCourante !== numeroRequete) {
-            return;
-          }
-
+          if (requeteCourante !== numeroRequete) return null;
           if (!response.ok || !data || data.success !== true) {
             throw new Error(data?.message || data?.detail || "Lecture des parcs impossible.");
           }
-
           const lignes = Array.isArray(data.rows) ? data.rows : [];
-          const parcsFiltres = etat
-            ? lignes.filter((parc) => normaliserEtat(parc?.statut) === etat)
-            : lignes;
+          return {
+            rows: baseBruteSeulement
+              ? lignes.filter((parc) => normaliserEtat(parc?.statut) === "1-basebrute")
+              : lignes,
+            localites: Array.isArray(data.localites) ? data.localites : []
+          };
+        }
 
-          dessinerLocalites(
-            Array.isArray(data.localites) ? data.localites : []
-          );
-          dessinerParcs(parcsFiltres);
-          statutTexte.textContent = parcsFiltres.length === 0
-            ? "Aucun parc pour les filtres sélectionnés."
-            : "";
+        async function chargerParcs() {
+          const requeteCourante = ++numeroRequete;
+          try {
+            if (!endpointAdminData()) throw new Error("Endpoint admin data non configuré.");
+            const codes = filtreGeo.lire();
+            const etats = filtreEtat.lire();
+            fermerCardParc();
+            actualiserSelectionVisuelle(codes);
+            statutTexte.textContent = "Chargement des parcs…";
+
+            const resultats = [];
+            // Mode historique conservé pour « tous » et pour la base brute.
+            if (!etats.length || etats.includes("1-basebrute")) {
+              const resultat = await chargerCarteHistorique(codes, etats.length > 0, requeteCourante);
+              if (requeteCourante !== numeroRequete || !resultat) return;
+              resultats.push(resultat);
+            }
+            // Une lecture par statut de suivi garantit l'union des statuts,
+            // sans multiplier les appels simultanés au worker.
+            for (const etat of etats.filter((statut) => statut !== "1-basebrute")) {
+              const resultat = await chargerParcsDepuisReferentiel(etat, codes, requeteCourante);
+              if (requeteCourante !== numeroRequete || !resultat) return;
+              resultats.push(resultat);
+            }
+
+            const parcs = new Map();
+            const localites = new Map();
+            for (const resultat of resultats) {
+              for (const parc of resultat.rows) {
+                const id = String(parc.idparc || parc.id || "");
+                parcs.set(id || parc.nom + "|" + parc.latitude + "|" + parc.longitude, parc);
+              }
+              for (const localite of resultat.localites) {
+                localites.set(String(localite.nom || "").toLocaleLowerCase("fr") +
+                  "|" + localite.latitude + "|" + localite.longitude, localite);
+              }
+            }
+            dessinerLocalites([...localites.values()]);
+            dessinerParcs([...parcs.values()]);
+            statutTexte.textContent = parcs.size === 0
+              ? "Aucun parc géolocalisé pour les filtres sélectionnés."
+              : "";
+          } catch (error) {
+            if (requeteCourante !== numeroRequete) return;
+            dessinerLocalites([]);
+            dessinerParcs([]);
+            statutTexte.textContent = String(error?.message || error || "");
+          }
         }
 
         function programmerActualisation() {
+          // Invalider immédiatement les lectures de la sélection précédente.
+          numeroRequete++;
           window.clearTimeout(temporisation);
-          temporisation = window.setTimeout(() => {
-            chargerParcs().catch((error) => {
-              statutTexte.textContent = String(error?.message || error || "");
-            });
-          }, 280);
+          temporisation = window.setTimeout(chargerParcs, 280);
         }
-
-        inputGeo.addEventListener("input", programmerActualisation);
-        inputEtat.addEventListener("input", programmerActualisation);
 
         form.addEventListener("submit", (event) => {
           event.preventDefault();
