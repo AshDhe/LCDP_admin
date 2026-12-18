@@ -336,6 +336,34 @@ try{
   assert.equal(await dialogue.count(),0);
   console.log("Planning Parc : objets PLANIFIER inchangés, tableau visible en arrière-plan, fermeture et restitution du focus vérifiées.");
   const rel="B_PARCS/statutparc.html";
+  await preparer(rel);
+  await page.addScriptTag({url:origin+"/OBJET/JSBASE/05-wraper-onglets.js"});
+  await page.addScriptTag({url:origin+"/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"});
+  await page.evaluate(async()=>{
+    if(!await window.LCDP_GUARD_ADMIN.verifierAccesPageAdmin())throw Error("Accès Base Parc simulé refusé");
+    const racine=document.getElementById("lcdp-table-lecture-admin-slot");
+    window.LCDP_WRAPER_ONGLETS.initialiser({
+      racine,idPrefix:"lcdp-statutparc",
+      onglets:window.LCDP_BASE_PARC_TABLEAU.statuts.map(({key,label})=>({key,label}))
+    });
+    document.getElementById("lcdp-main-admin").hidden=false;
+  });
+  const mesurerOnglets=()=>page.locator("#lcdp-table-lecture-admin-slot").evaluate(racine=>{
+    const nav=racine.querySelector("[data-lcdp-wraper-onglets-navigation]");
+    const boutons=[...nav.querySelectorAll('[role="tab"]')];
+    const contenu=racine.querySelector(".lcdp-wraper-onglets__contenu");
+    const positions=boutons.map(b=>b.getBoundingClientRect());
+    return {nombre:boutons.length,largeur:nav.getBoundingClientRect().width,largeurTableau:contenu.getBoundingClientRect().width,
+      rangees:new Set(positions.map(b=>Math.round(b.top))).size,scrollWidth:nav.scrollWidth,clientWidth:nav.clientWidth,
+      flow:getComputedStyle(nav).gridAutoFlow};
+  });
+  const pc=await mesurerOnglets();
+  console.log("Onglets Base Parc PC",JSON.stringify(pc));
+  assert.equal(pc.nombre,7);assert.equal(pc.rangees,1);assert.ok(Math.abs(pc.largeur-pc.largeurTableau)<=1);assert.equal(pc.flow,"column");
+  await page.setViewportSize({width:390,height:844});
+  const mobile=await mesurerOnglets();
+  console.log("Onglets Base Parc mobile",JSON.stringify(mobile));
+  assert.equal(mobile.rangees,1);assert.ok(Math.abs(mobile.largeur-mobile.largeurTableau)<=1);assert.ok(mobile.scrollWidth>mobile.clientWidth);
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{
     {
