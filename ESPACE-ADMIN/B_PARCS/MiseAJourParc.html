@@ -104,7 +104,9 @@
   </script>
 
   <script src="../A_STRUCTURE/guard-admin.js"></script>
+  <script src="../A_STRUCTURE/dialogues-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
+  <script src="./import-images-parc.js"></script>
   <style>
     .lcdp-page-miseajourparc #lcdp-parc-edition-enregistrer {
       display: flex;
@@ -187,6 +189,8 @@
 
       let parcEditionCourant = null;
       let editeurPhotosCourant = null;
+      let controleurApercuCourant = null;
+      let generationApercu = 0;
 
       function urlAdmin(path) {
         return typeof window.LCDP_urlAdmin === "function"
@@ -475,7 +479,7 @@
               "<p><strong>Contenus automatiques</strong> : Espace réservé et Entrée " +
               "(rubriques Accès détail, slot 23), Ouverture en cours " +
               "(synthèse du planning), textes fixes d’Accès Ma Clé.</p>" +
-              "<p>La galerie utilise ses quatre premières photographies ; " +
+              "<p>La fiche utilise les positions card1.webp, 01.jpg, 02.jpg et 03.jpg ; " +
               "l’image entree1.webp se gère dans Accès détail. " +
               "La date du statut est actualisée lors d'un changement de statut.</p>",
             validationNative: true,
@@ -521,17 +525,58 @@
         });
         apercu.appendChild(retourListeHaut);
 
+        const commandesImages = document.createElement("div");
+        commandesImages.className = "lcdp-box-formulaire__actions";
         const ficheSlot = document.createElement("div");
-        apercu.appendChild(ficheSlot);
-        try {
-          await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/apercu-parc-admin.js");
-          await window.LCDP_APERCU_PARC_ADMIN.monter(ficheSlot, parc, {
-            onErreur: message => { ficheSlot.textContent = message; }
-          });
-        } catch (error) {
-          ficheSlot.textContent = String(error?.message || "Aperçu ADMIN indisponible.");
+        async function actualiserApercu() {
+          const ticket = ++generationApercu;
+          controleurApercuCourant?.detruire?.();
+          controleurApercuCourant = null;
+          try {
+            await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/apercu-parc-admin.js");
+            if (ticket !== generationApercu || !ficheSlot.isConnected) return;
+            const controleur = await window.LCDP_APERCU_PARC_ADMIN.monter(ficheSlot, parc, {
+              onErreur: message => { if (ticket === generationApercu) ficheSlot.textContent = message; }
+            });
+            if (ticket !== generationApercu || !ficheSlot.isConnected) {
+              controleur?.detruire?.();
+              return;
+            }
+            controleurApercuCourant = controleur;
+          } catch (error) {
+            if (ticket === generationApercu && ficheSlot.isConnected) {
+              ficheSlot.textContent = String(error?.message || "Aperçu ADMIN indisponible.");
+            }
+          }
         }
+        for (const [mode, libelle] of [["ajouter", "Ajouter une image"], ["modifier", "Modifier les images"]]) {
+          const bouton = document.createElement("button");
+          bouton.type = "button";
+          bouton.className = "lcdp-button lcdp-button-secondary";
+          bouton.textContent = libelle;
+          bouton.addEventListener("click", async () => {
+            const module = window.LCDP_IMPORT_IMAGES_PARC;
+            if (typeof module?.ouvrir !== "function") {
+              await afficherAlerteEditionParc("Module de gestion des images indisponible.");
+              return;
+            }
+            // Utiliser le parc enregistré, jamais un nom/département encore en brouillon.
+            const nomSaisi = String(form.elements.namedItem("nom")?.value || "").trim();
+            const dptSaisi = String(form.elements.namedItem("dptmt")?.value || "").trim();
+            if (nomSaisi.toLocaleUpperCase("fr-FR") !== String(parc.nom || "").trim().toLocaleUpperCase("fr-FR") ||
+                dptSaisi !== String(parc.dptmt || "").trim()) {
+              await afficherAlerteEditionParc("Enregistrez d’abord le nouveau nom ou département du parc avant de gérer ses images.");
+              return;
+            }
+            await module.ouvrir({parc, endpoint: endpointParcAdmin(), mode,
+              actualiser: () => { if (ficheSlot.isConnected && parcEditionCourant?.idparc === parc.idparc) void actualiserApercu(); }
+            });
+          });
+          commandesImages.appendChild(bouton);
+        }
+        apercu.append(commandesImages, ficheSlot);
         slotEdition.prepend(apercu);
+        await actualiserApercu();
         const editeurPhotosSlot = document.createElement("div");
         editeurPhotosSlot.id = "lcdp-parc-editeur-photos-slot";
         slotEdition.appendChild(editeurPhotosSlot);
@@ -824,25 +869,6 @@
         // Les photos se modifient dans cet éditeur ; l'enregistrement
         // est effectué par le bouton unique placé après tous les champs.
         form.addEventListener("submit", event => event.preventDefault());
-        const importerPhotos = document.createElement("button");
-        importerPhotos.type = "button";
-        importerPhotos.className = "lcdp-button lcdp-button-secondary";
-        importerPhotos.textContent = "Importer ou remplacer une photographie";
-        importerPhotos.addEventListener("click", async () => {
-          try {
-            await chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/upload-img-admin.js");
-            if (typeof window.LCDP_UPLOAD_IMG_ADMIN?.ouvrirWorkflow !== "function") {
-              throw new Error("Outil UploadIMG indisponible.");
-            }
-            await window.LCDP_UPLOAD_IMG_ADMIN.ouvrirWorkflow({
-              dptmt: parc.dptmt,
-              idparc: parc.idparc
-            });
-          } catch (error) {
-            await afficherAlerteEditionParc(String(error?.message || error));
-          }
-        });
-        slot.prepend(importerPhotos);
 
         function obtenirBrouillonPhoto() {
           memoriserPhoto();
@@ -1236,11 +1262,19 @@
         const tableSlot = document.getElementById(TABLE_SLOT_ID);
         const editionSlot = document.getElementById(EDITION_SLOT_ID);
 
+        generationApercu++;
+        controleurApercuCourant?.detruire?.();
+        controleurApercuCourant = null;
         parcEditionCourant = null;
         editeurPhotosCourant = null;
         editionSlot.innerHTML = "";
         editionSlot.hidden = true;
         tableSlot.hidden = false;
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("idparc")) {
+          url.searchParams.delete("idparc");
+          history.replaceState(history.state, "", url);
+        }
         tableSlot.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
@@ -1296,6 +1330,10 @@
         const main = document.getElementById("lcdp-main-admin");
 
         if (main) main.hidden = false;
+        const idparc = new URLSearchParams(window.location.search).get("idparc");
+        if (idparc && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idparc)) {
+          await ouvrirEditionParc({idparc});
+        }
       }
 
       initialiserPage().catch((error) => {
