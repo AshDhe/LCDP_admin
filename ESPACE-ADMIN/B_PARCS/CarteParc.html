@@ -57,6 +57,7 @@
 
       [
         "/CSSBASE/lcdp-central-mobile-first.css",
+        "/CSSBASE/lcdp-central-module-05.css",
       ].forEach((path) => {
         document.write('<link rel="stylesheet" href="' + window.LCDP_urlObjet(path) + '">');
       });
@@ -78,6 +79,7 @@
       );
       document.write('<script src="' + window.LCDP_urlObjet("/JSBASE/04-carte-echelle.js") + '"><\/script>');
       document.write('<script src="' + window.LCDP_urlObjet("/JSBASE/04-carte-dynamique.js") + '"><\/script>');
+      document.write('<script src="' + window.LCDP_urlObjet("/JSBASE/05-wraper-onglets.js") + '"><\/script>');
     })();
   </script>
 
@@ -90,7 +92,12 @@
     <main class="lcdp-site-main" id="lcdp-main-admin" hidden>
       <section class="lcdp-page-section" aria-label="Carte des parcs">
         <div class="lcdp-page-container">
-          <div id="lcdp-carte-parc-slot"></div>
+          <div id="lcdp-carte-parc-slot">
+            <section class="lcdp-wraper-onglets" data-lcdp-wraper-onglets>
+              <div class="lcdp-wraper-onglets__navigation" role="tablist" data-lcdp-wraper-onglets-navigation></div>
+              <div class="lcdp-wraper-onglets__contenu"></div>
+            </section>
+          </div>
         </div>
       </section>
     </main>
@@ -393,8 +400,55 @@
       function creerElementSvg(nom) {
         return document.createElementNS("http://www.w3.org/2000/svg", nom);
       }
-      async function initialiserCarte() {
-        const slot = document.getElementById("lcdp-carte-parc-slot");
+      async function initialiserOngletsCarte() {
+        const onglets = window.LCDP_WRAPER_ONGLETS.initialiser({
+          racine: document.querySelector("#lcdp-carte-parc-slot [data-lcdp-wraper-onglets]"),
+          idPrefix: "lcdp-carte-parc",
+          ariaLabel: "CarteParc",
+          onglets: [
+            { key: "parc", label: "Parc" },
+            { key: "arrondissement", label: "Arrondissement" }
+          ]
+        });
+        const preparationParc = initialiserCarte(onglets.zones.parc);
+        let preparationSynthese = null;
+        let precedemmentActif = "parc";
+        const observateur = new MutationObserver(() => {
+          const actif = onglets.boutons.find(b => b.getAttribute("aria-selected") === "true")
+            ?.dataset.lcdpOnglet;
+          if (!actif || actif === precedemmentActif) return;
+          precedemmentActif = actif;
+          if (actif === "parc") {
+            preparationParc.then(carte => {
+              if (precedemmentActif === "parc") carte.actualiserTaille();
+            }).catch(() => {});
+            return;
+          }
+          if (!preparationSynthese) {
+            onglets.zones.arrondissement.textContent = "Chargement de la carte des arrondissements…";
+            preparationSynthese = preparationParc.then(carte =>
+              initialiserCarte(onglets.zones.arrondissement, true, carte.lireFiltres())
+            ).then(carte => {
+              if (precedemmentActif === "arrondissement") carte.actualiserTaille();
+              return carte;
+            }).catch(error => {
+              onglets.zones.arrondissement.textContent = String(error?.message || error);
+              preparationSynthese = null;
+            });
+          } else {
+            preparationSynthese.then(carte => {
+              if (carte && precedemmentActif === "arrondissement") {
+                carte.actualiserTaille();
+                carte.rafraichir();
+              }
+            });
+          }
+        });
+        onglets.boutons.forEach(b => observateur.observe(b, { attributes: true, attributeFilter: ["aria-selected"] }));
+        await preparationParc;
+      }
+
+      async function initialiserCarte(slot, modeArrondissement = false, initialFiltres = null) {
         if (!slot) throw new Error("Slot CarteParc introuvable.");
 
         const main = document.getElementById("lcdp-main-admin");
@@ -487,6 +541,15 @@
           }
         );
 
+        if (modeArrondissement) {
+          const legende = slot.querySelector("[data-lcdp-box-legende]");
+          const contenu = legende?.querySelector("[data-lcdp-legende-contenu]");
+          if (contenu) {
+            legende.setAttribute("aria-label", "Nombre de parcs rattachés par arrondissement");
+            contenu.textContent = "Parcs rattachés : 1–3 petit cercle · 4–6 cercle moyen · 7+ grand cercle · 0 losange seul.";
+          }
+        }
+
         const featuresParCode = new Map();
         const pathsParCode = new Map();
         const traces = [];
@@ -535,8 +598,13 @@
           return [x, y, largeur, hauteur];
         }
 
+        function rayonVolumePixels(nombre) {
+          return nombre >= 7 ? 22 : nombre >= 4 ? 16.5 : nombre >= 1 ? 11 : 0;
+        }
+
         function actualiserTailleElementsCarte() {
           const rectangle = svg.getBoundingClientRect();
+          if (!rectangle.width || !rectangle.height) return;
           const largeurEcran = Math.max(1, rectangle.width);
           const hauteurEcran = Math.max(1, rectangle.height);
           const uniteEcran = Math.max(viewBoxCourante[2] / largeurEcran, viewBoxCourante[3] / hauteurEcran);
@@ -560,6 +628,10 @@
               }
             });
 
+          coucheLocalites.querySelectorAll("[data-arrondissement-volume]").forEach(cercle => {
+            cercle.setAttribute("r", String(uniteEcran * rayonVolumePixels(Number(cercle.dataset.arrondissementVolume))));
+          });
+
           coucheLocalites
             .querySelectorAll(".lcdp-carte-dynamique__localite-label")
             .forEach((libelle) => {
@@ -568,7 +640,8 @@
               libelle.setAttribute("font-size", String(tailleLibelle));
 
               if (Number.isFinite(x)) {
-                libelle.setAttribute("x", String(x + decalageLibelle));
+                const volume = rayonVolumePixels(Number(libelle.dataset.nombreParcs || 0));
+                libelle.setAttribute("x", String(x + Math.max(decalageLibelle, volume ? uniteEcran * (volume + 4) : 0)));
               }
             });
         }
@@ -763,11 +836,20 @@
           actualiserBouton();
           return {
             lire: () => [...selection],
-            remplacerChoix(nouveauxChoix, message = "") {
+            remplacerChoix(nouveauxChoix, message = "", selectionnerNouveaux = false) {
+              const anciennesValeurs = new Set(valeurs.keys());
               valeurs.clear();
               nouveauxChoix.forEach(({ valeur, libelle }) => valeurs.set(valeur, libelle));
               selection = new Set([...selection].filter((valeur) => valeurs.has(valeur)));
               provisoire = new Set([...provisoire].filter((valeur) => valeurs.has(valeur)));
+              if (selectionnerNouveaux) {
+                for (const valeur of valeurs.keys()) {
+                  if (!anciennesValeurs.has(valeur)) {
+                    selection.add(valeur);
+                    provisoire.add(valeur);
+                  }
+                }
+              }
               messageChoix = message;
               actualiserBouton();
               afficherChoix();
@@ -781,7 +863,8 @@
               valeur: code,
               libelle: code + " · " + (feature.properties?.nom || code)
             })),
-          lireDepartements(inputGeo.value, featuresParCode), "Tous les départements");
+          initialFiltres?.codes ?? lireDepartements(inputGeo.value, featuresParCode),
+          modeArrondissement ? "Choisir les départements" : "Tous les départements");
 
         const libellesStatuts = {
           "1-basebrute": "Base brute",
@@ -798,7 +881,7 @@
           [...STATUTS_AUTORISES].map((statut) => ({
             valeur: statut, libelle: libellesStatuts[statut]
           })),
-          inputEtat.value ? [inputEtat.value] : [], "Tous les statuts");
+          initialFiltres?.etats ?? (inputEtat.value ? [inputEtat.value] : []), "Tous les statuts");
 
         // Les arrondissements sont les parcs maîtres : nom = arrdmt.
         // L'identifiant du parc évite toute confusion entre homonymes.
@@ -823,8 +906,10 @@
           new Option("Avec arrondissement", "avec")
         );
         champRattachement.append(libelleRattachement, filtreRattachement);
-        form.append(champRattachement);
-        filtreRattachement.addEventListener("change", programmerActualisation);
+        if (!modeArrondissement) {
+          form.append(champRattachement);
+          filtreRattachement.addEventListener("change", programmerActualisation);
+        }
 
         let maitresArrondissements = null;
         let lectureArrondissements = null;
@@ -850,7 +935,7 @@
               libelle: parc.dptmt + " · " + parc.nom
             }));
           filtreArrondissements.remplacerChoix(choix,
-            "Aucun arrondissement dans les départements sélectionnés.");
+            "Aucun arrondissement dans les départements sélectionnés.", modeArrondissement);
         }
 
         function chargerListeArrondissements() {
@@ -911,7 +996,7 @@
           return lectureArrondissements;
         }
 
-        async function chargerPointsArrondissements(ids, codes, requeteCourante) {
+        async function chargerPointsArrondissements(ids, codes, requeteCourante, geometrieParId = null) {
           const departements = new Set(codes);
           const points = [];
           for (const id of ids) {
@@ -919,7 +1004,7 @@
             const maitre = maitresArrondissements?.get(id);
             if (!maitre || (departements.size &&
                 !departements.has(normaliserDepartement(maitre.dptmt)))) continue;
-            let parc = normaliserParcCarte(maitre);
+            let parc = normaliserParcCarte(maitre) || normaliserParcCarte(geometrieParId?.get(id));
             if (!parc) {
               const endpoint = endpointParcAdmin();
               if (!endpoint) throw new Error("Service de consultation des coordonnées non configuré.");
@@ -1614,6 +1699,21 @@
               .trim()
               .toLocaleUpperCase("fr");
 
+            if (Number.isInteger(localite.nombreParcs)) {
+              libelle.dataset.nombreParcs = String(localite.nombreParcs);
+              libelle.textContent += " (" + localite.nombreParcs + ")";
+              if (localite.nombreParcs > 0) {
+                const cercle = creerElementSvg("circle");
+                cercle.setAttribute("cx", String(point.x));
+                cercle.setAttribute("cy", String(point.y));
+                cercle.setAttribute("fill", "none");
+                cercle.setAttribute("stroke", "currentColor");
+                cercle.setAttribute("stroke-width", "1.5");
+                cercle.setAttribute("vector-effect", "non-scaling-stroke");
+                cercle.dataset.arrondissementVolume = String(localite.nombreParcs);
+                groupe.appendChild(cercle);
+              }
+            }
             groupe.appendChild(marker);
             groupe.appendChild(libelle);
             coucheLocalites.appendChild(groupe);
@@ -1798,6 +1898,35 @@
           };
         }
 
+        function compterParcsArrondissements(referentiel, maitres, ids, codes, etats) {
+          const departements = new Set(codes);
+          const statuts = new Set(etats);
+          const cle = (dptmt, nom) => JSON.stringify([normaliserDepartement(dptmt), nomArrondissement(nom).toLocaleLowerCase("fr")]);
+          const parNom = new Map();
+          const selection = new Set(ids);
+          const volumes = new Map(ids.map(id => [id, 0]));
+          for (const [id, maitre] of maitres) {
+            if (!departements.has(normaliserDepartement(maitre.dptmt))) continue;
+            const key = cle(maitre.dptmt, maitre.nom);
+            const groupe = parNom.get(key) || [];
+            groupe.push(id);
+            parNom.set(key, groupe);
+          }
+          for (const groupe of parNom.values()) {
+            if (groupe.length > 1 && groupe.some(id => selection.has(id))) {
+              throw new Error("Arrondissements homonymes dans un département : comptage ambigu.");
+            }
+          }
+          for (const parc of referentiel.values()) {
+            if (!departements.has(normaliserDepartement(parc.dptmt)) ||
+                (statuts.size && !statuts.has(normaliserEtat(parc.statut))) ||
+                !nomArrondissement(parc.arrdmt)) continue;
+            const id = parNom.get(cle(parc.dptmt, parc.arrdmt))?.[0];
+            if (volumes.has(id)) volumes.set(id, volumes.get(id) + 1);
+          }
+          return volumes;
+        }
+
         async function chargerParcs() {
           const requeteCourante = ++numeroRequete;
           try {
@@ -1807,6 +1936,18 @@
             fermerCardParc();
             actualiserSelectionVisuelle(codes);
             statutTexte.textContent = "Chargement des parcs…";
+            if (modeArrondissement) {
+              if (!codes.length) {
+                dessinerLocalites([]);
+                dessinerParcs([]);
+                statutTexte.textContent = "Sélectionnez un ou plusieurs départements.";
+                return;
+              }
+              if (!maitresArrondissements) await chargerListeArrondissements();
+              if (requeteCourante !== numeroRequete) return;
+              if (!maitresArrondissements) throw new Error("Lecture des arrondissements impossible.");
+              actualiserChoixArrondissements();
+            }
 
             const rattachement = filtreRattachement.value;
             // Le service carte fournit la géométrie ; le référentiel fournit
@@ -1818,6 +1959,28 @@
               const lignes = await chargerParcsDepuisReferentiel(etat, codes, requeteCourante);
               if (requeteCourante !== numeroRequete || !lignes) return;
               for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
+            }
+            if (modeArrondissement) {
+              const ids = filtreArrondissements.lire();
+              const volumes = compterParcsArrondissements(referentiel, maitresArrondissements, ids, codes, etats);
+              const points = [];
+              const erreurs = [];
+              const geometrieParId = new Map(geometrie.rows.map(parc => [String(parc.idparc || ""), parc]));
+              for (const id of ids) {
+                try {
+                  const liste = await chargerPointsArrondissements([id], codes, requeteCourante, geometrieParId);
+                  if (requeteCourante !== numeroRequete || !liste) return;
+                  for (const point of liste) points.push({ ...point, nombreParcs: volumes.get(id) });
+                } catch (error) {
+                  erreurs.push(String(maitresArrondissements.get(id)?.nom || id));
+                }
+              }
+              if (requeteCourante !== numeroRequete) return;
+              dessinerParcs([]);
+              dessinerLocalites([...geometrie.localites, ...points]);
+              statutTexte.textContent = erreurs.length ? "Coordonnées indisponibles : " + erreurs.join(", ") :
+                (ids.length ? "" : "Aucun arrondissement sélectionné.");
+              return;
             }
             const departements = new Set(codes);
             const statuts = new Set(etats);
@@ -1881,6 +2044,17 @@
         window.LCDP_carteEchelle?.initialiser(svg.closest("[data-lcdp-carte-dynamique]"));
         actualiserSelectionVisuelle([]);
         await chargerParcs();
+        return {
+          lireFiltres: () => ({ codes: filtreGeo.lire(), etats: filtreEtat.lire() }),
+          actualiserTaille: actualiserTailleElementsCarte,
+          rafraichir: () => {
+            if (modeArrondissement) {
+              if (filtreGeo.lire().length) {
+                chargerListeArrondissements().then(programmerActualisation);
+              } else programmerActualisation();
+            }
+          }
+        };
 
       }
 
@@ -1899,7 +2073,7 @@
         const main = document.getElementById("lcdp-main-admin");
         if (main) main.hidden = false;
 
-        await Promise.all([initialiserBandeau(), initialiserFooter(), initialiserCarte()]);
+        await Promise.all([initialiserBandeau(), initialiserFooter(), initialiserOngletsCarte()]);
       }
 
       initialiserPage().catch((error) => {
