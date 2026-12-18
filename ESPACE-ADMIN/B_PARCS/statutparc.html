@@ -459,13 +459,77 @@
         lien.textContent="Voir fiche parc";
         return lien;
       }
-      function inventorierGalerieParc(parc) {
-        return chargerScriptObjetUneFois("/JSBASE/03-galerie.js").then(()=>{
-          if(typeof window.LCDP_inventorierImagesParc!=="function"||typeof window.LCDP_ajouterGalerie!=="function")throw Error("Objet galerie indisponible.");
-          return window.LCDP_inventorierImagesParc(parc.dptmt,parc.nom,urlObjet);
-        });
+      // L’inventaire et les octets de la galerie ADMIN proviennent du même
+      // service authentifié que l’import, indépendamment du cache du site public.
+      function urlGalerieAdmin(parc, image=null) {
+        const endpoint=endpointParcAdmin();
+        if(!endpoint||!parc.idparc)throw Error("Service galerie admin indisponible.");
+        const url=new URL(endpoint+"/edition-parc/images");
+        url.searchParams.set("idparc",parc.idparc);
+        if(image){
+          url.searchParams.set("action","image");
+          url.searchParams.set("nom",image.nom);
+          url.searchParams.set("sha",image.sha);
+        }
+        return url;
       }
-      function photoPrincipaleParc(parc, inventaire) {
+      async function inventorierGalerieParc(parc, confirmation=null) {
+        let data=confirmation;
+        if(!data){
+          const response=await fetch(urlGalerieAdmin(parc),{credentials:"include",cache:"no-store",signal:AbortSignal.timeout(30000)});
+          data=await response.json().catch(()=>null);
+          if(!response.ok||data?.success!==true)throw Error(data?.message||"Inventaire GitHub indisponible (HTTP "+response.status+").");
+        }
+        if(data?.success!==true||String(data.idparc)!==String(parc.idparc)||!Array.isArray(data.images)||
+           data.images.some(i=>typeof i.nom!=="string"||!i.nom||!/^[a-f0-9]{40}$/i.test(i.sha)))throw Error("Inventaire GitHub non confirmé.");
+        return [...data.images].sort((a,b)=>Number(b.nom==="card1.webp")-Number(a.nom==="card1.webp")||a.nom.localeCompare(b.nom,"fr",{numeric:true}));
+      }
+      function creerLecteurGalerieAdmin(form,parc) {
+        let ferme=false;
+        const urls=new Set(), lectures=new Map();
+        const liberer=()=>{ferme=true;urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();lectures.clear();observer.disconnect();};
+        const observer=new MutationObserver(()=>{if(!form.isConnected)liberer();});
+        observer.observe(document.body,{childList:true,subtree:true});
+        return image=>{
+          if(ferme)return Promise.reject(Error("Fiche fermée."));
+          const cle=image.nom+"|"+image.sha;
+          if(!lectures.has(cle)){
+            const lecture=(async()=>{
+              const r=await fetch(urlGalerieAdmin(parc,image),{credentials:"include",cache:"no-store",signal:AbortSignal.timeout(30000)});
+              if(!r.ok)throw Error("Lecture de l’image impossible (HTTP "+r.status+").");
+              const blob=await r.blob();
+              if(!blob.type.startsWith("image/")||!blob.size)throw Error("Fichier image non reconnu.");
+              if(ferme)throw Error("Fiche fermée.");
+              const src=URL.createObjectURL(blob);urls.add(src);return src;
+            })().catch(e=>{lectures.delete(cle);throw e;});
+            lectures.set(cle,lecture);
+          }
+          return lectures.get(cle);
+        };
+      }
+      async function rendreCartesGalerieAdmin(slot,cartes,lireImage,options) {
+        await chargerScriptObjetUneFois("/JSBASE/03-galerie.js");
+        if(typeof window.LCDP_ajouterGalerie!=="function")throw Error("Objet galerie indisponible.");
+        await window.LCDP_ajouterGalerie(slot,{...options,cartes:[]});
+        if(!slot.isConnected)return;
+        const liste=slot.querySelector("[data-lcdp-galerie-list]");
+        if(!liste)throw Error("Structure galerie indisponible.");
+        for(const carte of cartes){
+          const article=document.createElement("article");article.className="lcdp-box-galerie__card";
+          const titre=document.createElement("h3");titre.className="lcdp-box-galerie__card-title";titre.textContent=carte.nom;
+          const lien=document.createElement("a");lien.target="_blank";lien.rel="noopener noreferrer";lien.setAttribute("aria-label","Ouvrir "+carte.nom);
+          const img=document.createElement("img");img.className="lcdp-box-galerie__image";img.alt=carte.nom;img.decoding="async";
+          const note=document.createElement("p");note.className="lcdp-text-muted";note.textContent="Chargement depuis GitHub…";note.setAttribute("role","status");
+          lien.append(img);article.append(titre,lien,note);liste.append(article);img.hidden=true;
+          lireImage(carte).then(src=>{
+            if(!article.isConnected)return;
+            lien.href=src;img.onload=()=>{img.hidden=false;note.hidden=true;};
+            img.onerror=()=>{note.textContent="Image enregistrée dans GitHub, mais illisible.";};
+            img.src=src;
+          }).catch(e=>{if(article.isConnected)note.textContent=String(e?.message||e);});
+        }
+      }
+      function photoPrincipaleParc(parc, inventaire, lireImage) {
         const figure=document.createElement("figure");figure.className="lcdp-image-figure";
         const img=document.createElement("img");img.className="lcdp-image-figure__image";
         const legende=document.createElement("figcaption");legende.className="lcdp-text-muted";legende.setAttribute("role","status");
@@ -475,27 +539,26 @@
           legende.textContent=message;legende.hidden=false;
         };
         secours("Vérification de la photo principale…");figure.append(img,legende);
-        inventaire.then(cartes=>{
+        inventaire.then(async cartes=>{
           if(!figure.isConnected)return;
-          // Le recto et la fiche publique utilisent exclusivement card1.webp à la racine du dossier.
-          const principale=cartes.find(c=>{
-            const segments=String(c.imageSrc).split("/");
-            return c.titre==="card1.webp"&&segments.at(-5)==="IMAG"&&segments.at(-4)==="PARC"&&segments.at(-1)==="card1.webp";
-          });
+          // Le recto utilise exclusivement card1.webp à la racine du dossier.
+          const principale=cartes.find(c=>c.nom==="card1.webp");
           if(!principale){
             secours(cartes.length?"Photo principale (card1.webp) absente ; autres images disponibles dans la galerie.":"Aucune photo principale publiée.");
             return;
           }
           legende.textContent="Chargement de la photo principale…";
+          const src=await lireImage(principale);
+          if(!figure.isConnected)return;
           img.onload=()=>{legende.textContent="Photo principale : card1.webp";};
           img.onerror=()=>secours("Photo principale référencée dans le dépôt, mais chargement impossible.");
-          img.alt="Photo principale du parc "+String(parc.nom||"");img.src=principale.imageSrc;
-        }).catch(()=>{
-          if(figure.isConnected)secours("Inventaire des photographies indisponible.");
+          img.alt="Photo principale du parc "+String(parc.nom||"");img.src=src;
+        }).catch(error=>{
+          if(figure.isConnected)secours(String(error?.message||"Inventaire des photographies indisponible."));
         });
         return figure;
       }
-      function galerieParc(parc, titre, inventaire, edition, actualiser) {
+      function galerieParc(parc, titre, inventaire, edition, actualiser, lireImage) {
         const bloc=document.createElement("section");bloc.className="lcdp-box-formulaire__fields";
         const heading=document.createElement("h2");heading.className="lcdp-boxtext__title lcdp-boxtext__title--compact";heading.textContent=titre;
         const statut=document.createElement("p");statut.className="lcdp-text-muted";statut.setAttribute("role","status");statut.textContent="Chargement des images…";
@@ -513,7 +576,7 @@
           heading.textContent=titre+" ("+cartes.length+")";
           if(!cartes.length){statut.textContent="Aucune image disponible dans le dossier du parc.";return;}
           const options={titre:"",masquerTitre:true,ariaLabel:"Images du parc "+String(parc.nom||"")};
-          await window.LCDP_ajouterGalerie(slot,{...options,cartes:cartes.slice(0,3)});
+          await rendreCartesGalerieAdmin(slot,cartes.slice(0,3),lireImage,options);
           statut.hidden=true;
           if(cartes.length>3){
             const details=document.createElement("details"),resume=document.createElement("summary"),suite=document.createElement("div");
@@ -523,7 +586,7 @@
             details.addEventListener("toggle",async()=>{
               if(!details.open||charge||chargement)return;
               chargement=true;
-              try{await window.LCDP_ajouterGalerie(suite,{...options,cartes:cartes.slice(3)});charge=true;}
+              try{await rendreCartesGalerieAdmin(suite,cartes.slice(3),lireImage,options);charge=true;}
               catch(error){suite.textContent=String(error?.message||error)+" Fermer puis rouvrir pour réessayer.";}
               finally{chargement=false;}
             });
@@ -585,22 +648,23 @@
         const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
         const grille=document.createDocumentFragment();
         const inventaire=inventorierGalerieParc(parc);
+        const lireImage=creerLecteurGalerieAdmin(form,parc);
         let photo=null;
         for(const [col,groupes] of COLONNES_PARC.entries()){
           const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
-          if(col===0){photo=photoPrincipaleParc(parc,inventaire);colonne.append(photo);}
+          if(col===0){photo=photoPrincipaleParc(parc,inventaire,lireImage);colonne.append(photo);}
           for(const [index,r] of groupes.entries()){
             const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
             if(r.galerie){
               let galerie;
-              const actualiser=()=>{
+              const actualiser=(confirmation)=>{
                 if(!galerie.isConnected)return;
-                const nouveau=inventorierGalerieParc(parc);
-                const prochaine=galerieParc(parc,r.titre,nouveau,edition,actualiser);
+                const nouveau=inventorierGalerieParc(parc,confirmation?.etat==="publiee"?confirmation:null);
+                const prochaine=galerieParc(parc,r.titre,nouveau,edition,actualiser,lireImage);
                 galerie.replaceWith(prochaine);galerie=prochaine;
-                if(photo?.isConnected){const suivante=photoPrincipaleParc(parc,nouveau);photo.replaceWith(suivante);photo=suivante;}
+                if(photo?.isConnected){const suivante=photoPrincipaleParc(parc,nouveau,lireImage);photo.replaceWith(suivante);photo=suivante;}
               };
-              galerie=galerieParc(parc,r.titre,inventaire,edition,actualiser);colonne.append(galerie);continue;
+              galerie=galerieParc(parc,r.titre,inventaire,edition,actualiser,lireImage);colonne.append(galerie);continue;
             }
             const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
             titre.className="lcdp-boxtext__title lcdp-boxtext__title--compact";titre.textContent=r.titre;
@@ -673,6 +737,10 @@
             if(debut!==null&&fin!==null)nomParc.setSelectionRange(v.slice(0,debut).toLocaleUpperCase("fr-FR").length,v.slice(0,fin).toLocaleUpperCase("fr-FR").length);
           });
           valeursInitialesFormulaire.set(form,new Map(CHAMPS_MODIFIABLES.map(n=>[n,lireValeurChamp(form.elements.namedItem(n),n)])));
+          // Autoriser la sortie de l’édition sans modifier les champs, y compris
+          // après une opération photo indépendante. Les vraies modifications
+          // restent soumises à reportValidity() dans enregistrerEditionParc.
+          form.noValidate=true;
           form.addEventListener("submit",enregistrerEditionParc);
           form.querySelector("#lcdp-parc-edition-retour").addEventListener("click",async()=>{
             if(Object.keys(construireModifications(form,parcEditionCourant)).length&&!await window.LCDP_DIALOGUES_ADMIN.confirmer("Abandonner les modifications non enregistrées ?"))return;
@@ -1058,19 +1126,18 @@
           "[data-lcdp-formulaire-note]"
         );
 
-        validerChampTikTok(form);
-
-        if (!form.reportValidity()) return;
-
         const changes = construireModifications(
           form,
           parcEditionCourant
         );
 
         if (Object.keys(changes).length < 1) {
-          afficherNote(note, "Aucune modification à enregistrer.", "success");
+          // Les images sont déjà enregistrées par leur propre opération GitHub.
+          if(form.isConnected)await rendreFormulaireEdition(parcEditionCourant);
           return;
         }
+        validerChampTikTok(form);
+        if (!form.reportValidity()) return;
 
         const boutonsHaut=[form.querySelector("#lcdp-parc-edition-enregistrer-haut"),form.querySelector("#lcdp-parc-edition-retour-haut")];
         boutonEnregistrer.disabled = true;
@@ -1122,9 +1189,7 @@
             boutonEnregistrer.disabled = false;
             boutonRetour.disabled = false;
           boutonsHaut.forEach(b=>{if(b)b.disabled=false;});
-            await afficherAlerteEditionParc(
-              "Aucune modification à enregistrer."
-            );
+            if(form.isConnected)await rendreFormulaireEdition(parcEditionCourant);
             return;
           }
 
