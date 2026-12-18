@@ -105,8 +105,13 @@
         resetConfirmation();revoquer();
         const i=imageCourante();
         if(!i){select.replaceChildren();controls();return;}
-        const url=window.LCDP_urlObjet("/"+dossier.slice("OBJET/".length).split("/").map(encodeURIComponent).join("/")+"/"+encodeURIComponent(i.nom));
-        preview.src=url;preview.alt="Aperçu de "+i.nom;preview.hidden=false;aperçu.append(preview);
+        const n=++numero;
+        // La prévisualisation admin ne dépend pas du cache du site.
+        void api("image",{nom:i.nom,sha:i.sha}).then(b=>{
+          if(ferme||n!==numero||imageCourante()?.sha!==i.sha)return;
+          if(!b.type.startsWith("image/")||!b.size)throw Error("Image non lisible.");
+          previewUrl=URL.createObjectURL(b);preview.src=previewUrl;preview.alt="Aperçu de "+i.nom;preview.hidden=false;aperçu.append(preview);
+        }).catch(e=>{if(!ferme&&n===numero)message(e.message,true);});
         const destinations=slots.filter(n=>n.toLowerCase()!==i.nom.toLowerCase());
         if(slots.includes(i.nom))destinations.push("autre");
         select.replaceChildren(...destinations.map(n=>{const occ=images.find(x=>x.nom.toLowerCase()===n);const o=element("option",position(n)+(occ?" — occupé (échange)":""));o.value=n;if(occ&&occ.nom!==n)o.disabled=true;return o;}));
@@ -178,10 +183,13 @@
           if(ferme)return;
           if(d.etat==="publiee"){
             memo("");blob=null;fichier=null;input.value="";revoquer();
+            // La fiche reçoit immédiatement l’inventaire vérifié de main,
+            // quelle que soit la disponibilité du fichier sur le site.
+            if(!ferme&&actualiser)actualiser(d);
             await charger();if(ferme)return;
             message("Modification enregistrée et vérifiée dans GitHub. Vérification du site…");
             const site=await verifierSite(d);
-            if(!ferme){message("Modification enregistrée et vérifiée dans GitHub. "+site);if(actualiser)actualiser();}
+            if(!ferme)message("Modification enregistrée et vérifiée dans GitHub. "+site);
             return;
           }
           if(d.etat==="refusee"||d.etat==="absente"){
