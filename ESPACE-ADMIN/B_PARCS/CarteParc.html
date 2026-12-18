@@ -547,7 +547,17 @@
           coucheLocalites
             .querySelectorAll(".lcdp-carte-dynamique__localite-marker")
             .forEach((marker) => {
-              marker.setAttribute("r", String(rayonLocalite));
+              if (marker.dataset.arrondissement === "true") {
+                const x = Number(marker.dataset.pointX);
+                const y = Number(marker.dataset.pointY);
+                const cote = rayonLocalite * Math.SQRT2;
+                marker.setAttribute("x", String(x - cote / 2));
+                marker.setAttribute("y", String(y - cote / 2));
+                marker.setAttribute("width", String(cote));
+                marker.setAttribute("height", String(cote));
+              } else {
+                marker.setAttribute("r", String(rayonLocalite));
+              }
             });
 
           coucheLocalites
@@ -926,7 +936,8 @@
             }
             if (!parc) throw new Error("Coordonnées manquantes : " + maitre.nom);
             points.push({
-              nom: "◆ " + maitre.nom,
+              nom: maitre.nom,
+              arrondissement: true,
               latitude: parc.latitude,
               longitude: parc.longitude
             });
@@ -1567,10 +1578,18 @@
             const groupe = creerElementSvg("g");
             groupe.setAttribute("aria-hidden", "true");
 
-            const marker = creerElementSvg("circle");
-            marker.setAttribute("cx", String(point.x));
-            marker.setAttribute("cy", String(point.y));
-            marker.setAttribute("r", "0.1");
+            const arrondissement = localite.arrondissement === true;
+            const marker = creerElementSvg(arrondissement ? "rect" : "circle");
+            if (arrondissement) {
+              marker.dataset.arrondissement = "true";
+              marker.dataset.pointX = String(point.x);
+              marker.dataset.pointY = String(point.y);
+              marker.setAttribute("transform", "rotate(45 " + point.x + " " + point.y + ")");
+            } else {
+              marker.setAttribute("cx", String(point.x));
+              marker.setAttribute("cy", String(point.y));
+              marker.setAttribute("r", "0.1");
+            }
             marker.setAttribute(
               "class",
               "lcdp-carte-dynamique__localite-marker"
