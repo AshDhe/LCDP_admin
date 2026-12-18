@@ -830,15 +830,19 @@
         let lectureArrondissements = null;
         const filtreArrondissements = creerFiltreCarte(inputArrondissements,
           "Arrondissements", [], [], "Aucun arrondissement", () => {
-            if (maitresArrondissements) actualiserChoixArrondissements();
+            if (!filtreGeo.lire().length || maitresArrondissements) actualiserChoixArrondissements();
             else chargerListeArrondissements();
           });
 
         function actualiserChoixArrondissements() {
-          if (!maitresArrondissements) return;
           const codes = new Set(filtreGeo.lire());
+          if (!codes.size) {
+            filtreArrondissements.remplacerChoix([], "Sélectionnez d’abord un ou plusieurs départements.");
+            return;
+          }
+          if (!maitresArrondissements) return;
           const choix = [...maitresArrondissements.values()]
-            .filter((parc) => !codes.size || codes.has(normaliserDepartement(parc.dptmt)))
+            .filter((parc) => codes.has(normaliserDepartement(parc.dptmt)))
             .sort((a, b) => String(a.dptmt).localeCompare(String(b.dptmt), "fr", { numeric: true }) ||
               String(a.nom).localeCompare(String(b.nom), "fr"))
             .map((parc) => ({
@@ -851,7 +855,7 @@
 
         function chargerListeArrondissements() {
           if (lectureArrondissements) return lectureArrondissements;
-          if (!maitresArrondissements) {
+          if (!maitresArrondissements && filtreGeo.lire().length) {
             filtreArrondissements.remplacerChoix([], "Chargement des arrondissements…");
           }
           lectureArrondissements = (async () => {
