@@ -945,8 +945,12 @@
           return points;
         }
 
+        let derniereSelectionGeographique = null;
         function actualiserSelectionVisuelle(codes) {
           const selection = new Set(codes);
+          const cle = [...selection].sort().join("|");
+          const recentrer = cle !== derniereSelectionGeographique;
+          derniereSelectionGeographique = cle;
 
           coucheSelection.innerHTML = "";
 
@@ -970,13 +974,11 @@
             coucheSelection.appendChild(surlignage);
           });
 
-          appliquerViewBox(
-            calculerViewBox(
-              codes,
-              featuresParCode,
-              viewBoxFrance
-            )
-          );
+          // Actualiser les marqueurs ou les statuts ne doit pas annuler le zoom
+          // ni le déplacement manuel ; seul un changement de territoire recentre.
+          if (recentrer) {
+            appliquerViewBox(calculerViewBox(codes, featuresParCode, viewBoxFrance));
+          }
         }
 
         boutonZoomPlus.addEventListener("click", () => zoomerCarte(0.8));
