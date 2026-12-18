@@ -100,6 +100,7 @@
   <script src="../A_STRUCTURE/guard-admin.js"></script>
   <script src="../A_STRUCTURE/dialogues-admin.js"></script>
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
+  <script src="import-images-parc.js"></script>
 </head>
 <body class="lcdp-page-admin-interieure lcdp-formulaire-unifie">
   <div class="lcdp-site-page" id="lcdp-base-parc-page">
@@ -494,12 +495,17 @@
         });
         return figure;
       }
-      function galerieParc(parc, titre, inventaire) {
+      function galerieParc(parc, titre, inventaire, edition, actualiser) {
         const bloc=document.createElement("section");bloc.className="lcdp-box-formulaire__fields";
         const heading=document.createElement("h2");heading.className="lcdp-boxtext__title lcdp-boxtext__title--compact";heading.textContent=titre;
         const statut=document.createElement("p");statut.className="lcdp-text-muted";statut.setAttribute("role","status");statut.textContent="Chargement des images…";
         const slot=document.createElement("div");
         bloc.append(heading,statut,slot);
+        if(edition){
+          const importer=document.createElement("button");importer.type="button";importer.className="lcdp-button lcdp-button-secondary";importer.textContent="Ajouter une image";
+          importer.addEventListener("click",()=>{const module=window.LCDP_IMPORT_IMAGES_PARC;if(module)void module.ouvrir({parc,endpoint:endpointParcAdmin(),actualiser});else void window.LCDP_DIALOGUES_ADMIN.informer("Module d’import indisponible.",{type:"erreur"});});
+          bloc.insertBefore(importer,statut);
+        }
         const rendre=async(cartes)=>{
           if(!bloc.isConnected)return;
           heading.textContent=titre+" ("+cartes.length+")";
@@ -577,12 +583,23 @@
         const parNom=new Map(Array.from(fields.children).map((node,i)=>[champs[i].name,node]));
         const grille=document.createDocumentFragment();
         const inventaire=inventorierGalerieParc(parc);
+        let photo=null;
         for(const [col,groupes] of COLONNES_PARC.entries()){
           const colonne=document.createElement("div");colonne.className="lcdp-box-formulaire__fields";
-          if(col===0)colonne.append(photoPrincipaleParc(parc,inventaire));
+          if(col===0){photo=photoPrincipaleParc(parc,inventaire);colonne.append(photo);}
           for(const [index,r] of groupes.entries()){
             const rubrique=document.createElement("section");rubrique.className="lcdp-box-formulaire__fields";
-            if(r.galerie){colonne.append(galerieParc(parc,r.titre,inventaire));continue;}
+            if(r.galerie){
+              let galerie;
+              const actualiser=()=>{
+                if(!galerie.isConnected)return;
+                const nouveau=inventorierGalerieParc(parc);
+                const prochaine=galerieParc(parc,r.titre,nouveau,edition,actualiser);
+                galerie.replaceWith(prochaine);galerie=prochaine;
+                if(photo?.isConnected){const suivante=photoPrincipaleParc(parc,nouveau);photo.replaceWith(suivante);photo=suivante;}
+              };
+              galerie=galerieParc(parc,r.titre,inventaire,edition,actualiser);colonne.append(galerie);continue;
+            }
             const titre=document.createElement("h2");titre.id="lcdp-parc-rubrique-"+col+"-"+index;
             titre.className="lcdp-boxtext__title lcdp-boxtext__title--compact";titre.textContent=r.titre;
             rubrique.setAttribute("aria-labelledby",titre.id);rubrique.append(titre);
