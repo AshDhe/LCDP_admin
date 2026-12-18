@@ -101,7 +101,7 @@
   <script src="../A_STRUCTURE/menu-gauche-admin.js"></script>
 </head>
 <body class="lcdp-page-admin-interieure lcdp-formulaire-unifie">
-  <div class="lcdp-site-page lcdp-hidden" id="lcdp-base-parc-page" hidden>
+  <div class="lcdp-site-page" id="lcdp-base-parc-page">
 
     <div id="lcdp-bandeau-slot"></div>
 
@@ -203,7 +203,8 @@
         const response = await fetch(url, {
           method: "GET",
           credentials: "same-origin",
-          cache: "no-cache"
+          cache: "no-cache",
+          signal: AbortSignal.timeout(15000)
         });
 
         if (!response.ok) {
@@ -1237,6 +1238,9 @@
 
         if (!autorise) return;
 
+        const main = document.getElementById("lcdp-main-admin");
+        if (main) main.hidden = false;
+
         await Promise.all([
           initialiserBandeau(),
           initialiserFooter(),
@@ -1244,13 +1248,8 @@
           initialiserTable()
         ]);
 
-        const main = document.getElementById("lcdp-main-admin");
-
         if(vueCourante())await restaurerVue();
         window.addEventListener("popstate",()=>void restaurerVue().catch(console.error));
-        if (main) main.hidden = false;
-        const page=document.getElementById("lcdp-base-parc-page");
-        page.hidden=false;page.classList.remove("lcdp-hidden");
       }
 
       initialiserPage().catch((error) => {
@@ -1258,7 +1257,7 @@
         const message = document.createElement("p");
         message.className = "lcdp-page-container";
         message.setAttribute("role", "alert");
-        message.textContent = "Impossible de charger la page Base Parc. Rechargez la page. Si le problème persiste, reconnectez-vous à l’espace admin.";
+        message.textContent = "Impossible de charger la page Base Parc : " + String(error?.message || "erreur inconnue") + ". Rechargez la page.";
         document.getElementById("lcdp-base-parc-page")?.before(message);
       });
     })();
