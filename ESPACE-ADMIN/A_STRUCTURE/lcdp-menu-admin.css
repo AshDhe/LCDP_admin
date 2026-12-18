@@ -200,8 +200,6 @@
 /* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 2851 */
 :where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
 :where(html[data-lcdp-css~="c003"]) .lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
-  background: var(--lcdp-color-primary);
-  border-color: var(--lcdp-color-primary);
   box-shadow: 0 6px 16px var(--lcdp-color-shadow);
 }
 
@@ -241,8 +239,6 @@
 /* Source PUBLIC : lcdp-bouton-lien-picto.css, ligne 3051 */
 :where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
 :where(html[data-lcdp-css~="c001"]) .lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
-  background: var(--lcdp-color-primary);
-  border-color: var(--lcdp-color-primary);
   box-shadow: 0 6px 16px var(--lcdp-color-shadow);
 }
 
@@ -313,8 +309,6 @@
 
 .lcdp-menu-gauche-admin .lcdp-button[aria-pressed="true"],
 .lcdp-menu-gauche-admin .lcdp-button[aria-current="page"] {
-  background: var(--lcdp-color-primary);
-  border-color: var(--lcdp-color-primary);
   box-shadow: 0 6px 16px var(--lcdp-color-shadow);
 }
 
