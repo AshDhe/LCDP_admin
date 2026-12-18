@@ -83,3 +83,53 @@ body.lcdp-page-admin-interieure {
   align-items: stretch;
   overflow-x: auto;
 }
+
+/* CarteParc : filtres et légende latéraux, carte indépendante sur les deux onglets. */
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique {
+  max-width: none;
+  margin-inline: 0;
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique > .lcdp-carte-dynamique__map-shell {
+  width: 100%;
+  margin-inline: 0;
+}
+
+@media (min-width: 900px) {
+  #lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique {
+    display: grid;
+    grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
+    grid-template-rows: max-content max-content max-content 1fr;
+    column-gap: var(--lcdp-space-3);
+    align-items: start;
+  }
+
+  #lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique > :is(
+    .lcdp-carte-dynamique__header,
+    .lcdp-carte-dynamique__filters,
+    .lcdp-box-legende,
+    .lcdp-carte-dynamique__status
+  ) {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  #lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique > .lcdp-carte-dynamique__filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--lcdp-space-2);
+    margin-bottom: 0;
+  }
+
+  #lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique > .lcdp-box-legende .lcdp-box-legende__ligne {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #lcdp-carte-parc-slot [data-lcdp-contenu-onglet] > .lcdp-carte-dynamique > .lcdp-carte-dynamique__map-shell {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    aspect-ratio: auto;
+    height: clamp(480px, 72vh, 840px);
+    min-width: 0;
+  }
+}
