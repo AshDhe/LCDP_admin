@@ -504,7 +504,9 @@
         if(edition){
           const importer=document.createElement("button");importer.type="button";importer.className="lcdp-button lcdp-button-secondary";importer.textContent="Ajouter une image";
           importer.addEventListener("click",()=>{const module=window.LCDP_IMPORT_IMAGES_PARC;if(module)void module.ouvrir({parc,endpoint:endpointParcAdmin(),actualiser});else void window.LCDP_DIALOGUES_ADMIN.informer("Module d’import indisponible.",{type:"erreur"});});
-          bloc.insertBefore(importer,statut);
+          const modifier=document.createElement("button");modifier.type="button";modifier.className="lcdp-button lcdp-button-secondary";modifier.textContent="Modifier les images";
+          modifier.addEventListener("click",()=>{const module=window.LCDP_IMPORT_IMAGES_PARC;if(module)void module.ouvrir({parc,endpoint:endpointParcAdmin(),actualiser,mode:"modifier"});else void window.LCDP_DIALOGUES_ADMIN.informer("Module de gestion indisponible.",{type:"erreur"});});
+          bloc.insertBefore(importer,statut);bloc.insertBefore(modifier,statut);
         }
         const rendre=async(cartes)=>{
           if(!bloc.isConnected)return;
