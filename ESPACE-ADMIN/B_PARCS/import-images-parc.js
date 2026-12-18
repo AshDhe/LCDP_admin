@@ -39,7 +39,7 @@
   async function ouvrir({parc,endpoint,actualiser,mode="ajouter"}) {
     if(ouvert)return;ouvert=true;
     const precedent=document.activeElement, key="lcdp_import_photo_"+parc.idparc;
-    let dialogue,restauration=[],previewUrl="",ferme=false,busy=false,demarrage=false,numero=0,fichier=null,blob=null,pending="",images=[],dossier="",confirmation="";
+    let dialogue,restauration=[],previewUrl="",ferme=false,busy=false,inventaireEnCours=false,inventaireConfirme=false,demarrage=false,numero=0,fichier=null,blob=null,pending="",images=[],dossier="",confirmation="";
     const gestion=mode==="modifier";
     const lireMemo=()=>{try{return sessionStorage.getItem(key)||"";}catch{return "";}};
     const memo=v=>{pending=v;try{if(v)sessionStorage.setItem(key,v);else sessionStorage.removeItem(key);}catch{}};
@@ -63,61 +63,82 @@
       const select=element("select",null,"lcdp-box-champ-formulaire__input");select.id=label.htmlFor;
       const input=element("input",null,"lcdp-box-champ-formulaire__input");input.type="file";input.accept="image/*";input.setAttribute("aria-label","Choisir une image");
       const preview=element("img",null,"lcdp-box-galerie__image");preview.alt="Aperçu de l’image convertie";preview.hidden=true;
+      const aperçu=element("div");
       const statut=element("p",null,"lcdp-box-formulaire__note");statut.setAttribute("role","status");
       const choixImage=element("select",null,"lcdp-box-champ-formulaire__input");choixImage.id="lcdp-import-parc-image";
       const imageLabel=element("label","Image à modifier");imageLabel.htmlFor=choixImage.id;
       const supprimer=element("button","Supprimer cette image","lcdp-button--compact lcdp-button--neutre");supprimer.type="button";
-      if(gestion)contenu.append(aide,imageLabel,choixImage,preview,label,select,supprimer,statut);else contenu.append(aide,label,select,input,preview,statut);
+      const statutInventaire=element("p",null,"lcdp-box-formulaire__note");statutInventaire.setAttribute("role","status");
+      const reessayer=element("button","Réessayer la connexion GitHub","lcdp-button--compact lcdp-button--neutre");reessayer.type="button";reessayer.hidden=true;
+      if(gestion)contenu.append(aide,imageLabel,choixImage,aperçu,label,select,supprimer,statutInventaire,reessayer,statut);else contenu.append(aide,label,select,input,aperçu,statutInventaire,reessayer,statut);
       valider.textContent="Enregistrer";annuler.textContent="Fermer";valider.disabled=true;select.disabled=true;input.disabled=true;
       const message=(t,erreur=false)=>{note.hidden=!erreur;note.textContent=erreur?t:"";statut.textContent=erreur?"":t;};
+      const remplirPositions=(disponibles,initial=false)=>{
+        const precedent=select.value;
+        const options=disponibles.map(n=>{const o=element("option",position(n));o.value=n;return o;});
+        const invitation=element("option","Choisir un emplacement");invitation.value="";
+        select.replaceChildren(invitation,...options);
+        if(precedent&&disponibles.includes(precedent))select.value=precedent;
+        else if(initial)select.value=disponibles[0]||"";
+        else select.value="";
+        if(precedent&&select.value!==precedent){
+          numero++;blob=null;
+          message("Cet emplacement n’est plus disponible. Choisissez une autre position.",true);
+        }
+      };
+      if(!gestion)remplirPositions([...slots,"autre"],true);
       const imageCourante=()=>images.find(i=>i.nom===choixImage.value);
       const destinationCourante=()=>images.find(i=>i.nom.toLowerCase()===select.value.toLowerCase());
       const controls=()=>{
-        select.disabled=busy||!!pending||!select.options.length;
-        input.disabled=gestion||busy||!!pending||!select.options.length;
-        choixImage.disabled=busy||!!pending||!images.length;
-        supprimer.disabled=busy||!!pending||!imageCourante();
-        valider.disabled=busy||(!pending&&(gestion?(!imageCourante()||!select.value):!blob));
+        select.disabled=busy||!!pending||(gestion&&(!inventaireConfirme||!select.options.length));
+        input.disabled=gestion||busy||!!pending;
+        choixImage.disabled=busy||!!pending||!inventaireConfirme||!images.length;
+        supprimer.disabled=busy||!!pending||!inventaireConfirme||!imageCourante();
+        reessayer.hidden=inventaireConfirme||inventaireEnCours||!!pending;
+        reessayer.disabled=busy||inventaireEnCours||!!pending;
+        valider.disabled=busy||(!pending&&(!inventaireConfirme||(gestion?(!imageCourante()||!select.value):(!blob||!select.value))));
         valider.textContent=pending?"Reprendre":gestion?(destinationCourante()?"Échanger les positions":"Déplacer l’image"):"Enregistrer";
       };
-      const revoquer=()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl="";preview.removeAttribute("src");preview.hidden=true;};
+      const revoquer=()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl="";preview.removeAttribute("src");preview.hidden=true;preview.remove();};
       const resetConfirmation=()=>{confirmation="";supprimer.textContent="Supprimer cette image";};
       const afficherSelection=()=>{
         resetConfirmation();revoquer();
         const i=imageCourante();
         if(!i){select.replaceChildren();controls();return;}
         const url=window.LCDP_urlObjet("/"+dossier.slice("OBJET/".length).split("/").map(encodeURIComponent).join("/")+"/"+encodeURIComponent(i.nom));
-        preview.src=url;preview.alt="Aperçu de "+i.nom;preview.hidden=false;
+        preview.src=url;preview.alt="Aperçu de "+i.nom;preview.hidden=false;aperçu.append(preview);
         const destinations=slots.filter(n=>n.toLowerCase()!==i.nom.toLowerCase());
         if(slots.includes(i.nom))destinations.push("autre");
         select.replaceChildren(...destinations.map(n=>{const occ=images.find(x=>x.nom.toLowerCase()===n);const o=element("option",position(n)+(occ?" — occupé (échange)":""));o.value=n;if(occ&&occ.nom!==n)o.disabled=true;return o;}));
         select.selectedIndex=-1;message("Choisissez une destination ou supprimez l’image.");controls();
       };
       const charger=async()=>{
-        busy=true;controls();message("Vérification des emplacements disponibles…");
+        if(inventaireEnCours||ferme)return;
+        inventaireEnCours=true;inventaireConfirme=false;controls();statutInventaire.textContent="Vérification des emplacements disponibles…";
         try{
           const d=await api(null);if(ferme)return;
           if(!Array.isArray(d.slots)||d.slots.some(n=>!slots.includes(n)))throw Error("Inventaire éditorial non reconnu.");
           if(!Array.isArray(d.images)||typeof d.dossier!=="string"||!d.dossier.startsWith("OBJET/IMAG/PARC/"))throw Error("Inventaire photographique non reconnu.");
-          images=d.images;dossier=d.dossier;
+          images=d.images;dossier=d.dossier;inventaireConfirme=true;
           if(gestion){
             images.sort((a,b)=>(slots.includes(a.nom)?slots.indexOf(a.nom):4)-(slots.includes(b.nom)?slots.indexOf(b.nom):4)||a.nom.localeCompare(b.nom,"fr",{numeric:true}));
             choixImage.replaceChildren(...images.map(i=>{const o=element("option",slots.includes(i.nom)?position(i.nom):"Autre — "+i.nom);o.value=i.nom;return o;}));
             afficherSelection();if(!images.length)message("Aucune image à modifier.");
           }else{
-            select.replaceChildren(...[...d.slots,"autre"].map(n=>{const o=element("option",position(n));o.value=n;return o;}));
-            message(d.slots.length?"Dossier : "+d.dossier:"Les quatre positions sont occupées. Vous pouvez stocker une autre image.");
+            remplirPositions([...d.slots,"autre"]);
           }
-        }catch(e){if(!ferme)message(e.message,true);}
-        finally{busy=false;controls();}
+          statutInventaire.textContent=d.slots.length?"Dossier : "+d.dossier:"Les quatre positions sont occupées. Vous pouvez stocker une autre image.";
+        }catch(e){if(!ferme)statutInventaire.textContent=e.message+" — L’enregistrement reste indisponible tant que l’inventaire n’est pas confirmé.";}
+        finally{inventaireEnCours=false;if(!ferme)controls();}
       };
       const preparer=async(f)=>{
-        if(busy||pending||!select.value)return;
+        if(busy||pending)return;
         fichier=f;blob=null;revoquer();const n=++numero;controls();message("Conversion de l’image…");
         try{
-          const b=await convertir(f,select.value);
-          if(ferme||n!==numero)return;blob=b;previewUrl=URL.createObjectURL(b);preview.src=previewUrl;preview.hidden=false;
-          message(position(select.value)+" — 1600 × 900 pixels");
+          const destination=select.value||"autre";
+          const b=await convertir(f,destination);
+          if(ferme||n!==numero)return;blob=b;previewUrl=URL.createObjectURL(b);preview.src=previewUrl;preview.hidden=false;aperçu.append(preview);
+          message((select.value?position(select.value):"Choisissez un emplacement")+" — 1600 × 900 pixels");
         }catch(e){if(!ferme&&n===numero)message(e.message,true);}
         finally{if(!ferme&&n===numero)controls();}
       };
@@ -140,6 +161,7 @@
         }
         if(!ferme)message("Publication non encore confirmée. Cliquez sur Reprendre pour poursuivre le contrôle.");
       };
+      reessayer.addEventListener("click",()=>void charger());
       input.addEventListener("change",()=>{const f=input.files?.[0];if(f)void preparer(f);});
       choixImage.addEventListener("change",afficherSelection);
       select.addEventListener("change",()=>{if(gestion){resetConfirmation();const cible=destinationCourante();message(cible?(slots.includes(imageCourante()?.nom)?"Les deux images échangent leurs positions.":"L’image actuellement en position sélectionnée passe dans Autre."):"La photographie change de position.");controls();}else if(fichier)void preparer(fichier);});
@@ -149,7 +171,7 @@
         if(f){e.preventDefault();input.value="";void preparer(f);}
       });
       const enregistrer=async(action)=>{
-        if(busy||(!pending&&(gestion?(!imageCourante()||action!=="supprimer"&&!select.value):!blob)))return;
+        if(busy||(!pending&&(!inventaireConfirme||(gestion?(!imageCourante()||action!=="supprimer"&&!select.value):(!blob||!select.value)))))return;
         busy=true;controls();message("Enregistrement dans GitHub…");
         try{
           if(!pending){
@@ -192,10 +214,11 @@
       });
       restauration=[...document.body.children].filter(e=>!["SCRIPT","STYLE","LINK"].includes(e.tagName)).map(e=>[e,e.inert]);
       restauration.forEach(([e])=>e.inert=true);
-      document.body.append(dialogue);annuler.focus();
+      document.body.append(dialogue);
       memo(lireMemo());
       if(pending){message("Une publication est en cours de vérification. Cliquez sur Reprendre.");controls();}
       else void charger();
+      (gestion||pending?annuler:input).focus();
       await attendreFermeture;
     }catch(e){console.error("Import parc :",e);await window.LCDP_DIALOGUES_ADMIN?.informer(e.message,{type:"erreur"});}
     finally{
