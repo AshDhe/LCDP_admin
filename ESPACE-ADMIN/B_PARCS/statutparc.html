@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-lcdp-css="c081">
 <head>
   <meta charset="utf-8">
 
@@ -74,7 +74,8 @@
       };
 
       [
-        "/CSSBASE/lcdp-central-mobile-first.css"
+        "/CSSBASE/lcdp-central-mobile-first.css",
+        "/CSSBASE/lcdp-central-module-05.css"
       ].forEach((path) => {
         document.write(
           '<link rel="stylesheet" href="' +
@@ -113,7 +114,10 @@
             <div id="lcdp-menu-gauche-admin-slot"></div>
 
             <div>
-              <div id="lcdp-table-lecture-admin-slot"></div>
+              <section id="lcdp-table-lecture-admin-slot" class="lcdp-wraper-onglets" data-lcdp-wraper-onglets aria-label="Parcs par statut">
+                <div class="lcdp-wraper-onglets__navigation" role="tablist" data-lcdp-wraper-onglets-navigation></div>
+                <div class="lcdp-wraper-onglets__contenu"></div>
+              </section>
               <div class="lcdp-admin-page-content" id="lcdp-parc-edition-slot" hidden></div>
             </div>
 
@@ -303,9 +307,9 @@
       async function initialiserTable() {
         const slot = document.getElementById(TABLE_SLOT_ID);
         if (!slot) return;
-        slot.appendChild(await chargerFragmentAdmin(
+        const fragmentTableau = await chargerFragmentAdmin(
           "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"
-        ));
+        );
         const scriptsTableau = [
           "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js",
           "/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"
@@ -326,8 +330,19 @@
         for (const path of scriptsTableau) {
           await chargerScriptAdminUneFois(path);
         }
-        await window.LCDP_BASE_PARC_TABLEAU.initialiser({
-          slot, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
+        await chargerScriptObjetUneFois("/JSBASE/05-wraper-onglets.js");
+        const tableau = window.LCDP_BASE_PARC_TABLEAU;
+        const onglets = window.LCDP_WRAPER_ONGLETS.initialiser({
+          racine: slot,
+          idPrefix: "lcdp-statutparc",
+          ariaLabel: "Parcs par statut",
+          onglets: tableau.statuts.map(({key,label})=>({key,label}))
+        });
+        for (const zone of Object.values(onglets.zones)) {
+          zone.appendChild(fragmentTableau.cloneNode(true));
+        }
+        await tableau.initialiser({
+          zones: onglets.zones, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
         });
       }
 
