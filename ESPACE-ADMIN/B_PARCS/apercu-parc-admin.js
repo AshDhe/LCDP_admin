@@ -66,12 +66,67 @@
   }
 
 
+  // En ADMIN, la lecture des images publiées ne dépend pas du cache du site public.
+  // Le worker vérifie le parc, la session et le SHA de chaque photographie.
+  async function chargerPhotosPubliees(parc) {
+    const photos = new Map(), erreurs = [];
+    const noms = ["card1.webp", "01.jpg", "02.jpg", "03.jpg"];
+    const endpoint = endpointParc();
+    const url = new URL(endpoint + "/edition-parc/images");
+    url.searchParams.set("idparc", parc.idparc);
+    const lire = (adresse) => fetch(adresse, {
+      credentials: "include", cache: "no-store", signal: AbortSignal.timeout(30000)
+    });
+    let inventaire;
+    try {
+      const r = await lire(url);
+      const d = await r.json().catch(() => null);
+      if (!r.ok || d?.success !== true || d.idparc !== parc.idparc || !Array.isArray(d.images))
+        throw Error(d?.message || "Inventaire des images indisponible.");
+      inventaire = d.images;
+    } catch (e) {
+      // La fiche reste consultable si la lecture GitHub est indisponible.
+      return { photos: null, erreurs: [String(e?.message || e)] };
+    }
+    await Promise.all(noms.map(async nom => {
+      const image = inventaire.find(i => i.nom === nom && /^[a-f0-9]{40}$/i.test(i.sha));
+      if (!image) return;
+      try {
+        const adresse = new URL(url);
+        adresse.searchParams.set("action", "image");
+        adresse.searchParams.set("nom", nom);
+        adresse.searchParams.set("sha", image.sha);
+        const r = await lire(adresse);
+        if (!r.ok) throw Error("HTTP " + r.status);
+        const blob = await r.blob();
+        const format = nom === "card1.webp" ? "image/webp" : "image/jpeg";
+        if (!blob.size || blob.type !== format) throw Error("Format inattendu");
+        const source = await new Promise((resolve, reject) => {
+          const lecteur = new FileReader();
+          lecteur.onload = () => resolve(String(lecteur.result || ""));
+          lecteur.onerror = () => reject(Error("Lecture impossible"));
+          lecteur.readAsDataURL(blob);
+        });
+        if (!source.startsWith("data:" + format + ";base64,")) throw Error("Photographie non lisible");
+        photos.set(nom, source);
+      } catch (e) {
+        erreurs.push(nom + " : " + String(e?.message || e));
+        // Repli sur la même ressource publiée si la lecture authentifiée échoue.
+        const chemin = String(image.chemin || "");
+        if (chemin.startsWith("OBJET/IMAG/PARC/")) {
+          photos.set(nom, urlObjet("/" + chemin.slice("OBJET/".length).split("/").map(encodeURIComponent).join("/")));
+        }
+      }
+    }));
+    return { photos, erreurs };
+  }
+
   // La présentation administrative utilise uniquement le parc déjà lu via
   // /edition-parc. Aucune condition de diffusion, aucune requête fiche publique.
   async function monter(slot, parcAdmin, options = {}) {
-    const [module, fiche, fragment] = await Promise.all([
+    const [module, fiche, fragment, imagesPubliees] = await Promise.all([
       chargerComposants(), chargerFicheAutorisee(parcAdmin),
-      chargerFragmentObjet("/HTMLBASE/04-shift-detail-parc.html")
+      chargerFragmentObjet("/HTMLBASE/04-shift-detail-parc.html"), chargerPhotosPubliees(parcAdmin)
     ]);
     const shift = fragment.querySelector("[data-lcdp-box-shift-detail-parc]");
     const hote = fragment.querySelector("[data-lcdp-shift-detail-parc-content]");
@@ -89,6 +144,10 @@
       sansSubstitution:true,
       partageAutorise:false,
       construireUrlObjet:urlObjet,
+      ...(imagesPubliees.photos ? {
+        construireUrlImageCardParc: () => imagesPubliees.photos.get("card1.webp") || "",
+        construireUrlImageParcFichier: (_parc, nom) => imagesPubliees.photos.get(nom) || ""
+      } : {}),
       chargerFragmentObjet,
       appliquerRoutes:racine=>window.LCDP_GABARIT_ADMIN.appliquerRoutesAdmin(racine),
       chargerFicheParc:identifiant=>{
@@ -98,6 +157,13 @@
       onErreur:options.onErreur,
       onVueChange:vue=>{shift.dataset.lcdpShiftVue=vue;}
     });
+    if (imagesPubliees.erreurs.length) {
+      const message = document.createElement("p");
+      message.className = "lcdp-text-muted";
+      message.setAttribute("role", "status");
+      message.textContent = "Lecture des photos : " + imagesPubliees.erreurs.join(" ; ");
+      hote.append(message);
+    }
     slot.replaceChildren(shift);
     return controleur;
   }
