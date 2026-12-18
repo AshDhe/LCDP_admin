@@ -50,7 +50,7 @@
       const r=await fetch(u,{method:action==="image"||!action?"GET":"POST",credentials:"include",cache:"no-store",headers:options.blob?{"Content-Type":options.blob.type}:undefined,body:options.blob||options.form,signal:AbortSignal.timeout(90000)});
       if(action==="image"&&r.ok)return r.blob();
       const d=await r.json().catch(()=>null);
-      if(!r.ok||d?.success!==true)throw Error(d?.message||"Service d’import indisponible (HTTP "+r.status+"). Vérifiez le worker parc admin.");
+      if(!r.ok||d?.success!==true){const e=Error(d?.message||"Service d’import indisponible (HTTP "+r.status+"). Vérifiez le worker parc admin.");e.status=r.status;throw e;}
       return d;
     };
     try {
@@ -142,24 +142,59 @@
         }catch(e){if(!ferme&&n===numero)message(e.message,true);}
         finally{if(!ferme&&n===numero)controls();}
       };
+      // Comparer les fichiers réellement servis aux SHA Git des modifications fusionnées.
+      // Aucun changement d’URL : une absence, un ancien fichier ou un problème CORS
+      // ne remet jamais en cause la confirmation de la fusion dans GitHub.
+      const verifierSite=async(d)=>{
+        if(!Array.isArray(d.changements)||!d.changements.length||
+           typeof d.dossier!=="string"||!d.dossier.startsWith("OBJET/IMAG/PARC/"))return "Disponibilité sur le site non vérifiée.";
+        const resultats=await Promise.all(d.changements.map(async c=>{
+          try{
+            const chemin="/"+d.dossier.slice("OBJET/".length).split("/").map(encodeURIComponent).join("/")+"/"+encodeURIComponent(c.nom);
+            const r=await fetch(window.LCDP_urlObjet(chemin),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000)});
+            if(!c.apres)return r.status===404||r.status===410?null:c.nom+" : suppression non visible (HTTP "+r.status+")";
+            if(!r.ok)return c.nom+" : HTTP "+r.status;
+            const octets=new Uint8Array(await r.arrayBuffer());
+            const prefixe=new TextEncoder().encode("blob "+octets.length+"\x00");
+            const git=new Uint8Array(prefixe.length+octets.length);git.set(prefixe);git.set(octets,prefixe.length);
+            const sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1",git)),b=>b.toString(16).padStart(2,"0")).join("");
+            return sha===c.apres?null:c.nom+" : contenu différent de GitHub";
+          }catch{return c.nom+" : accès au site non vérifiable";}
+        }));
+        const erreurs=resultats.filter(Boolean);
+        return erreurs.length?"Disponibilité sur le site non confirmée — "+erreurs.join("; ")+". Ne rechargez pas l’image.":"Disponibilité sur le site vérifiée.";
+      };
       const suivre=async()=>{
-        const fin=Date.now()+180000;
+        const fin=Date.now()+180000;let echecs=0,dernierMessage="";
         while(!ferme&&Date.now()<fin) {
-          const d=await api("suivre");if(ferme)return;
+          let d;
+          try{d=await api("suivre");echecs=0;}
+          catch(e){
+            if(ferme)return;
+            if((e.status&&e.status<500)||++echecs>3)throw e;
+            message("Connexion interrompue ; reprise automatique de la vérification ("+echecs+"/3)…");
+            await new Promise(ok=>setTimeout(ok,3500));continue;
+          }
+          if(ferme)return;
           if(d.etat==="publiee"){
             memo("");blob=null;fichier=null;input.value="";revoquer();
-            await charger();message("Modification publiée et vérifiée dans GitHub.");
-            if(!ferme&&actualiser)actualiser();return;
+            await charger();if(ferme)return;
+            message("Modification enregistrée et vérifiée dans GitHub. Vérification du site…");
+            const site=await verifierSite(d);
+            if(!ferme){message("Modification enregistrée et vérifiée dans GitHub. "+site);if(actualiser)actualiser();}
+            return;
           }
           if(d.etat==="refusee"||d.etat==="absente"){
             memo("");blob=null;fichier=null;revoquer();await charger();
             message(d.message||"Opération absente ; sélectionnez de nouveau l’image.",true);return;
           }
           if(d.etat!=="attente")throw Error("État de publication non reconnu.");
-          message("Contrôle GitHub et publication en cours…");
+          dernierMessage=d.message||"Contrôles GitHub et fusion en cours.";
+          if(d.blocage){message(dernierMessage,true);return;}
+          message(dernierMessage);
           await new Promise(ok=>setTimeout(ok,3500));
         }
-        if(!ferme)message("Publication non encore confirmée. Cliquez sur Reprendre pour poursuivre le contrôle.");
+        if(!ferme)message((dernierMessage||"Publication non encore confirmée.")+" Cliquez sur Reprendre pour poursuivre le contrôle sans renvoyer l’image.");
       };
       reessayer.addEventListener("click",()=>void charger());
       input.addEventListener("change",()=>{const f=input.files?.[0];if(f)void preparer(f);});
@@ -216,7 +251,7 @@
       restauration.forEach(([e])=>e.inert=true);
       document.body.append(dialogue);
       memo(lireMemo());
-      if(pending){message("Une publication est en cours de vérification. Cliquez sur Reprendre.");controls();}
+      if(pending){message("Reprise de la publication existante, sans renvoyer l’image…");controls();void enregistrer(gestion?"deplacer":"ajouter");}
       else void charger();
       (gestion||pending?annuler:input).focus();
       await attendreFermeture;
