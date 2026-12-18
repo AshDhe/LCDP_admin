@@ -97,7 +97,11 @@
       });
       if(operation!==operationApercu){controleur?.detruire?.();return;}
       controleurFiche=controleur;
-      contenu.replaceChildren(slot);
+      const modifier=document.createElement("a");
+      modifier.className="lcdp-button lcdp-button-secondary";
+      modifier.href=urlAdmin("/ESPACE-ADMIN/B_PARCS/MiseAJourParc.html?idparc="+encodeURIComponent(idparc));
+      modifier.textContent="Modifier la fiche et ses images";
+      contenu.replaceChildren(modifier,slot);
       statut.hidden=true;
     }catch(e){if(operation===operationApercu){contenu.replaceChildren();statut.textContent=e.message||"Impossible de charger la fiche.";statut.hidden=false;const retour=document.createElement("button");retour.type="button";retour.className="lcdp-button--compact lcdp-button--neutre";retour.textContent="Retour à la liste des parcs";retour.addEventListener("click",()=>void retourListe());contenu.append(retour);}}
   }
