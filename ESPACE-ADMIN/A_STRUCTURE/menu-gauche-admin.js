@@ -113,7 +113,10 @@
       }));
     }
     for (const {id, lien} of rendus.get(slot)) {
-      if (id === categorieActive) lien.setAttribute("aria-current", "page");
+      const active = id === categorieActive;
+      lien.classList.remove("lcdp-button-primary", "lcdp-button-orange");
+      lien.classList.add(active ? "lcdp-button-orange" : "lcdp-button-primary");
+      if (active) lien.setAttribute("aria-current", "page");
       else lien.removeAttribute("aria-current");
     }
     return true;
