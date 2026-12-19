@@ -37,8 +37,14 @@
   }
   function valeur(r, cle) {
     if (cle === "activation") {
-      const renvoi=r.statut==="actif"&&r.email_valide==="Non";
-      return r.origine==="contact"&&(r.statut==="contact"||renvoi)?(renvoi?"Relancer":"Activer"):r.statut==="actif"?"Actif":"—";
+      const email=String(r.emailresp||"").trim();
+      const emailUtilisable=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&!/@a-completer\.fr$/i.test(email);
+      const renvoi=r.origine==="contact"&&r.statut==="actif"&&r.email_valide==="Non";
+      const eligible=(r.origine==="contact"&&r.statut==="contact")||
+        (r.origine==="liste"&&[null,"","—","liste","contact"].includes(r.statut))||
+        (r.origine==="data"&&r.statut==="data"&&r.email_valide==="Non");
+      if(emailUtilisable&&(eligible||renvoi))return renvoi?"Relancer":"Activer";
+      return r.statut==="actif"?"Actif":"—";
     }
     if (cle === "datecreation" || cle === "dateemailvalid") return formaterDate(r[cle]);
     return texte(r[cle]);
