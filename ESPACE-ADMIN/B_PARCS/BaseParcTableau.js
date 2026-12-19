@@ -13,7 +13,8 @@
     {key:"ademarcher",label:"À démarcher",statut:"2-ademarcher"},
     {key:"aqualifier",label:"À qualifier",statut:"2-aqualifier"},
     {key:"basebrute",label:"Base brute",statut:"1-basebrute"},
-    {key:"nonqualifie",label:"Non qualifiés",statut:"3-nonqualifié"}
+    {key:"nonqualifie",label:"Non qualifiés",statut:"3-nonqualifié"},
+    {key:"tous",label:"Tous les parcs",statut:null}
   ].map(item=>Object.freeze(item)));
   let lignes=[],config=null,chargement=false,identitesAutorisees=false;
   const controleurs=new Map();
@@ -81,7 +82,7 @@
           const controleur=window.LCDP_TABLE_LECTURE_ADMIN.initialiserLocale({
             resource,columns:schema,head:slot.querySelector("[data-lcdp-table-lecture-admin-head]"),
             sortsRow:slot.querySelector("[data-lcdp-table-lecture-admin-sorts]"),filtersRow:slot.querySelector("[data-lcdp-table-lecture-admin-filters]"),
-            getRows:()=>lignes.filter(row=>row.statut===statut),getValue:texte,renderRows:(rows,cols)=>afficher(slot,rows,cols),sortValue:(row,key)=>key==="datestatut"?(Date.parse(row[key])||0):texte(row,key),
+            getRows:()=>lignes.filter(row=>statut===null||row.statut===statut),getValue:texte,renderRows:(rows,cols)=>afficher(slot,rows,cols),sortValue:(row,key)=>key==="datestatut"?(Date.parse(row[key])||0):texte(row,key),
             scrollTop:true,frozenColumns:2,pagination:true,pageSize:100,floatingMulti:true,rememberFilters:true
           });
           controleurs.set(key,controleur);

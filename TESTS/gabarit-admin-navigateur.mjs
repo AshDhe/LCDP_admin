@@ -359,11 +359,12 @@ try{
   });
   const pc=await mesurerOnglets();
   console.log("Onglets Base Parc PC",JSON.stringify(pc));
-  assert.equal(pc.nombre,7);assert.equal(pc.rangees,1);assert.ok(Math.abs(pc.largeur-pc.largeurTableau)<=1);assert.equal(pc.flow,"column");
+  assert.equal(pc.nombre,8);assert.equal(pc.rangees,1);assert.ok(Math.abs(pc.largeur-pc.largeurTableau)<=1);assert.equal(pc.flow,"column");
+  assert.deepEqual(await page.locator("#lcdp-table-lecture-admin-slot [role=tab]").allTextContents(),["En ligne","En prépa","En cours","À démarcher","À qualifier","Base brute","Non qualifiés","Tous les parcs"]);
   await page.setViewportSize({width:390,height:844});
   const mobile=await mesurerOnglets();
   console.log("Onglets Base Parc mobile",JSON.stringify(mobile));
-  assert.equal(mobile.rangees,1);assert.ok(Math.abs(mobile.largeur-mobile.largeurTableau)<=1);assert.ok(mobile.scrollWidth>mobile.clientWidth);
+  assert.equal(mobile.nombre,8);assert.equal(mobile.rangees,1);assert.ok(Math.abs(mobile.largeur-mobile.largeurTableau)<=1);assert.ok(mobile.scrollWidth>mobile.clientWidth);
   await preparer(rel,"?catalogue-indisponible=1");
   const secours=await page.evaluate(async()=>{
     {
