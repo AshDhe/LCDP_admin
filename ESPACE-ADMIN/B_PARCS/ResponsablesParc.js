@@ -219,9 +219,9 @@
             if(!activationDisponible)bouton.title="Service d’invitation indisponible.";
             bouton.addEventListener("click",()=>activer(item,renvoi));td.append(bouton);
           }else td.textContent=libelle;
-        }else if(cle==="emailresp"&&item.emailresp){
+        }else if(cle==="emailresp"&&(item.emailresp||(estRoot()&&item.idresp))){
           const bouton=document.createElement("button");bouton.type="button";bouton.className="lcdp-table-lecture-admin__cell-action";
-          bouton.textContent=valeur(item,cle);bouton.setAttribute("aria-label","Ouvrir la fiche RESPARC "+item.emailresp);
+          bouton.textContent=item.emailresp?valeur(item,cle):"Compléter";bouton.setAttribute("aria-label","Ouvrir la fiche RESPARC "+[item.prenomresp,item.nomresp,item.parc].filter(Boolean).join(" "));
           bouton.addEventListener("click",()=>ouvrirFiche(item,bouton));td.append(bouton);
         }else td.textContent=valeur(item,cle);
         tr.append(td);
@@ -241,13 +241,17 @@
     if(!r.ok||d?.success!==true||d.fiche?.idresp!==body.idresp)throw Error(d?.message||(r.status===404?"Déploiement du worker w-admin-data nécessaire.":"Fiche RESPARC indisponible."));
     return d.fiche;
   }
+  const champsFiche={nom:"nomresp",prenom:"prenomresp",email:"emailresp",tel:"telresp"};
+  function droitsFiche(editable){
+    for(const cle of Object.keys(champsFiche))parId("fiche-"+cle).readOnly=!editable||(cle!=="tel"&&fiche?.identite_modifiable!==true);
+    parId("fiche-enregistrer").disabled=!editable;
+  }
   function afficherFiche(d,editable){
     fiche=d;
     parId("fiche-identite").textContent=([d.prenomresp,d.nomresp].filter(Boolean).join(" ")||"Responsable")+" — "+texte(d.emailresp);
     parId("fiche-parcs").textContent="Parc(s) : "+(Array.isArray(d.parcs)?d.parcs.map(p=>p.nom).join(", ")||"Non attribué":texte(d.parc));
-    parId("fiche-tel").value=d.telresp??"";
-    parId("fiche-tel").readOnly=!editable;
-    parId("fiche-enregistrer").disabled=!editable;
+    for(const [cle,champ] of Object.entries(champsFiche))parId("fiche-"+cle).value=d[champ]??"";
+    droitsFiche(editable&&(typeof d.identite_modifiable==="boolean"||!!d.emailresp));
   }
   async function ouvrirFiche(item,bouton,restauration=false){
     if(ficheOccupee)return;
@@ -261,7 +265,8 @@
     try{
       const d=await appelFiche({idresp:item.idresp,action:"lire"});
       if(ticket!==ficheTicket)return;
-      afficherFiche(d,true);statutFiche("");
+      afficherFiche(d,true);
+      statutFiche(typeof d.identite_modifiable!=="boolean"?"Mise à jour du Worker w-admin-data nécessaire.":d.identite_modifiable?"":"Identité protégée : seul le téléphone est modifiable.");
     }catch(e){if(ticket===ficheTicket)statutFiche(e.message,true);}
   }
   function fermerFiche(restauration=false){
@@ -273,15 +278,21 @@
   async function enregistrerFiche(e){
     e.preventDefault();
     if(ficheOccupee||!fiche?.idresp||!estRoot()||parId("fiche-tel").readOnly)return;
-    ficheOccupee=true;parId("fiche-enregistrer").disabled=true;parId("retour").disabled=true;parId("fiche-tel").readOnly=true;
+    const idresp=fiche.idresp,attendu={},coordonnees={};
+    for(const [cle,champ] of Object.entries(champsFiche)){
+      const input=parId("fiche-"+cle),initial=fiche[champ]??null;
+      attendu[cle]=initial;
+      coordonnees[cle]=input.readOnly||input.value===(initial??"")?initial:input.value;
+    }
+    ficheOccupee=true;droitsFiche(false);parId("retour").disabled=true;
     statutFiche("Enregistrement…");
     try{
-      const d=await appelFiche({idresp:fiche.idresp,action:"enregistrer",email_attendu:fiche.emailresp,tel_attendu:fiche.telresp??null,telephone:parId("fiche-tel").value});
-      if(history.state?.lcdpResparc===d.idresp&&!parId("fiche").hidden){afficherFiche(d,true);statutFiche("Téléphone enregistré.");}
-      for(const r of toutes)if(r.idresp===d.idresp)r.telresp=d.telresp;
+      const d=await appelFiche(typeof fiche.identite_modifiable==="boolean"?{idresp,action:"enregistrer",attendu,coordonnees}:{idresp,action:"enregistrer",email_attendu:fiche.emailresp,tel_attendu:fiche.telresp??null,telephone:coordonnees.tel??""});
+      if(fiche?.idresp===d.idresp&&!parId("fiche").hidden){afficherFiche(d,true);statutFiche("Coordonnées enregistrées.");}
+      for(const r of toutes)if(r.idresp===d.idresp)for(const champ of Object.values(champsFiche))r[champ]=d[champ];
       tableau?.actualiser();
-    }catch(error){statutFiche(error.message||"Enregistrement non confirmé.",true);}
-    finally{ficheOccupee=false;parId("fiche-enregistrer").disabled=false;parId("retour").disabled=false;parId("fiche-tel").readOnly=false;}
+    }catch(error){if(fiche?.idresp===idresp)statutFiche(error.message||"Enregistrement non confirmé.",true);}
+    finally{ficheOccupee=false;parId("retour").disabled=false;if(fiche?.idresp===idresp&&!parId("fiche").hidden)droitsFiche(typeof fiche.identite_modifiable==="boolean"||!!fiche.emailresp);}
   }
 
   async function actualiser() {
