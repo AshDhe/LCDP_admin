@@ -117,9 +117,9 @@
       const DOSSIER_IMAGES_PARC = "/IMAG/PARC";
       const NOM_IMAGE_CARD_PARC = "card1.webp";
       const VOLUMES_ARRONDISSEMENTS = [
-        { taille: "petit", rayon: 12, libelle: "1–3 parcs" },
-        { taille: "moyen", rayon: 19, libelle: "4–6 parcs" },
-        { taille: "grand", rayon: 26, libelle: "7 parcs ou plus" }
+        { taille: "petit", rayon: 18, libelle: "1–3 parcs" },
+        { taille: "moyen", rayon: 27, libelle: "4–6 parcs" },
+        { taille: "grand", rayon: 36, libelle: "7 parcs ou plus" }
       ];
 
       function volumeArrondissement(nombre) {
@@ -609,6 +609,7 @@
               const symbole = document.createElement("span");
               symbole.className = "lcdp-box-legende__carre lcdp-box-legende__carre--rond";
               symbole.dataset.arrondissementTaille = volume.taille;
+              symbole.dataset.statut = "2-ademarcher";
               symbole.setAttribute("aria-hidden", "true");
               const libelle = document.createElement("span");
               libelle.className = "lcdp-box-legende__libelle";
@@ -1815,6 +1816,7 @@
                 cercle.setAttribute("vector-effect", "non-scaling-stroke");
                 cercle.dataset.arrondissementVolume = String(localite.nombreParcs);
                 cercle.dataset.arrondissementTaille = volumeArrondissement(localite.nombreParcs).taille;
+                cercle.dataset.statut = "2-ademarcher";
                 groupe.appendChild(cercle);
               }
             }
