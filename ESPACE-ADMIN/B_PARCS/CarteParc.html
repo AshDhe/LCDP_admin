@@ -423,11 +423,15 @@
         if (!valeur || typeof valeur !== "object") return null;
         const liste = (source) => Array.isArray(source)
           ? [...new Set(source.filter(item => typeof item === "string"))] : undefined;
+        const selection = liste(valeur.arrondissements);
+        // Une ancienne sélection vide de l’onglet Parc pouvait être son ancien
+        // réglage par défaut. Activer le nouveau défaut une seule fois.
+        const ancienDefautParc = cle === "parc" && valeur.arrondissementsAuto !== true && !selection?.length;
         return {
           codes: liste(valeur.codes),
           etats: liste(valeur.etats),
-          arrondissements: liste(valeur.arrondissements),
-          arrondissementsConnus: liste(valeur.arrondissementsConnus),
+          arrondissements: ancienDefautParc ? undefined : selection,
+          arrondissementsConnus: ancienDefautParc ? undefined : liste(valeur.arrondissementsConnus),
           rattachement: ["tous", "sans", "avec"].includes(valeur.rattachement) ? valeur.rattachement : undefined
         };
       }
@@ -970,6 +974,7 @@
             etats: filtreEtat.lire(),
             arrondissements: selectionArrondissementsAReprendre ?? filtreArrondissements.lire(),
             arrondissementsConnus: choixArrondissementsAReprendre ?? filtreArrondissements.lireChoix(),
+            arrondissementsAuto: true,
             ...(modeArrondissement ? {} : { rattachement: filtreRattachement.value })
           });
         }
@@ -992,7 +997,7 @@
               libelle: parc.dptmt + " · " + parc.nom
             }));
           filtreArrondissements.remplacerChoix(choix,
-            "Aucun arrondissement dans les départements sélectionnés.", modeArrondissement,
+            "Aucun arrondissement dans les départements sélectionnés.", true,
             selectionArrondissementsAReprendre, choixArrondissementsAReprendre);
           selectionArrondissementsAReprendre = null;
           choixArrondissementsAReprendre = null;
@@ -2007,7 +2012,7 @@
               statutTexte.textContent = "Sélectionnez un ou plusieurs départements.";
               return;
             }
-            if (codes.length && (modeArrondissement || selectionArrondissementsAReprendre?.length)) {
+            if (codes.length) {
               if (!maitresArrondissements) await chargerListeArrondissements();
               if (requeteCourante !== numeroRequete) return;
               if (!maitresArrondissements && modeArrondissement) throw new Error("Lecture des arrondissements impossible.");
@@ -2069,10 +2074,12 @@
             }
             // Les parcs maîtres se superposent aux parcs filtrés, quel que soit leur statut.
             let arrondissements = [];
-            let erreurArrondissements = "";
+            let erreurArrondissements = codes.length && !maitresArrondissements
+              ? "Lecture des arrondissements impossible." : "";
             try {
+              const geometrieParId = new Map(geometrie.rows.map(parc => [String(parc.idparc || ""), parc]));
               arrondissements = await chargerPointsArrondissements(
-                filtreArrondissements.lire(), codes, requeteCourante
+                filtreArrondissements.lire(), codes, requeteCourante, geometrieParId
               );
             } catch (error) {
               erreurArrondissements = String(error?.message || error);
