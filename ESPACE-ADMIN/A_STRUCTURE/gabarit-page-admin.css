@@ -133,3 +133,26 @@ body.lcdp-page-admin-interieure {
     min-width: 0;
   }
 }
+
+/* CarteParc, synthèse Arrondissement : palette commune aux cercles et à la légende. */
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="petit"] {
+  --lcdp-carte-statut-couleur: #72a565;
+  --lcdp-carte-statut-contour: #49783b;
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="moyen"] {
+  --lcdp-carte-statut-couleur: #e1a34b;
+  --lcdp-carte-statut-contour: #a86d1e;
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="grand"] {
+  --lcdp-carte-statut-couleur: #5387ba;
+  --lcdp-carte-statut-contour: #285c91;
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] circle[data-arrondissement-volume] {
+  fill: var(--lcdp-carte-statut-couleur);
+  fill-opacity: 0.48;
+  stroke: var(--lcdp-carte-statut-contour);
+  stroke-width: 1.5px;
+}
