@@ -832,10 +832,12 @@
         });
 
         // Menus multisélection : mêmes composants visuels que les filtres de Base Parc.
-        function creerFiltreCarte(champ, titre, choix, initial, libelleTous, auOuverture = null) {
+        function creerFiltreCarte(champ, titre, choix, initial, libelleTous, auOuverture = null, optionTous = false) {
           const valeurs = new Map(choix.map(({ valeur, libelle }) => [valeur, libelle]));
           let selection = new Set(initial.filter(valeur => valeurs.has(valeur)));
           let provisoire = new Set();
+          if (optionTous && selection.size === valeurs.size) selection.clear();
+          let caseTous = null;
           let messageChoix = "";
           const champParent = champ.parentElement;
           const conteneur = document.createElement("div");
@@ -889,7 +891,9 @@
           }
 
           function actualiserInfo() {
-            info.textContent = provisoire.size ? provisoire.size + " sélectionné(s)" : libelleTous;
+            const tous = optionTous && (provisoire.size === 0 || provisoire.size === valeurs.size);
+            if (caseTous) caseTous.checked = tous;
+            info.textContent = tous || !provisoire.size ? libelleTous : provisoire.size + " sélectionné(s)";
             effacer.disabled = provisoire.size === 0;
           }
 
@@ -899,6 +903,22 @@
           function afficherChoix() {
             liste.replaceChildren();
             const q = normaliser(recherche.value.trim());
+            caseTous = null;
+            if (optionTous) {
+              const ligne = document.createElement("label");
+              ligne.className = "lcdp-table-lecture-admin__floating-choice";
+              caseTous = document.createElement("input");
+              caseTous.type = "checkbox";
+              const texte = document.createElement("span");
+              texte.textContent = "Tous";
+              caseTous.addEventListener("change", () => {
+                provisoire.clear();
+                afficherChoix();
+                caseTous?.focus({ preventScroll: true });
+              });
+              ligne.append(caseTous, texte);
+              liste.append(ligne);
+            }
             for (const [valeur, nom] of valeurs) {
               if (q && !normaliser(nom + " " + valeur).includes(q)) continue;
               const ligne = document.createElement("label");
@@ -940,6 +960,7 @@
           });
           valider.addEventListener("click", () => {
             selection = new Set(provisoire);
+            if (optionTous && selection.size === valeurs.size) selection.clear();
             actualiserBouton();
             panneau.hidePopover();
             bouton.focus({ preventScroll: true });
@@ -1008,7 +1029,7 @@
           [...STATUTS_AUTORISES].map((statut) => ({
             valeur: statut, libelle: libellesStatuts[statut]
           })),
-          initialFiltres?.etats ?? (inputEtat.value ? [inputEtat.value] : []), "Tous les statuts");
+          initialFiltres?.etats ?? (inputEtat.value ? [inputEtat.value] : []), "Tous les statuts", null, true);
 
         // Les arrondissements sont les parcs maîtres : nom = arrdmt.
         // L'identifiant du parc évite toute confusion entre homonymes.
