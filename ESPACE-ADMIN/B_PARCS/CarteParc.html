@@ -744,9 +744,9 @@
 
           coucheLocalites.querySelectorAll("[data-total-departement]").forEach(groupe => {
             const nombre = groupe.dataset.totalDepartement;
-            const rayon = Math.max(12, 5 + nombre.length * 3.8);
+            const rayon = Math.max(24, 10 + nombre.length * 7.6);
             groupe.querySelector("circle").setAttribute("r", String(uniteEcran * rayon));
-            groupe.querySelector("text").setAttribute("font-size", String(uniteEcran * 12));
+            groupe.querySelector("text").setAttribute("font-size", String(uniteEcran * 24));
           });
 
           coucheLocalites.querySelectorAll("[data-arrondissement-volume]").forEach(cercle => {
