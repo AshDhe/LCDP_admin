@@ -116,6 +116,18 @@
       const CHEMIN_OBJET_FICHE_PARC = "/HTMLBASE/04-fiche-parc.html";
       const DOSSIER_IMAGES_PARC = "/IMAG/PARC";
       const NOM_IMAGE_CARD_PARC = "card1.webp";
+      const VOLUMES_ARRONDISSEMENTS = [
+        { taille: "petit", rayon: 12, libelle: "1–3 parcs" },
+        { taille: "moyen", rayon: 19, libelle: "4–6 parcs" },
+        { taille: "grand", rayon: 26, libelle: "7 parcs ou plus" }
+      ];
+
+      function volumeArrondissement(nombre) {
+        return nombre >= 7 ? VOLUMES_ARRONDISSEMENTS[2] :
+          nombre >= 4 ? VOLUMES_ARRONDISSEMENTS[1] :
+          nombre >= 1 ? VOLUMES_ARRONDISSEMENTS[0] : null;
+      }
+
       const STATUTS_AUTORISES = new Set([
         "1-basebrute",
         "2-aqualifier",
@@ -586,7 +598,28 @@
           const contenu = legende?.querySelector("[data-lcdp-legende-contenu]");
           if (contenu) {
             legende.setAttribute("aria-label", "Nombre de parcs rattachés par arrondissement");
-            contenu.textContent = "Parcs rattachés : 1–3 petit cercle · 4–6 cercle moyen · 7+ grand cercle · 0 losange seul.";
+            const ligne = document.createElement("div");
+            ligne.className = "lcdp-box-legende__ligne";
+            const titre = document.createElement("strong");
+            titre.textContent = "Parcs rattachés :";
+            ligne.append(titre);
+            for (const volume of VOLUMES_ARRONDISSEMENTS) {
+              const item = document.createElement("span");
+              item.className = "lcdp-box-legende__item";
+              const symbole = document.createElement("span");
+              symbole.className = "lcdp-box-legende__carre lcdp-box-legende__carre--rond";
+              symbole.dataset.arrondissementTaille = volume.taille;
+              symbole.setAttribute("aria-hidden", "true");
+              const libelle = document.createElement("span");
+              libelle.className = "lcdp-box-legende__libelle";
+              libelle.textContent = volume.libelle;
+              item.append(symbole, libelle);
+              ligne.append(item);
+            }
+            const note = document.createElement("span");
+            note.className = "lcdp-text-muted";
+            note.textContent = "0 parc : losange seul.";
+            contenu.replaceChildren(ligne, note);
           }
         }
 
@@ -639,7 +672,7 @@
         }
 
         function rayonVolumePixels(nombre) {
-          return nombre >= 7 ? 22 : nombre >= 4 ? 16.5 : nombre >= 1 ? 11 : 0;
+          return volumeArrondissement(nombre)?.rayon ?? 0;
         }
 
         function actualiserTailleElementsCarte() {
@@ -1781,6 +1814,7 @@
                 cercle.setAttribute("stroke-width", "1.5");
                 cercle.setAttribute("vector-effect", "non-scaling-stroke");
                 cercle.dataset.arrondissementVolume = String(localite.nombreParcs);
+                cercle.dataset.arrondissementTaille = volumeArrondissement(localite.nombreParcs).taille;
                 groupe.appendChild(cercle);
               }
             }
