@@ -134,25 +134,27 @@ body.lcdp-page-admin-interieure {
   }
 }
 
-/* CarteParc, synthèse Arrondissement : palette commune aux cercles et à la légende. */
-#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="petit"] {
-  --lcdp-carte-statut-couleur: #72a565;
-  --lcdp-carte-statut-contour: #49783b;
-}
-
-#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="moyen"] {
-  --lcdp-carte-statut-couleur: #e1a34b;
-  --lcdp-carte-statut-contour: #a86d1e;
-}
-
-#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] [data-arrondissement-taille="grand"] {
-  --lcdp-carte-statut-couleur: #5387ba;
-  --lcdp-carte-statut-contour: #285c91;
-}
-
+/* CarteParc, synthèse Arrondissement : orange de la palette des statuts de parc. */
 #lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] circle[data-arrondissement-volume] {
   fill: var(--lcdp-carte-statut-couleur);
-  fill-opacity: 0.48;
+  fill-opacity: .45;
   stroke: var(--lcdp-carte-statut-contour);
-  stroke-width: 1.5px;
+  stroke-width: 1.4px;
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] .lcdp-box-legende__carre[data-arrondissement-taille] {
+  width: var(--lcdp-volume-legende);
+  height: var(--lcdp-volume-legende);
+  min-width: var(--lcdp-volume-legende);
+  min-height: var(--lcdp-volume-legende);
+}
+
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] .lcdp-box-legende__carre[data-arrondissement-taille="petit"] {
+  --lcdp-volume-legende: 10px;
+}
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] .lcdp-box-legende__carre[data-arrondissement-taille="moyen"] {
+  --lcdp-volume-legende: 15px;
+}
+#lcdp-carte-parc-slot [data-lcdp-contenu-onglet="arrondissement"] .lcdp-box-legende__carre[data-arrondissement-taille="grand"] {
+  --lcdp-volume-legende: 20px;
 }
