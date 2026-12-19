@@ -448,6 +448,13 @@
         };
       }
 
+      const INDICATEURS_CARTE = Object.freeze({
+        total: { label: "Total", titre: "Total des parcs", singulier: "parc", pluriel: "parcs" },
+        contact: { label: "Contact", titre: "Responsables maîtres", singulier: "contact maître", pluriel: "contacts maîtres" },
+        mail: { label: "Mail", titre: "Responsables maîtres avec mail", singulier: "mail", pluriel: "mails" },
+        tel: { label: "Tél", titre: "Responsables maîtres avec téléphone", singulier: "téléphone", pluriel: "téléphones" }
+      });
+
       async function initialiserOngletsCarte() {
         const onglets = window.LCDP_WRAPER_ONGLETS.initialiser({
           racine: document.querySelector("#lcdp-carte-parc-slot [data-lcdp-wraper-onglets]"),
@@ -456,13 +463,13 @@
           onglets: [
             { key: "parc", label: "Parc" },
             { key: "arrondissement", label: "Arrondissement" },
-            { key: "total", label: "Total" }
+            ...Object.entries(INDICATEURS_CARTE).map(([key, item]) => ({ key, label: item.label }))
           ]
         });
         const ongletMemorise = lireMemoireCarte("onglet");
         const preparationParc = initialiserCarte(onglets.zones.parc, false, lireFiltresMemorises("parc"));
         let preparationSynthese = null;
-        let preparationTotal = null;
+        const preparationsIndicateurs = new Map();
         let precedemmentActif = "parc";
         const observateur = new MutationObserver(() => {
           const actif = onglets.boutons.find(b => b.getAttribute("aria-selected") === "true")
@@ -477,24 +484,25 @@
             }).catch(() => {});
             return;
           }
-          if (actif === "total") {
-            if (!preparationTotal) {
-              onglets.zones.total.textContent = "Chargement des totaux…";
+          if (Object.hasOwn(INDICATEURS_CARTE, actif)) {
+            if (!preparationsIndicateurs.has(actif)) {
+              onglets.zones[actif].textContent = "Chargement des indicateurs…";
               const preparationSource = ancienActif === "arrondissement" && preparationSynthese
-                ? preparationSynthese : preparationParc;
-              preparationTotal = preparationSource.then(carte =>
-                initialiserCarte(onglets.zones.total, false,
-                  lireFiltresMemorises("total") ?? carte?.lireFiltresComplets() ?? null, true)
+                ? preparationSynthese : preparationsIndicateurs.get(ancienActif) ?? preparationParc;
+              const preparation = preparationSource.then(carte =>
+                initialiserCarte(onglets.zones[actif], false,
+                  lireFiltresMemorises(actif) ?? carte?.lireFiltresComplets() ?? null, actif)
               ).then(carte => {
-                if (precedemmentActif === "total") carte.actualiserTaille();
+                if (precedemmentActif === actif) carte.actualiserTaille();
                 return carte;
               }).catch(error => {
-                onglets.zones.total.textContent = String(error?.message || error);
-                preparationTotal = null;
+                onglets.zones[actif].textContent = String(error?.message || error);
+                preparationsIndicateurs.delete(actif);
               });
+              preparationsIndicateurs.set(actif, preparation);
             } else {
-              preparationTotal.then(carte => {
-                if (carte && precedemmentActif === "total") {
+              preparationsIndicateurs.get(actif).then(carte => {
+                if (carte && precedemmentActif === actif) {
                   carte.actualiserTaille();
                   carte.rafraichir();
                 }
@@ -524,11 +532,13 @@
           }
         });
         onglets.boutons.forEach(b => observateur.observe(b, { attributes: true, attributeFilter: ["aria-selected"] }));
-        if (["arrondissement", "total"].includes(ongletMemorise)) onglets.activer(ongletMemorise);
+        if (ongletMemorise === "arrondissement" || Object.hasOwn(INDICATEURS_CARTE, ongletMemorise)) onglets.activer(ongletMemorise);
         await preparationParc;
       }
 
-      async function initialiserCarte(slot, modeArrondissement = false, initialFiltres = null, modeTotal = false) {
+      async function initialiserCarte(slot, modeArrondissement = false, initialFiltres = null, indicateur = "") {
+        const modeTotal = Object.hasOwn(INDICATEURS_CARTE, indicateur);
+        const configIndicateur = INDICATEURS_CARTE[indicateur];
         if (!slot) throw new Error("Slot CarteParc introuvable.");
 
         const main = document.getElementById("lcdp-main-admin");
@@ -656,12 +666,12 @@
           const legende = slot.querySelector("[data-lcdp-box-legende]");
           const contenu = legende?.querySelector("[data-lcdp-legende-contenu]");
           if (contenu) {
-            legende.setAttribute("aria-label", "Nombre de parcs par département");
+            legende.setAttribute("aria-label", configIndicateur.titre + " par département");
             const titre = document.createElement("strong");
-            titre.textContent = "Total des parcs par département";
+            titre.textContent = configIndicateur.titre + " par département";
             contenu.replaceChildren(titre);
           }
-          svg.setAttribute("aria-label", "Nombre de parcs par département selon les filtres sélectionnés");
+          svg.setAttribute("aria-label", configIndicateur.titre + " par département selon les filtres sélectionnés");
         }
 
         const featuresParCode = new Map();
@@ -1071,7 +1081,7 @@
           });
 
         function memoriserFiltres() {
-          ecrireMemoireCarte(modeTotal ? "total" : modeArrondissement ? "arrondissement" : "parc", {
+          ecrireMemoireCarte(modeTotal ? indicateur : modeArrondissement ? "arrondissement" : "parc", {
             codes: filtreGeo.lire(),
             etats: filtreEtat.lire(),
             arrondissements: selectionArrondissementsAReprendre ?? filtreArrondissements.lire(),
@@ -2101,8 +2111,46 @@
           return volumes;
         }
 
-        function compterParcsDepartements(referentiel, codes, etats, rattachement, ids, choixIds, maitres) {
+        async function chargerContactsCarte(requeteCourante) {
+          const contacts = [];
+          const clesLignes = new Set();
+          let offset = 0;
+          for (let page = 0; page < 100; page++) {
+            const params = new URLSearchParams({
+              resource: "carte-parc-contacts", limit: "200", offset: String(offset)
+            });
+            const response = await fetch(endpointAdminData() + "/read?" + params, {
+              method: "GET", credentials: "include", cache: "no-store",
+              headers: { Accept: "application/json" }
+            });
+            const data = await response.json().catch(() => null);
+            if (requeteCourante !== numeroRequete) return null;
+            if (!response.ok || data?.success !== true || !Array.isArray(data.rows)) {
+              throw new Error(data?.message || "Lecture des responsables de parc impossible.");
+            }
+            const total = data.total == null ? NaN : Number(data.total);
+            if (!Number.isInteger(total) || total < 0) throw new Error("Total des contacts indisponible.");
+            for (const contact of data.rows) {
+              if (!contact.idparc || !contact.cle_contact || !contact.cle_ligne ||
+                  typeof contact.avec_mail !== "boolean" || typeof contact.avec_tel !== "boolean" ||
+                  clesLignes.has(contact.cle_ligne)) {
+                throw new Error("Rattachements des contacts incomplets ou en double.");
+              }
+              clesLignes.add(contact.cle_ligne);
+              contacts.push(contact);
+            }
+            offset += data.rows.length;
+            if (!data.rows.length || offset >= total) {
+              if (offset !== total) throw new Error("Chargement des contacts incomplet.");
+              return contacts;
+            }
+          }
+          throw new Error("Le nombre de pages des contacts dépasse la limite de lecture.");
+        }
+
+        function compterParcsDepartements(referentiel, codes, etats, rattachement, ids, choixIds, maitres, type = "total", contacts = []) {
           const volumes = new Map(codes.map(code => [code, 0]));
+          const parcsRetenus = new Map();
           const statuts = new Set(etats);
           const choix = new Set(choixIds);
           const selection = new Set(ids);
@@ -2129,7 +2177,22 @@
             // Une sélection partielle limite aux arrondissements cochés, sauf filtre "sans".
             if (filtrePartiel && rattachement !== "sans" &&
                 !arrondissementsRetenus.has(cle(code, arrdmt))) continue;
-            volumes.set(code, volumes.get(code) + 1);
+            if (type === "total") {
+              volumes.set(code, volumes.get(code) + 1);
+            } else {
+              parcsRetenus.set(String(parc.idparc), code);
+            }
+          }
+          if (type !== "total") {
+            const uniques = new Map(codes.map(code => [code, new Set()]));
+            for (const contact of contacts) {
+              const code = parcsRetenus.get(String(contact.idparc));
+              if (!code || !contact.cle_contact) continue;
+              if (type === "mail" && contact.avec_mail !== true) continue;
+              if (type === "tel" && contact.avec_tel !== true) continue;
+              uniques.get(code).add(String(contact.cle_contact));
+            }
+            uniques.forEach((identifiants, code) => volumes.set(code, identifiants.size));
           }
           return volumes;
         }
@@ -2168,7 +2231,7 @@
             groupe.dataset.totalDepartement = String(nombre);
             groupe.dataset.code = code;
             const description = code + " · " + (featuresParCode.get(code)?.properties?.nom || code) +
-              " : " + nombre + (nombre === 1 ? " parc" : " parcs");
+              " : " + nombre + " " + (nombre === 1 ? configIndicateur.singulier : configIndicateur.pluriel);
             groupe.setAttribute("aria-label", description);
             const titre = creerElementSvg("title");
             titre.textContent = description;
@@ -2224,8 +2287,11 @@
                 for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
               }
               const codesTotal = codes.length ? codes : [...featuresParCode.keys()];
+              const contacts = indicateur === "total" ? [] : await chargerContactsCarte(requeteCourante);
+              if (requeteCourante !== numeroRequete || !contacts) return;
               const volumes = compterParcsDepartements(referentiel, codesTotal, etats, rattachement,
-                filtreArrondissements.lire(), filtreArrondissements.lireChoix(), maitresArrondissements);
+                filtreArrondissements.lire(), filtreArrondissements.lireChoix(), maitresArrondissements,
+                indicateur, contacts);
               dessinerTotaux(volumes);
               statutTexte.textContent = "";
               return;
