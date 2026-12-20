@@ -662,6 +662,7 @@
           }
         }
 
+        let totalSelection = null;
         if (modeTotal) {
           const legende = slot.querySelector("[data-lcdp-box-legende]");
           const contenu = legende?.querySelector("[data-lcdp-legende-contenu]");
@@ -670,6 +671,13 @@
             const titre = document.createElement("strong");
             titre.textContent = configIndicateur.titre + " par département";
             contenu.replaceChildren(titre);
+            if (indicateur === "total") {
+              totalSelection = document.createElement("div");
+              totalSelection.className = "lcdp-box-legende__ligne";
+              totalSelection.setAttribute("role", "status");
+              totalSelection.textContent = "Total de la sélection : …";
+              contenu.append(totalSelection);
+            }
           }
           svg.setAttribute("aria-label", configIndicateur.titre + " par département selon les filtres sélectionnés");
         }
@@ -2258,6 +2266,7 @@
 
         async function chargerParcs() {
           const requeteCourante = ++numeroRequete;
+          if (totalSelection) totalSelection.textContent = "Total de la sélection : …";
           try {
             if (!endpointAdminData()) throw new Error("Endpoint admin data non configuré.");
             const codes = filtreGeo.lire();
@@ -2293,6 +2302,11 @@
                 filtreArrondissements.lire(), filtreArrondissements.lireChoix(), maitresArrondissements,
                 indicateur, contacts);
               dessinerTotaux(volumes);
+              if (totalSelection) {
+                const total = [...volumes.values()].reduce((somme, nombre) => somme + nombre, 0);
+                totalSelection.textContent = "Total de la sélection : " + total.toLocaleString("fr-FR") +
+                  " " + (total === 1 ? configIndicateur.singulier : configIndicateur.pluriel);
+              }
               statutTexte.textContent = "";
               return;
             }
@@ -2372,12 +2386,14 @@
             dessinerLocalites([]);
             dessinerParcs([]);
             statutTexte.textContent = String(error?.message || error || "");
+            if (totalSelection) totalSelection.textContent = "Total de la sélection : indisponible";
           }
         }
 
         function programmerActualisation() {
           // Invalider immédiatement les lectures de la sélection précédente.
           numeroRequete++;
+          if (totalSelection) totalSelection.textContent = "Total de la sélection : …";
           actualiserChoixArrondissements();
           memoriserFiltres();
           window.clearTimeout(temporisation);
