@@ -70,12 +70,13 @@ body.lcdp-page-admin-interieure {
   box-shadow: var(--lcdp-shadow-soft);
 }
 
-/* Statut Parc : navigation sur une seule rangée, sur la largeur du tableau. */
+/* Statut Parc et CarteParc : navigation sur une seule rangée, sur toute la largeur. */
 #lcdp-base-parc-page .lcdp-admin-page-layout > :last-child {
   min-width: 0;
 }
 
-#lcdp-table-lecture-admin-slot[data-lcdp-wraper-onglets] > .lcdp-wraper-onglets__navigation {
+#lcdp-table-lecture-admin-slot[data-lcdp-wraper-onglets] > .lcdp-wraper-onglets__navigation,
+#lcdp-carte-parc-slot [data-lcdp-wraper-onglets] > .lcdp-wraper-onglets__navigation {
   width: 100%;
   grid-template-columns: none;
   grid-auto-flow: column;
