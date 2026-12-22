@@ -456,84 +456,69 @@
       });
 
       async function initialiserOngletsCarte() {
+        const ongletMemorise = lireMemoireCarte("onglet");
         const onglets = window.LCDP_WRAPER_ONGLETS.initialiser({
           racine: document.querySelector("#lcdp-carte-parc-slot [data-lcdp-wraper-onglets]"),
           idPrefix: "lcdp-carte-parc",
           ariaLabel: "CarteParc",
+          actif: ongletMemorise,
           onglets: [
+            { key: "total", label: INDICATEURS_CARTE.total.label },
             { key: "parc", label: "Parc" },
             { key: "arrondissement", label: "Arrondissement" },
-            ...Object.entries(INDICATEURS_CARTE).map(([key, item]) => ({ key, label: item.label }))
+            ...Object.entries(INDICATEURS_CARTE).filter(([key]) => key !== "total")
+              .map(([key, item]) => ({ key, label: item.label }))
           ]
         });
-        const ongletMemorise = lireMemoireCarte("onglet");
-        const preparationParc = initialiserCarte(onglets.zones.parc, false, lireFiltresMemorises("parc"));
-        let preparationSynthese = null;
-        const preparationsIndicateurs = new Map();
-        let precedemmentActif = "parc";
+        const preparations = new Map();
+        const lireActif = () => onglets.boutons.find(b => b.getAttribute("aria-selected") === "true")
+          ?.dataset.lcdpOnglet;
+        let precedemmentActif = lireActif();
+
+        function preparer(actif, ancienActif = null) {
+          const existante = preparations.get(actif);
+          if (existante) {
+            return existante.then(carte => {
+              if (carte && precedemmentActif === actif) {
+                carte.actualiserTaille();
+                if (actif !== "parc") carte.rafraichir();
+              }
+              return carte;
+            });
+          }
+          onglets.zones[actif].textContent = "Chargement de CarteParc…";
+          const modeArrondissement = actif === "arrondissement";
+          const indicateur = Object.hasOwn(INDICATEURS_CARTE, actif) ? actif : "";
+          const source = actif === "parc" ? null :
+            (modeArrondissement ? preparations.get("parc") ?? preparations.get(ancienActif) :
+              preparations.get(ancienActif));
+          const preparation = Promise.resolve(source).then(carte => {
+            const filtres = lireFiltresMemorises(actif) ??
+              (modeArrondissement ? carte?.lireFiltres() : carte?.lireFiltresComplets()) ??
+              (indicateur ? { codes: [], etats: [] } : null);
+            return initialiserCarte(onglets.zones[actif], modeArrondissement, filtres, indicateur);
+          }).then(carte => {
+            if (precedemmentActif === actif) carte.actualiserTaille();
+            return carte;
+          }).catch(error => {
+            onglets.zones[actif].textContent = String(error?.message || error);
+            preparations.delete(actif);
+            return null;
+          });
+          preparations.set(actif, preparation);
+          return preparation;
+        }
+
         const observateur = new MutationObserver(() => {
-          const actif = onglets.boutons.find(b => b.getAttribute("aria-selected") === "true")
-            ?.dataset.lcdpOnglet;
+          const actif = lireActif();
           if (!actif || actif === precedemmentActif) return;
           const ancienActif = precedemmentActif;
           precedemmentActif = actif;
           ecrireMemoireCarte("onglet", actif);
-          if (actif === "parc") {
-            preparationParc.then(carte => {
-              if (precedemmentActif === "parc") carte.actualiserTaille();
-            }).catch(() => {});
-            return;
-          }
-          if (Object.hasOwn(INDICATEURS_CARTE, actif)) {
-            if (!preparationsIndicateurs.has(actif)) {
-              onglets.zones[actif].textContent = "Chargement des indicateurs…";
-              const preparationSource = ancienActif === "arrondissement" && preparationSynthese
-                ? preparationSynthese : preparationsIndicateurs.get(ancienActif) ?? preparationParc;
-              const preparation = preparationSource.then(carte =>
-                initialiserCarte(onglets.zones[actif], false,
-                  lireFiltresMemorises(actif) ?? carte?.lireFiltresComplets() ?? null, actif)
-              ).then(carte => {
-                if (precedemmentActif === actif) carte.actualiserTaille();
-                return carte;
-              }).catch(error => {
-                onglets.zones[actif].textContent = String(error?.message || error);
-                preparationsIndicateurs.delete(actif);
-              });
-              preparationsIndicateurs.set(actif, preparation);
-            } else {
-              preparationsIndicateurs.get(actif).then(carte => {
-                if (carte && precedemmentActif === actif) {
-                  carte.actualiserTaille();
-                  carte.rafraichir();
-                }
-              });
-            }
-            return;
-          }
-          if (!preparationSynthese) {
-            onglets.zones.arrondissement.textContent = "Chargement de la carte des arrondissements…";
-            preparationSynthese = preparationParc.then(carte =>
-              initialiserCarte(onglets.zones.arrondissement, true,
-                lireFiltresMemorises("arrondissement") ?? carte.lireFiltres())
-            ).then(carte => {
-              if (precedemmentActif === "arrondissement") carte.actualiserTaille();
-              return carte;
-            }).catch(error => {
-              onglets.zones.arrondissement.textContent = String(error?.message || error);
-              preparationSynthese = null;
-            });
-          } else {
-            preparationSynthese.then(carte => {
-              if (carte && precedemmentActif === "arrondissement") {
-                carte.actualiserTaille();
-                carte.rafraichir();
-              }
-            });
-          }
+          preparer(actif, ancienActif);
         });
         onglets.boutons.forEach(b => observateur.observe(b, { attributes: true, attributeFilter: ["aria-selected"] }));
-        if (ongletMemorise === "arrondissement" || Object.hasOwn(INDICATEURS_CARTE, ongletMemorise)) onglets.activer(ongletMemorise);
-        await preparationParc;
+        await preparer(precedemmentActif);
       }
 
       async function initialiserCarte(slot, modeArrondissement = false, initialFiltres = null, indicateur = "") {
@@ -2028,42 +2013,80 @@
         }
 
         async function chargerParcsDepuisReferentiel(etat, codes, requeteCourante) {
+          const departements = codes.length ? codes : [...featuresParCode.keys()];
           const lignes = [];
-          let offset = 0;
-          for (let page = 0; page < 100; page++) {
-            const params = new URLSearchParams({
-              resource: "parcs-statut",
-              limit: "200",
-              offset: String(offset)
-            });
-            if (etat) params.set("filter_statut", etat);
-            if (codes.length) params.set("filter_dptmt", codes.join(","));
-            const response = await fetch(endpointAdminData() + "/read?" + params, {
-              method: "GET", credentials: "include", cache: "no-store",
-              headers: { Accept: "application/json" }
-            });
-            const data = await response.json().catch(() => null);
-            if (requeteCourante !== numeroRequete) return null;
-            if (!response.ok || data?.success !== true ||
-                !data.columns?.some(colonne => colonne.key === "arrdmt") ||
-                !Array.isArray(data.rows)) {
-              throw new Error(data?.message || "Lecture du référentiel des parcs impossible.");
-            }
-            const lot = data.rows;
-            if (lot.some(parc => !parc.idparc || !Object.hasOwn(parc, "arrdmt"))) {
-              throw new Error("Identifiants ou arrondissements absents du référentiel.");
-            }
-            lignes.push(...lot);
-            offset += lot.length;
-            const total = data.total != null ? Number(data.total) : null;
-            if (!lot.length || (total !== null && offset >= total)) {
-              if (total !== null && offset < total) {
-                throw new Error("Le chargement des parcs est incomplet.");
+          const identifiants = new Set();
+
+          async function chargerDepartement(code) {
+            const resultats = [];
+            const ids = new Set();
+            let offset = 0;
+            let totalAttendu = null;
+            for (let page = 0; page < 100; page++) {
+              if (requeteCourante !== numeroRequete) return null;
+              // Le tri par département seul n'est pas stable entre les pages.
+              // Limiter la lecture à un département et trier par nom.
+              const params = new URLSearchParams({
+                resource: "parcs-statut",
+                limit: "200",
+                offset: String(offset),
+                sort: "nom",
+                direction: "asc",
+                filter_dptmt: code
+              });
+              if (etat) params.set("filter_statut", etat);
+              const response = await fetch(endpointAdminData() + "/read?" + params, {
+                method: "GET", credentials: "include", cache: "no-store",
+                headers: { Accept: "application/json" }
+              });
+              const data = await response.json().catch(() => null);
+              if (requeteCourante !== numeroRequete) return null;
+              if (!response.ok || data?.success !== true ||
+                  !data.columns?.some(colonne => colonne.key === "arrdmt") ||
+                  !Array.isArray(data.rows)) {
+                throw new Error(data?.message || "Lecture du référentiel des parcs impossible.");
               }
-              return lignes;
+              const total = data.total == null ? NaN : Number(data.total);
+              if (!Number.isInteger(total) || total < 0 ||
+                  (totalAttendu !== null && total !== totalAttendu)) {
+                throw new Error("Le nombre de parcs du département " + code + " est indisponible ou a changé.");
+              }
+              totalAttendu = total;
+              for (const parc of data.rows) {
+                const id = String(parc.idparc || "");
+                if (!id || !Object.hasOwn(parc, "arrdmt") ||
+                    normaliserDepartement(parc.dptmt) !== code || ids.has(id)) {
+                  throw new Error("Lecture incomplète ou identifiant en double (" + code + ").");
+                }
+                ids.add(id);
+                resultats.push(parc);
+              }
+              offset += data.rows.length;
+              if (offset >= totalAttendu || !data.rows.length) {
+                if (offset !== totalAttendu || ids.size !== totalAttendu) {
+                  throw new Error("Le chargement des parcs du département " + code + " est incomplet.");
+                }
+                return resultats;
+              }
+            }
+            throw new Error("Le nombre de pages dépasse la limite de lecture (" + code + ").");
+          }
+
+          // Les lectures indépendantes sont limitées à six départements simultanés.
+          for (let i = 0; i < departements.length; i += 6) {
+            if (requeteCourante !== numeroRequete) return null;
+            const lots = await Promise.all(departements.slice(i, i + 6).map(chargerDepartement));
+            if (requeteCourante !== numeroRequete || lots.some(lot => !lot)) return null;
+            for (const lot of lots) {
+              for (const parc of lot) {
+                const id = String(parc.idparc);
+                if (identifiants.has(id)) throw new Error("Identifiant de parc en double dans le référentiel.");
+                identifiants.add(id);
+                lignes.push(parc);
+              }
             }
           }
-          throw new Error("Le nombre de pages dépasse la limite de lecture.");
+          return lignes;
         }
 
         let temporisation = null;
