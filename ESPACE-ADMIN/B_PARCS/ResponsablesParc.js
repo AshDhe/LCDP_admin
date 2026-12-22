@@ -27,13 +27,16 @@
   function texte(v) {
     return v == null || String(v).trim() === "" ? "—" : String(v).trim();
   }
+  const dateFormat=new Intl.DateTimeFormat("fr-FR",{
+    timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"
+  });
+  const dates=new Map();
   function formaterDate(v) {
     if (!v) return "—";
-    const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? "—"
-      : new Intl.DateTimeFormat("fr-FR", {
-        timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit"
-      }).format(d);
+    if(dates.has(v))return dates.get(v);
+    const d=new Date(v), texte=Number.isNaN(d.getTime())?"—":dateFormat.format(d);
+    dates.set(v,texte);
+    return texte;
   }
   function valeur(r, cle) {
     if (cle === "activation") {
@@ -68,15 +71,17 @@
     });
   }
 
-  async function lirePage(offset) {
+  async function lirePage(offset, snapshot=false) {
     if (!base) throw Error("Service de données administrateur non configuré.");
     const url = new URL(base + "/read");
     url.searchParams.set("resource", ressource);
     url.searchParams.set("limit", "200");
     url.searchParams.set("offset", String(offset));
+    if(snapshot)url.searchParams.set("snapshot","1");
     const r = await fetch(url.toString(), {
       method: "GET", credentials: "include", cache: "no-store",
-      headers: { Accept: "application/json" }
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(snapshot?45000:20000)
     });
     const data = await r.json().catch(() => null);
     if (r.status === 401) {
@@ -162,14 +167,31 @@
   }
 
   async function lireToutes() {
-    const resultats = [];
-    for (let offset = 0; offset < 10000; offset += 200) {
-      const page = await lirePage(offset);
-      resultats.push(...page.rows);
-      if (page.rows.length === 0 ||
-          resultats.length >= Number(page.total ?? resultats.length)) return resultats;
+    const premiere=await lirePage(0,true);
+    const total=premiere.total;
+    if(!Number.isSafeInteger(total)||total<0)throw Error("Total des responsables non confirmé.");
+    const resultats=[],ids=new Set(), verifierIds=estRoot();
+    function ajouter(page) {
+      if(page.total!==total||resultats.length+page.rows.length>total)throw Error("Liste modifiée pendant le chargement. Actualisez.");
+      for(const row of page.rows){
+        if(verifierIds&&(!row.idresp||ids.has(row.idresp)))throw Error("Pagination non confirmée (identifiant manquant ou en double). Actualisez ou déployez le worker optimisé.");
+        if(verifierIds)ids.add(row.idresp);
+        resultats.push(row);
+      }
     }
-    throw Error("Liste trop longue : pagination incomplète.");
+    ajouter(premiere);
+    if(premiere.snapshot===true){
+      if(resultats.length!==total)throw Error("Liste complète non confirmée.");
+      return resultats;
+    }
+    // Compatibilité avec le worker précédent, jusqu'à son remplacement.
+    if(total>30000)throw Error("Liste trop longue : déployez le worker optimisé.");
+    while(resultats.length<total){
+      const page=await lirePage(resultats.length);
+      if(!page.rows.length)throw Error("Pagination incomplète.");
+      ajouter(page);
+    }
+    return resultats;
   }
 
   const tableSlot = () => document.getElementById("lcdp-table-lecture-admin-slot");
@@ -295,13 +317,13 @@
     finally{ficheOccupee=false;parId("retour").disabled=false;if(fiche?.idresp===idresp&&!parId("fiche").hidden)droitsFiche(typeof fiche.identite_modifiable==="boolean"||!!fiche.emailresp);}
   }
 
-  async function actualiser() {
+  async function actualiser(preparation=null) {
     const btn = parId("actualiser");
     btn.disabled = true;
     afficherStatut("Chargement des responsables de parc…");
     try {
-      const [lignes,disponible]=await Promise.all([lireToutes(),verifierActivation()]);
-      toutes=lignes;activationDisponible=disponible;
+      const [lignes,disponible]=await (preparation||Promise.all([lireToutes(),verifierActivation()]));
+      toutes=lignes;activationDisponible=disponible;dates.clear();
       toutes.sort((a, b) =>
         (Date.parse(b.datecreation) || 0) - (Date.parse(a.datecreation) || 0)
         || String(a.nomresp || "").localeCompare(String(b.nomresp || ""), "fr")
@@ -319,12 +341,14 @@
     if (!guard || typeof guard.verifierAccesPageAdmin !== "function")
       throw Error("Contrôle d'accès administrateur indisponible.");
     if (!await guard.verifierAccesPageAdmin()) return;
+    const preparation=Promise.all([lireToutes(),verifierActivation()]);
+    preparation.catch(()=>{}); // Le résultat est traité par actualiser après le montage du tableau.
     await Promise.all([chargerBandeau(), chargerMenu(), chargerTable(), chargerFooter()]);
     document.getElementById("lcdp-main-admin").hidden = false;
-    parId("actualiser").addEventListener("click", actualiser);
+    parId("actualiser").addEventListener("click", ()=>actualiser());
     parId("retour").addEventListener("click",fermerFiche);
     parId("fiche-form").addEventListener("submit",enregistrerFiche);
-    await actualiser();
+    await actualiser(preparation);
     const restaurer=()=>{const item=toutes.find(x=>x.idresp===history.state?.lcdpResparc);if(item)void ouvrirFiche(item,null,true);else fermerFiche(true);};
     window.addEventListener("popstate",restaurer);
     if(history.state?.lcdpResparc)restaurer();

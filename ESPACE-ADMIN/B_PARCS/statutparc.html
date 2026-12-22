@@ -308,30 +308,12 @@
       async function initialiserTable() {
         const slot = document.getElementById(TABLE_SLOT_ID);
         if (!slot) return;
-        const fragmentTableau = await chargerFragmentAdmin(
-          "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"
-        );
-        const scriptsTableau = [
-          "/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js",
-          "/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"
-        ];
-        // Actualise le cache HTTP avant le chargement des scripts dynamiques.
-        // URL canoniques inchangées ; aucune exécution de texte ni paramètre de version.
-        await Promise.all(scriptsTableau.map(async (path) => {
-          const src = new URL(urlAdmin(path), window.location.href);
-          if (src.origin !== window.location.origin) return;
-          const response = await fetch(src.href, {
-            cache: "reload",
-            credentials: "same-origin",
-            signal: AbortSignal.timeout(15000)
-          });
-          if (!response.ok) throw new Error("Script de tableau indisponible : " + path);
-          await response.arrayBuffer();
-        }));
-        for (const path of scriptsTableau) {
-          await chargerScriptAdminUneFois(path);
-        }
-        await chargerScriptObjetUneFois("/JSBASE/05-wraper-onglets.js");
+        const [fragmentTableau] = await Promise.all([
+          chargerFragmentAdmin("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.html"),
+          chargerScriptAdminUneFois("/ESPACE-ADMIN/A_STRUCTURE/table-lecture-admin.js"),
+          chargerScriptAdminUneFois("/ESPACE-ADMIN/B_PARCS/BaseParcTableau.js"),
+          chargerScriptObjetUneFois("/JSBASE/05-wraper-onglets.js")
+        ]);
         const tableau = window.LCDP_BASE_PARC_TABLEAU;
         const onglets = window.LCDP_WRAPER_ONGLETS.initialiser({
           racine: slot,
@@ -343,7 +325,7 @@
           zone.appendChild(fragmentTableau.cloneNode(true));
         }
         await tableau.initialiser({
-          zones: onglets.zones, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
+          zones: onglets.zones, boutons: onglets.boutons, endpoint: endpointAdminData(), ouvrir: ouvrirEditionParc, attribuer: row=>ouvrirAttribution(row,false)
         });
       }
 
