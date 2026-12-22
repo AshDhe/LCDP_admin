@@ -656,13 +656,11 @@
             const titre = document.createElement("strong");
             titre.textContent = configIndicateur.titre + " par département";
             contenu.replaceChildren(titre);
-            if (indicateur === "total") {
-              totalSelection = document.createElement("div");
-              totalSelection.className = "lcdp-box-legende__ligne";
-              totalSelection.setAttribute("role", "status");
-              totalSelection.textContent = "Total de la sélection : …";
-              contenu.append(totalSelection);
-            }
+            totalSelection = document.createElement("div");
+            totalSelection.className = "lcdp-box-legende__ligne";
+            totalSelection.setAttribute("role", "status");
+            totalSelection.textContent = "Total de la sélection : …";
+            contenu.append(totalSelection);
           }
           svg.setAttribute("aria-label", configIndicateur.titre + " par département selon les filtres sélectionnés");
         }
