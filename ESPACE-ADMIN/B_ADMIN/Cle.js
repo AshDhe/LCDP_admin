@@ -8,20 +8,20 @@
   const CONTEXTES = Object.freeze({
     parcs: {
       key: "parcs",
-      label: "FixParc",
+      label: "Connecteurs ICI",
       resource: "cle-parcs",
       tableSlotId: "lcdp-cle-parcs-table-slot",
       editionSlotId: "lcdp-cle-parcs-edition-slot",
       actionsId: "lcdp-cle-parcs-actions",
       ajouterId: "lcdp-cle-parcs-ajouter",
-      codeKey: "cle",
-      codeLabel: "Clé",
+      codeKey: "nom_connecteur",
+      codeLabel: "Connecteur ICI",
       idKey: "idcleparc",
       path: "/cle-parc",
       optionPath: "/options/parcs",
       optionKey: "idparc",
       optionLabel: "Parc",
-      boutonAjouter: "Ajouter un fix"
+      boutonAjouter: "Ajouter un connecteur"
     },
     membres: {
       key: "membres",
@@ -235,7 +235,7 @@
       boutons[0],
       panneaux[0],
       "parcs",
-      "FixParc",
+      "Connecteurs ICI",
       true
     );
 
@@ -487,7 +487,7 @@
       rendreLignes();
     });
 
-    for (const titre of ["Dptmt", "Parc", "Clé", "Active", "Instal"]) {
+    for (const titre of ["Dptmt", "Parc", "Connecteur", "Technologie", "Référence", "Configuration", "Active", "Instal"]) {
       const th = element("th", "", titre);
       th.scope = "col";
       titres.appendChild(th);
@@ -683,7 +683,10 @@
       afficherParcsRetenus();
       afficherDepartements();
 
-      ajouterCellule(null); // La clé se lit dans le tableau, sans filtre textuel.
+      ajouterCellule(null); // Connecteur.
+      ajouterCellule(null); // Technologie.
+      ajouterCellule(null); // Référence technique.
+      ajouterCellule(null); // Configuration du code.
 
       const filtreActif = element("select", "lcdp-table-lecture-admin__filter-input");
       filtreActif.setAttribute("aria-label", "Filtrer les clés actives ou inactives");
@@ -727,16 +730,27 @@
       const fragment = document.createDocumentFragment();
       for (const ligne of lignes.slice(0, selection.nombreVisible)) {
         const tr = document.createElement("tr");
+        const configuration = [
+          String(ligne.code_protocole || "").trim(),
+          String(ligne.code_digits ?? "") + " chiffres / " +
+            String(ligne.code_periode ?? "") + " s",
+          String(ligne.code_hachage || "").replace(/^SHA(\d+)$/i, "SHA-$1")
+        ].filter(Boolean).join(" · ");
         const valeurs = [
-          ligne.dptmt, ligne.nom, ligne.cle,
-          estActive(ligne) ? "oui" : "non", ligne.instal
+          ligne.dptmt, ligne.nom,
+          ligne.nom_connecteur || "—",
+          ligne.technologie_connecteur || "À identifier",
+          ligne.cle,
+          configuration,
+          estActive(ligne) ? "oui" : "non",
+          ligne.instal
         ];
         valeurs.forEach((valeur, i) => {
           const td = document.createElement("td");
           if (i === 2) {
             const bouton = element("button", "lcdp-table-lecture-admin__cell-action", String(valeur || "—"));
             bouton.type = "button";
-            bouton.setAttribute("data-lcdp-tooltip", "Modifier ou supprimer la clé " + String(valeur || ""));
+            bouton.setAttribute("data-lcdp-tooltip", "Modifier le connecteur ICI " + String(valeur || ""));
             bouton.setAttribute("aria-label", bouton.getAttribute("data-lcdp-tooltip"));
             bouton.addEventListener("click", () => {
               Promise.resolve(ouvrirEdition(CONTEXTES.parcs, ligne)).catch(gererErreurPage);
@@ -750,7 +764,7 @@
         fragment.appendChild(tr);
       }
       corps.replaceChildren(fragment);
-      statut.textContent = lignes.length ? "" : "Aucune clé ne correspond aux filtres.";
+      statut.textContent = lignes.length ? "" : "Aucun connecteur ICI ne correspond aux filtres.";
       afficherPlus.hidden = lignes.length <= selection.nombreVisible;
     }
 
@@ -1196,6 +1210,12 @@
       return {
         idparc: "",
         cle: "",
+        nom_connecteur: "LCDP V1",
+        technologie_connecteur: "",
+        code_protocole: "LCDP-V1",
+        code_digits: 4,
+        code_periode: 7,
+        code_hachage: "SHA256",
         active: false,
         instal: "",
         datemaj: ""
@@ -1599,8 +1619,24 @@
     if (contexte.key === "parcs") {
       return [
         {
+          name: "nom_connecteur",
+          label: "Nom du connecteur",
+          type: "text",
+          value: item?.nom_connecteur || "LCDP V1",
+          required: true,
+          validationNative: true,
+          maxlength: 100
+        },
+        {
+          name: "technologie_connecteur",
+          label: "Technologie / matériel",
+          type: "text",
+          value: item?.technologie_connecteur || "",
+          maxlength: 200
+        },
+        {
           name: "cle",
-          label: "Clé",
+          label: "Référence technique",
           type: "text",
           value: item?.cle || "",
           required: true,
@@ -1608,19 +1644,60 @@
           maxlength: 100
         },
         {
+          name: "code_protocole",
+          label: "Protocole du code",
+          type: "select",
+          value: item?.code_protocole || "LCDP-V1",
+          options: [
+            { value: "LCDP-V1", label: "LCDP-V1" },
+            { value: "TOTP", label: "TOTP" }
+          ],
+          required: true
+        },
+        {
+          name: "code_digits",
+          label: "Nombre de chiffres",
+          type: "number",
+          value: item?.code_digits ?? 4,
+          required: true,
+          min: 4,
+          max: 6,
+          step: 2
+        },
+        {
+          name: "code_periode",
+          label: "Renouvellement du code (secondes)",
+          type: "number",
+          value: item?.code_periode ?? 7,
+          required: true,
+          min: 5,
+          max: 60,
+          step: 1
+        },
+        {
+          name: "code_hachage",
+          label: "Algorithme",
+          type: "select",
+          value: item?.code_hachage || "SHA256",
+          options: [
+            { value: "SHA1", label: "SHA-1" },
+            { value: "SHA256", label: "SHA-256" }
+          ],
+          required: true
+        },
+        {
           name: "active",
-          label: "Active",
+          label: "Actif",
           type: "checkbox",
           checked: item?.active === true,
-          checkboxLabel: "Clé active"
+          checkboxLabel: "Connecteur actif"
         },
         {
           name: "instal",
-          label: "Instal",
+          label: "Date d'installation",
           type: "date",
           value: item?.instal || "",
-          required: true,
-          validationNative: true
+          required: false
         }
       ];
     }
@@ -1832,17 +1909,16 @@
   function lireValeursFormulaire(contexte, form) {
     if (contexte.key === "parcs") {
       return {
-        idparc: String(
-          form.elements.namedItem("idparc")?.value || ""
-        ).trim(),
-        cle: String(
-          form.elements.namedItem("cle")?.value || ""
-        ).trim(),
-        active:
-          form.elements.namedItem("active")?.checked === true,
-        instal: String(
-          form.elements.namedItem("instal")?.value || ""
-        ).trim()
+        idparc: String(form.elements.namedItem("idparc")?.value || "").trim(),
+        nom_connecteur: String(form.elements.namedItem("nom_connecteur")?.value || "").trim(),
+        technologie_connecteur: String(form.elements.namedItem("technologie_connecteur")?.value || "").trim(),
+        cle: String(form.elements.namedItem("cle")?.value || "").trim(),
+        code_protocole: String(form.elements.namedItem("code_protocole")?.value || "").trim(),
+        code_digits: Number(form.elements.namedItem("code_digits")?.value),
+        code_periode: Number(form.elements.namedItem("code_periode")?.value),
+        code_hachage: String(form.elements.namedItem("code_hachage")?.value || "").trim(),
+        active: form.elements.namedItem("active")?.checked === true,
+        instal: String(form.elements.namedItem("instal")?.value || "").trim()
       };
     }
 
