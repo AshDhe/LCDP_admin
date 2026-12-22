@@ -1210,6 +1210,12 @@
       return {
         idparc: "",
         cle: "",
+        nom_connecteur: "LCDP V1",
+        technologie_connecteur: "",
+        code_protocole: "LCDP-V1",
+        code_digits: 4,
+        code_periode: 7,
+        code_hachage: "SHA256",
         active: false,
         instal: "",
         datemaj: ""
@@ -1613,8 +1619,24 @@
     if (contexte.key === "parcs") {
       return [
         {
+          name: "nom_connecteur",
+          label: "Nom du connecteur",
+          type: "text",
+          value: item?.nom_connecteur || "LCDP V1",
+          required: true,
+          validationNative: true,
+          maxlength: 100
+        },
+        {
+          name: "technologie_connecteur",
+          label: "Technologie / matériel",
+          type: "text",
+          value: item?.technologie_connecteur || "",
+          maxlength: 200
+        },
+        {
           name: "cle",
-          label: "Clé",
+          label: "Référence technique",
           type: "text",
           value: item?.cle || "",
           required: true,
@@ -1622,19 +1644,60 @@
           maxlength: 100
         },
         {
+          name: "code_protocole",
+          label: "Protocole du code",
+          type: "select",
+          value: item?.code_protocole || "LCDP-V1",
+          options: [
+            { value: "LCDP-V1", label: "LCDP-V1" },
+            { value: "TOTP", label: "TOTP" }
+          ],
+          required: true
+        },
+        {
+          name: "code_digits",
+          label: "Nombre de chiffres",
+          type: "number",
+          value: item?.code_digits ?? 4,
+          required: true,
+          min: 4,
+          max: 6,
+          step: 2
+        },
+        {
+          name: "code_periode",
+          label: "Renouvellement du code (secondes)",
+          type: "number",
+          value: item?.code_periode ?? 7,
+          required: true,
+          min: 5,
+          max: 60,
+          step: 1
+        },
+        {
+          name: "code_hachage",
+          label: "Algorithme",
+          type: "select",
+          value: item?.code_hachage || "SHA256",
+          options: [
+            { value: "SHA1", label: "SHA-1" },
+            { value: "SHA256", label: "SHA-256" }
+          ],
+          required: true
+        },
+        {
           name: "active",
-          label: "Active",
+          label: "Actif",
           type: "checkbox",
           checked: item?.active === true,
-          checkboxLabel: "Clé active"
+          checkboxLabel: "Connecteur actif"
         },
         {
           name: "instal",
-          label: "Instal",
+          label: "Date d'installation",
           type: "date",
           value: item?.instal || "",
-          required: true,
-          validationNative: true
+          required: false
         }
       ];
     }
@@ -1846,17 +1909,16 @@
   function lireValeursFormulaire(contexte, form) {
     if (contexte.key === "parcs") {
       return {
-        idparc: String(
-          form.elements.namedItem("idparc")?.value || ""
-        ).trim(),
-        cle: String(
-          form.elements.namedItem("cle")?.value || ""
-        ).trim(),
-        active:
-          form.elements.namedItem("active")?.checked === true,
-        instal: String(
-          form.elements.namedItem("instal")?.value || ""
-        ).trim()
+        idparc: String(form.elements.namedItem("idparc")?.value || "").trim(),
+        nom_connecteur: String(form.elements.namedItem("nom_connecteur")?.value || "").trim(),
+        technologie_connecteur: String(form.elements.namedItem("technologie_connecteur")?.value || "").trim(),
+        cle: String(form.elements.namedItem("cle")?.value || "").trim(),
+        code_protocole: String(form.elements.namedItem("code_protocole")?.value || "").trim(),
+        code_digits: Number(form.elements.namedItem("code_digits")?.value),
+        code_periode: Number(form.elements.namedItem("code_periode")?.value),
+        code_hachage: String(form.elements.namedItem("code_hachage")?.value || "").trim(),
+        active: form.elements.namedItem("active")?.checked === true,
+        instal: String(form.elements.namedItem("instal")?.value || "").trim()
       };
     }
 
