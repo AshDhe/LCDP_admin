@@ -171,20 +171,59 @@
         ).replace(/\/+$/, "");
       }
 
-      async function chargerFragment(url, libelle) {
-        const response = await fetch(url, {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-cache"
-        });
+      // Cache privé, partagé entre les onglets et limité à cette page.
+      const DUREE_CACHE_CARTE = 5 * 60 * 1000;
+      const cacheDonneesCarte = new Map();
+      const cacheObjetsCarte = new Map();
+      let revisionDonneesCarte = 0;
 
-        if (!response.ok) {
-          throw new Error(libelle + " introuvable.");
+      function lectureMutualisee(cache, cle, chargeur, duree = DUREE_CACHE_CARTE) {
+        const existante = cache.get(cle);
+        if (existante && Date.now() < existante.expire) return existante.promesse;
+        if (cache === cacheDonneesCarte && cle.startsWith("geometrie:")) {
+          const anciennes = [...cache].filter(([key, entree]) =>
+            key.startsWith("geometrie:") && key !== cle && entree.expire !== Infinity);
+          while (anciennes.length >= 12) cache.delete(anciennes.shift()[0]);
         }
+        const entree = { expire: Infinity, promesse: null };
+        entree.promesse = Promise.resolve().then(chargeur).then(resultat => {
+          entree.expire = Date.now() + duree;
+          return resultat;
+        }).catch(error => {
+          if (cache.get(cle) === entree) cache.delete(cle);
+          throw error;
+        });
+        cache.set(cle, entree);
+        return entree.promesse;
+      }
 
-        const template = document.createElement("template");
-        template.innerHTML = (await response.text()).trim();
+      function invaliderDonneesCarte() {
+        cacheDonneesCarte.clear();
+        revisionDonneesCarte++;
+      }
+
+      async function chargerFragment(url, libelle) {
+        const template = await lectureMutualisee(cacheObjetsCarte, url, async () => {
+          const response = await fetch(url, {
+            method: "GET", credentials: "same-origin", cache: "no-cache"
+          });
+          if (!response.ok) throw new Error(libelle + " introuvable.");
+          const element = document.createElement("template");
+          element.innerHTML = (await response.text()).trim();
+          return element;
+        }, Infinity);
         return template.content.cloneNode(true);
+      }
+
+      function chargerGeojsonCarte() {
+        const url = urlObjet(CHEMIN_GEOJSON_CARTE);
+        return lectureMutualisee(cacheObjetsCarte, url, async () => {
+          const response = await fetch(url, {
+            method: "GET", credentials: "same-origin", cache: "no-cache"
+          });
+          if (!response.ok) throw new Error("GeoJSON de la carte introuvable.");
+          return response.json();
+        }, Infinity);
       }
 
       function appliquerRoutes(racine = document) {
@@ -481,7 +520,7 @@
             return existante.then(carte => {
               if (carte && precedemmentActif === actif) {
                 carte.actualiserTaille();
-                if (actif !== "parc") carte.rafraichir();
+                carte.rafraichir();
               }
               return carte;
             });
@@ -518,6 +557,11 @@
           preparer(actif, ancienActif);
         });
         onglets.boutons.forEach(b => observateur.observe(b, { attributes: true, attributeFilter: ["aria-selected"] }));
+        window.addEventListener("pageshow", event => {
+          if (!event.persisted) return;
+          invaliderDonneesCarte();
+          preparations.get(lireActif())?.then(carte => carte?.rafraichir(true));
+        });
         await preparer(precedemmentActif);
       }
 
@@ -532,27 +576,18 @@
 
         const [
           fragment,
-          geojsonResponse,
+          geojson,
           fragmentCardParc,
           fragmentFicheParc,
           fragmentLegende
         ] = await Promise.all([
           chargerFragment(urlObjet(CHEMIN_OBJET_CARTE), "Objet carte dynamique"),
-          fetch(urlObjet(CHEMIN_GEOJSON_CARTE), {
-            method: "GET",
-            credentials: "same-origin",
-            cache: "no-cache"
-          }),
+          chargerGeojsonCarte(),
           chargerFragment(urlObjet(CHEMIN_OBJET_CARD_PARC), "Objet Card Parc"),
           chargerFragment(urlObjet(CHEMIN_OBJET_FICHE_PARC), "Objet Fiche Parc"),
           chargerFragment(urlObjet("/HTMLBASE/04-legende.html"), "Objet légende")
         ]);
 
-        if (!geojsonResponse.ok) {
-          throw new Error("GeoJSON de la carte introuvable.");
-        }
-
-        const geojson = await geojsonResponse.json();
         const features = Array.isArray(geojson?.features)
           ? geojson.features
           : [];
@@ -1067,7 +1102,7 @@
         let choixArrondissementsAReprendre = initialFiltres?.arrondissementsConnus ?? null;
         const filtreArrondissements = creerFiltreCarte(inputArrondissements,
           "Arrondissements", [], [], "Aucun arrondissement", () => {
-            if (!filtreGeo.lire().length || maitresArrondissements) actualiserChoixArrondissements();
+            if (!filtreGeo.lire().length) actualiserChoixArrondissements();
             else chargerListeArrondissements();
           });
 
@@ -1106,12 +1141,12 @@
           choixArrondissementsAReprendre = null;
         }
 
-        function chargerListeArrondissements() {
-          if (lectureArrondissements) return lectureArrondissements;
+        function chargerListeArrondissements(force = false) {
+          if (force) cacheDonneesCarte.delete("arrondissements");
           if (!maitresArrondissements && filtreGeo.lire().length) {
             filtreArrondissements.remplacerChoix([], "Chargement des arrondissements…");
           }
-          lectureArrondissements = (async () => {
+          const lecture = lectureMutualisee(cacheDonneesCarte, "arrondissements", async () => {
             const maitres = new Map();
             let offset = 0;
             // Tri SQL ascendant : les valeurs nulles viennent après les noms.
@@ -1149,14 +1184,19 @@
               offset += lignes.length;
               if (!lignes.length || lignes.some((parc) => parc.arrdmt === null) ||
                   (data.total != null && offset >= Number(data.total))) {
-                maitresArrondissements = maitres;
-                actualiserChoixArrondissements();
-                memoriserFiltres();
-                return;
+                return maitres;
               }
             }
             throw new Error("Lecture des arrondissements incomplète.");
-          })().catch((error) => {
+          });
+          lectureArrondissements = lecture;
+          return lecture.then(maitres => {
+            if (lectureArrondissements !== lecture) return;
+            maitresArrondissements = new Map(maitres);
+            actualiserChoixArrondissements();
+            memoriserFiltres();
+          }).catch((error) => {
+            if (lectureArrondissements !== lecture) return;
             if (maitresArrondissements) {
               selectionArrondissementsAReprendre ??= filtreArrondissements.lire();
               choixArrondissementsAReprendre ??= filtreArrondissements.lireChoix();
@@ -1164,9 +1204,8 @@
             maitresArrondissements = null;
             filtreArrondissements.remplacerChoix([], String(error?.message || error));
           }).finally(() => {
-            lectureArrondissements = null;
+            if (lectureArrondissements === lecture) lectureArrondissements = null;
           });
-          return lectureArrondissements;
         }
 
         async function chargerPointsArrondissements(ids, codes, requeteCourante, geometrieParId = null) {
@@ -1413,6 +1452,7 @@
             );
           }
 
+          invaliderDonneesCarte();
           parc.validcarte = true;
           actualiserCouleurParcValide(parc);
 
@@ -1612,7 +1652,7 @@
             const idparc = String(parc.idparc || parc.id || "");
             const [actuel] = await Promise.all([
               lireEditionArrondissement(idparc),
-              maitresArrondissements ? Promise.resolve() : chargerListeArrondissements()
+              chargerListeArrondissements()
             ]);
             if (!card.isConnected) return;
             if (!maitresArrondissements) throw new Error("Liste des arrondissements indisponible.");
@@ -1662,7 +1702,7 @@
                 let nom;
                 if (cible === "creer" && creationPossible) {
                   // Relire le catalogue avant de créer un maître.
-                  await chargerListeArrondissements();
+                  await chargerListeArrondissements(true);
                   if (!maitresArrondissements || [...maitresArrondissements.values()].some(m =>
                     normaliserDepartement(m.dptmt) === dept &&
                     memeNomArrondissement(m.nom, avant.nom))) {
@@ -1690,6 +1730,7 @@
                     !memeNomArrondissement(data.parc?.arrdmt, nom)) {
                   throw new Error(data?.message || "Enregistrement non confirmé. Rouvrez la carte pour vérifier.");
                 }
+                invaliderDonneesCarte();
                 if (cible === "creer") maitresArrondissements?.set(idparc, data.parc);
                 info.textContent = "Arrondissement enregistré.";
                 actualiserChoixArrondissements();
@@ -2010,64 +2051,63 @@
           };
         }
 
-        async function chargerParcsDepuisReferentiel(etat, codes, requeteCourante) {
+        async function chargerParcsDepuisReferentiel(codes, requeteCourante) {
           const departements = codes.length ? codes : [...featuresParCode.keys()];
           const lignes = [];
           const identifiants = new Set();
 
-          async function chargerDepartement(code) {
-            const resultats = [];
-            const ids = new Set();
-            let offset = 0;
-            let totalAttendu = null;
-            for (let page = 0; page < 100; page++) {
-              if (requeteCourante !== numeroRequete) return null;
-              // Le tri par département seul n'est pas stable entre les pages.
-              // Limiter la lecture à un département et trier par nom.
-              const params = new URLSearchParams({
-                resource: "parcs-statut",
-                limit: "200",
-                offset: String(offset),
-                sort: "nom",
-                direction: "asc",
-                filter_dptmt: code
-              });
-              if (etat) params.set("filter_statut", etat);
-              const response = await fetch(endpointAdminData() + "/read?" + params, {
-                method: "GET", credentials: "include", cache: "no-store",
-                headers: { Accept: "application/json" }
-              });
-              const data = await response.json().catch(() => null);
-              if (requeteCourante !== numeroRequete) return null;
-              if (!response.ok || data?.success !== true ||
-                  !data.columns?.some(colonne => colonne.key === "arrdmt") ||
-                  !Array.isArray(data.rows)) {
-                throw new Error(data?.message || "Lecture du référentiel des parcs impossible.");
-              }
-              const total = data.total == null ? NaN : Number(data.total);
-              if (!Number.isInteger(total) || total < 0 ||
-                  (totalAttendu !== null && total !== totalAttendu)) {
-                throw new Error("Le nombre de parcs du département " + code + " est indisponible ou a changé.");
-              }
-              totalAttendu = total;
-              for (const parc of data.rows) {
-                const id = String(parc.idparc || "");
-                if (!id || !Object.hasOwn(parc, "arrdmt") ||
-                    normaliserDepartement(parc.dptmt) !== code || ids.has(id)) {
-                  throw new Error("Lecture incomplète ou identifiant en double (" + code + ").");
+          function chargerDepartement(code) {
+            return lectureMutualisee(cacheDonneesCarte, 'parcs:' + code, async () => {
+              const resultats = [];
+              const ids = new Set();
+              let offset = 0;
+              let totalAttendu = null;
+              for (let page = 0; page < 100; page++) {
+                // Le tri par département seul n'est pas stable entre les pages.
+                // Limiter la lecture à un département et trier par nom.
+                const params = new URLSearchParams({
+                  resource: "parcs-statut",
+                  limit: "200",
+                  offset: String(offset),
+                  sort: "nom",
+                  direction: "asc",
+                  filter_dptmt: code
+                });
+                const response = await fetch(endpointAdminData() + "/read?" + params, {
+                  method: "GET", credentials: "include", cache: "no-store",
+                  headers: { Accept: "application/json" }
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok || data?.success !== true ||
+                    !data.columns?.some(colonne => colonne.key === "arrdmt") ||
+                    !Array.isArray(data.rows)) {
+                  throw new Error(data?.message || "Lecture du référentiel des parcs impossible.");
                 }
-                ids.add(id);
-                resultats.push(parc);
-              }
-              offset += data.rows.length;
-              if (offset >= totalAttendu || !data.rows.length) {
-                if (offset !== totalAttendu || ids.size !== totalAttendu) {
-                  throw new Error("Le chargement des parcs du département " + code + " est incomplet.");
+                const total = data.total == null ? NaN : Number(data.total);
+                if (!Number.isInteger(total) || total < 0 ||
+                    (totalAttendu !== null && total !== totalAttendu)) {
+                  throw new Error("Le nombre de parcs du département " + code + " est indisponible ou a changé.");
                 }
-                return resultats;
+                totalAttendu = total;
+                for (const parc of data.rows) {
+                  const id = String(parc.idparc || "");
+                  if (!id || !Object.hasOwn(parc, "arrdmt") ||
+                      normaliserDepartement(parc.dptmt) !== code || ids.has(id)) {
+                    throw new Error("Lecture incomplète ou identifiant en double (" + code + ").");
+                  }
+                  ids.add(id);
+                  resultats.push(parc);
+                }
+                offset += data.rows.length;
+                if (offset >= totalAttendu || !data.rows.length) {
+                  if (offset !== totalAttendu || ids.size !== totalAttendu) {
+                    throw new Error("Le chargement des parcs du département " + code + " est incomplet.");
+                  }
+                  return resultats;
+                }
               }
-            }
-            throw new Error("Le nombre de pages dépasse la limite de lecture (" + code + ").");
+              throw new Error("Le nombre de pages dépasse la limite de lecture (" + code + ").");
+            });
           }
 
           // Les lectures indépendantes sont limitées à six départements simultanés.
@@ -2089,26 +2129,28 @@
 
         let temporisation = null;
         let numeroRequete = 0;
+        let dernierChargementCarte = null;
 
         async function chargerCarteHistorique(codes, requeteCourante) {
-          const params = new URLSearchParams();
-          if (codes.length) params.set("dptmt", codes.join("|"));
-          const response = await fetch(endpointAdminData() + "/carte-parc?" + params.toString(), {
-            method: "GET",
-            credentials: "include",
-            cache: "no-store",
-            headers: { Accept: "application/json" }
-          });
-          const data = await response.json().catch(() => null);
-          if (requeteCourante !== numeroRequete) return null;
-          if (!response.ok || !data || data.success !== true) {
-            throw new Error(data?.message || data?.detail || "Lecture des parcs impossible.");
-          }
-          const lignes = Array.isArray(data.rows) ? data.rows : [];
-          return {
-            rows: lignes,
-            localites: Array.isArray(data.localites) ? data.localites : []
-          };
+          const departements = [...codes].sort();
+          const geometrie = await lectureMutualisee(cacheDonneesCarte,
+            "geometrie:" + departements.join("|"), async () => {
+              const params = new URLSearchParams();
+              if (departements.length) params.set("dptmt", departements.join("|"));
+              const response = await fetch(endpointAdminData() + "/carte-parc?" + params.toString(), {
+                method: "GET", credentials: "include", cache: "no-store",
+                headers: { Accept: "application/json" }
+              });
+              const data = await response.json().catch(() => null);
+              if (!response.ok || !data || data.success !== true) {
+                throw new Error(data?.message || data?.detail || "Lecture des parcs impossible.");
+              }
+              return {
+                rows: Array.isArray(data.rows) ? data.rows : [],
+                localites: Array.isArray(data.localites) ? data.localites : []
+              };
+            });
+          return requeteCourante === numeroRequete ? geometrie : null;
         }
 
         function compterParcsArrondissements(referentiel, maitres, ids, codes, etats) {
@@ -2141,40 +2183,57 @@
         }
 
         async function chargerContactsCarte(requeteCourante) {
-          const contacts = [];
-          const clesLignes = new Set();
-          let offset = 0;
-          for (let page = 0; page < 100; page++) {
-            const params = new URLSearchParams({
-              resource: "carte-parc-contacts", limit: "200", offset: String(offset)
-            });
-            const response = await fetch(endpointAdminData() + "/read?" + params, {
-              method: "GET", credentials: "include", cache: "no-store",
-              headers: { Accept: "application/json" }
-            });
-            const data = await response.json().catch(() => null);
-            if (requeteCourante !== numeroRequete) return null;
-            if (!response.ok || data?.success !== true || !Array.isArray(data.rows)) {
-              throw new Error(data?.message || "Lecture des responsables de parc impossible.");
-            }
-            const total = data.total == null ? NaN : Number(data.total);
-            if (!Number.isInteger(total) || total < 0) throw new Error("Total des contacts indisponible.");
-            for (const contact of data.rows) {
-              if (!contact.idparc || !contact.cle_contact || !contact.cle_ligne ||
-                  typeof contact.avec_mail !== "boolean" || typeof contact.avec_tel !== "boolean" ||
-                  clesLignes.has(contact.cle_ligne)) {
-                throw new Error("Rattachements des contacts incomplets ou en double.");
+          const contacts = await lectureMutualisee(cacheDonneesCarte, "contacts", async () => {
+            const resultats = [];
+            const clesLignes = new Set();
+            const taillePage = 200;
+            async function lirePage(offset) {
+              const params = new URLSearchParams({
+                resource: "carte-parc-contacts", limit: String(taillePage), offset: String(offset)
+              });
+              const response = await fetch(endpointAdminData() + "/read?" + params, {
+                method: "GET", credentials: "include", cache: "no-store",
+                headers: { Accept: "application/json" }
+              });
+              const data = await response.json().catch(() => null);
+              if (!response.ok || data?.success !== true || !Array.isArray(data.rows)) {
+                throw new Error(data?.message || "Lecture des responsables de parc impossible.");
               }
-              clesLignes.add(contact.cle_ligne);
-              contacts.push(contact);
+              const total = data.total == null ? NaN : Number(data.total);
+              if (!Number.isInteger(total) || total < 0) throw new Error("Total des contacts indisponible.");
+              return { total, rows: data.rows };
             }
-            offset += data.rows.length;
-            if (!data.rows.length || offset >= total) {
-              if (offset !== total) throw new Error("Chargement des contacts incomplet.");
-              return contacts;
+
+            const premierePage = await lirePage(0);
+            const total = premierePage.total;
+            if (total > taillePage * 100) throw new Error("Le nombre de pages des contacts dépasse la limite de lecture.");
+            function ajouterPage(data, offset) {
+              if (data.total !== total || data.rows.length !== Math.min(taillePage, total - offset)) {
+                throw new Error("Le nombre de contacts a changé ou le chargement est incomplet.");
+              }
+              for (const contact of data.rows) {
+                if (!contact.idparc || !contact.cle_contact || !contact.cle_ligne ||
+                    typeof contact.avec_mail !== "boolean" || typeof contact.avec_tel !== "boolean" ||
+                    clesLignes.has(contact.cle_ligne)) {
+                  throw new Error("Rattachements des contacts incomplets ou en double.");
+                }
+                clesLignes.add(contact.cle_ligne);
+                resultats.push(contact);
+              }
             }
-          }
-          throw new Error("Le nombre de pages des contacts dépasse la limite de lecture.");
+            ajouterPage(premierePage, 0);
+            for (let offset = taillePage; offset < total; offset += 6 * taillePage) {
+              const offsets = Array.from({ length: 6 }, (_, index) => offset + index * taillePage)
+                .filter(position => position < total);
+              const pages = await Promise.all(offsets.map(lirePage));
+              pages.forEach((page, index) => ajouterPage(page, offsets[index]));
+            }
+            if (resultats.length !== total || clesLignes.size !== total) {
+              throw new Error("Chargement des contacts incomplet.");
+            }
+            return resultats;
+          });
+          return requeteCourante === numeroRequete ? contacts : null;
         }
 
         function compterParcsDepartements(referentiel, codes, etats, rattachement, ids, choixIds, maitres, type = "total", contacts = []) {
@@ -2287,6 +2346,15 @@
 
         async function chargerParcs() {
           const requeteCourante = ++numeroRequete;
+          const revisionChargement = revisionDonneesCarte;
+          dernierChargementCarte = null;
+          const memoriserChargement = () => {
+            if (requeteCourante === numeroRequete && revisionChargement === revisionDonneesCarte) {
+              dernierChargementCarte = { revision: revisionChargement,
+                expire: Math.min(Date.now() + DUREE_CACHE_CARTE,
+                  ...Array.from(cacheDonneesCarte.values(), entree => entree.expire)) };
+            }
+          };
           if (totalSelection) totalSelection.textContent = "Total de la sélection : …";
           try {
             if (!endpointAdminData()) throw new Error("Endpoint admin data non configuré.");
@@ -2299,10 +2367,11 @@
               dessinerLocalites([]);
               dessinerParcs([]);
               statutTexte.textContent = "Sélectionnez un ou plusieurs départements.";
+              memoriserChargement();
               return;
             }
             if (codes.length) {
-              if (!maitresArrondissements) await chargerListeArrondissements();
+              await chargerListeArrondissements();
               if (requeteCourante !== numeroRequete) return;
               if (!maitresArrondissements && (modeArrondissement || modeTotal)) throw new Error("Lecture des arrondissements impossible.");
               actualiserChoixArrondissements();
@@ -2311,14 +2380,13 @@
             const rattachement = filtreRattachement.value;
             if (modeTotal) {
               const referentiel = new Map();
-              for (const etat of etats.length ? etats : [""]) {
-                const lignes = await chargerParcsDepuisReferentiel(etat, codes, requeteCourante);
-                if (requeteCourante !== numeroRequete || !lignes) return;
-                for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
-              }
+              const [lignes, contacts] = await Promise.all([
+                chargerParcsDepuisReferentiel(codes, requeteCourante),
+                indicateur === "total" ? Promise.resolve([]) : chargerContactsCarte(requeteCourante)
+              ]);
+              if (requeteCourante !== numeroRequete || !lignes || !contacts) return;
+              for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
               const codesTotal = codes.length ? codes : [...featuresParCode.keys()];
-              const contacts = indicateur === "total" ? [] : await chargerContactsCarte(requeteCourante);
-              if (requeteCourante !== numeroRequete || !contacts) return;
               const volumes = compterParcsDepartements(referentiel, codesTotal, etats, rattachement,
                 filtreArrondissements.lire(), filtreArrondissements.lireChoix(), maitresArrondissements,
                 indicateur, contacts);
@@ -2329,6 +2397,7 @@
                   " " + (total === 1 ? configIndicateur.singulier : configIndicateur.pluriel);
               }
               statutTexte.textContent = "";
+              memoriserChargement();
               return;
             }
             // Le service carte fournit la géométrie ; le référentiel fournit
@@ -2336,11 +2405,9 @@
             const geometrie = await chargerCarteHistorique(codes, requeteCourante);
             if (requeteCourante !== numeroRequete || !geometrie) return;
             const referentiel = new Map();
-            for (const etat of etats.length ? etats : [""]) {
-              const lignes = await chargerParcsDepuisReferentiel(etat, codes, requeteCourante);
-              if (requeteCourante !== numeroRequete || !lignes) return;
-              for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
-            }
+            const lignes = await chargerParcsDepuisReferentiel(codes, requeteCourante);
+            if (requeteCourante !== numeroRequete || !lignes) return;
+            for (const parc of lignes) referentiel.set(String(parc.idparc), parc);
             if (modeArrondissement) {
               const ids = filtreArrondissements.lire();
               const volumes = compterParcsArrondissements(referentiel, maitresArrondissements, ids, codes, etats);
@@ -2361,6 +2428,7 @@
               dessinerLocalites([...geometrie.localites, ...points]);
               statutTexte.textContent = erreurs.length ? "Coordonnées indisponibles : " + erreurs.join(", ") :
                 (ids.length ? "" : "Aucun arrondissement sélectionné.");
+              if (!erreurs.length) memoriserChargement();
               return;
             }
             const departements = new Set(codes);
@@ -2402,6 +2470,7 @@
               (parcs.size === 0 && arrondissements.length === 0
                 ? "Aucun parc géolocalisé pour les filtres sélectionnés."
                 : "");
+            if (!erreurArrondissements) memoriserChargement();
           } catch (error) {
             if (requeteCourante !== numeroRequete) return;
             dessinerLocalites([]);
@@ -2414,6 +2483,7 @@
         function programmerActualisation() {
           // Invalider immédiatement les lectures de la sélection précédente.
           numeroRequete++;
+          dernierChargementCarte = null;
           if (totalSelection) totalSelection.textContent = "Total de la sélection : …";
           actualiserChoixArrondissements();
           memoriserFiltres();
@@ -2438,12 +2508,10 @@
             arrondissements: filtreArrondissements.lire(), arrondissementsConnus: filtreArrondissements.lireChoix(),
             rattachement: filtreRattachement.value }),
           actualiserTaille: actualiserTailleElementsCarte,
-          rafraichir: () => {
-            if (modeArrondissement || modeTotal) {
-              if (filtreGeo.lire().length) {
-                chargerListeArrondissements().then(programmerActualisation);
-              } else programmerActualisation();
-            }
+          rafraichir: (force = false) => {
+            if (!force && dernierChargementCarte?.revision === revisionDonneesCarte &&
+                Date.now() < dernierChargementCarte.expire) return;
+            programmerActualisation();
           }
         };
 
